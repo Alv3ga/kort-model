@@ -57,7 +57,9 @@ Apache-2.0 covers accepted original repository contributions, not automatically 
 
 **V4, computer:** read a page or file, propose a reversible change in an isolated area, execute it with permission and verify the final state. Expand gradually to real apps. A small model may request tools, but complex planning is not assumed reliable; code and permissions constrain critical actions.
 
-Only then: full voice, cultural libraries, a private finance module, development automation, and a possible LoRA. These are quality gates, not promised dates.
+**V5, voice:** start with push-to-talk and local recognition/synthesis, then fluid conversation with interruption while guiding a computer task. Provide a visible listening indicator, mute and immediate stop. Do not retain raw audio or screenshots by default. Measure latency, accuracy, battery and privacy on real devices. [Skydive](https://openai.com/index/meet-skydive/) is an interaction reference, not an existing Kort feature or a claim of equivalent performance.
+
+Only then: cultural libraries, a private finance module, development automation, and a possible LoRA. These are quality gates, not promised dates.
 
 ## Parallel work
 
