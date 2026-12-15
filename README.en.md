@@ -2,7 +2,7 @@
 
 [Español](README.md) · [Vision and boundaries](docs/vision.en.md) · [Related projects](docs/alternativas.md) · [Contributing](CONTRIBUTING.md)
 
-**A free, open personal assistant that remembers what you choose, helps with everyday tasks, and runs on a computer and phone without depending on an AI service.** Designed in Spanish, with reviewed English documentation.
+**A free, open personal assistant that remembers what you choose, helps with everyday tasks, and runs on a computer and phone without depending on an AI service.** Designed in Spanish, with an initial English translation awaiting human review.
 
 **Status — 15 December 2026:** experimental. This repository contains a vision, evaluation criteria and tests. There is no finished app, encrypted sync or Kort-trained model yet. We do not advertise unbuilt features.
 
