@@ -1,6 +1,6 @@
 # Kort · a local personal assistant for small models
 
-[Español](README.md) · [Vision and boundaries](docs/vision.en.md) · [Related projects](docs/alternativas.md) · [Contributing](CONTRIBUTING.md) · [Community](docs/comunidad.md)
+[Español](README.md) · [Vision and boundaries](docs/vision.en.md) · [Related projects](docs/alternativas.en.md) · [Contributing](CONTRIBUTING.md) · [Community](docs/comunidad.en.md)
 
 **A free, open personal assistant that remembers what you choose, helps with everyday tasks, and runs on a computer and phone without depending on an AI service.** Designed in Spanish, with an initial English translation awaiting human review.
 
@@ -38,7 +38,7 @@ ollama pull qwen3.5:4b
 node scripts/run_eval.mjs --model qwen3.5:4b
 ```
 
-The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses [synthetic assistant questions](data/eval/asistente_v0.jsonl). Use the [scoring guide](docs/evaluacion.md). The separate cultural pilot is `data/eval/piloto_es.jsonl` and can be selected with `--input`. A tiny exploratory comparison appears in [related projects](docs/alternativas.md); full evaluation and real mobile tests remain to be done.
+The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses [synthetic assistant questions](data/eval/asistente_v0.jsonl). Use the [scoring guide](docs/evaluacion.en.md). The separate cultural pilot is `data/eval/piloto_es.jsonl` and can be selected with `--input`. A tiny exploratory comparison appears in [related projects](docs/alternativas.md); full evaluation and real mobile tests remain to be done.
 
 ## Verifiable milestones
 
