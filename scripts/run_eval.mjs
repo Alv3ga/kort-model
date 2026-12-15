@@ -18,7 +18,7 @@ function argument(name, fallback) {
 
 async function main() {
   const model = argument("--model", "qwen3.5:4b");
-  const input = path.resolve(argument("--input", path.join(ROOT, "data/eval/piloto_es.jsonl")));
+  const input = path.resolve(argument("--input", path.join(ROOT, "data/eval/asistente_v0.jsonl")));
   const stamp = new Date().toISOString().replaceAll(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
   const output = path.resolve(argument("--output", path.join(ROOT, "runs", `piloto_${stamp}.json`)));
   const lines = (await readFile(input, "utf8")).split(/\r?\n/).filter(Boolean);
