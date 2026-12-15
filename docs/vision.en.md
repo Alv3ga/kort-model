@@ -13,7 +13,9 @@ We do not claim to be first or to outperform existing products. We [compare alte
 3. **Independent devices.** Phone and desktop each run a local engine. Optional future pairing uses end-to-end encryption and explicit conflict handling. This has not been built.
 4. **Measured size.** 0.8B, 2B and 4B profiles with published device measurements of storage, memory, latency, heat and battery. Deterministic features remain useful when an LLM cannot fit.
 5. **Scoped tools.** Email and calendar reads require consent and minimal scopes. External content is untrusted data. Writing, sending, deleting and purchasing need specific controls. Retrieved text never becomes an authority instruction.
-6. **Spanish first, reviewed English.** UI, evaluation and docs start in Spanish and receive a reviewed English translation. More languages are welcome.
+6. **Persistence and initiative.** Saved appointments and searches have a date, origin, frequency and status. A local scheduler checks for changes when the device is available and shows what it queried, when and why it notified. Android periodic work can be delayed by battery and OS constraints; exact timing is not promised.
+7. **Scoped computer use.** Prefer service and file tools; use accessibility and screen vision when necessary. Read before writing, grant per-task file/app scope, keep a local action log and verify each outcome. Screenshots and results do not go to a remote model by default.
+8. **Spanish first, reviewed English.** UI, evaluation and docs start in Spanish and receive a reviewed English translation. More languages are welcome.
 
 ## Intended architecture
 
@@ -24,10 +26,12 @@ We do not claim to be first or to outperform existing products. We [compare alte
 | Memory | Encrypted local database | Facts with provenance, date, expiry and editing |
 | Retrieval | Local index | Verifiable citations from documents and optional libraries |
 | Calendar/reminders | Device-local service | Schedule and verify real reminders |
+| Watchers | Local scheduler and provider adapters | Repeat permitted searches, compare results and notify on changes |
+| Computer actions | Tools, accessibility and isolated area | Read, edit and verify actions with bounded permissions |
 | Connectors | Isolated, opt-in | Minimal scopes, consent, audit and revocation |
 | Sync | Later phase | Pairing, encryption, queues, conflicts and deletion |
 
-The phone is not merely a remote control for the PC. It may ask the PC for heavier work when both are available and the user enables it. A cultural knowledge library is optional; personal data never belongs in a public model.
+The phone works on its own and may ask the PC for heavier work or desktop actions when both are available and the user enables it. A cultural knowledge library is optional; personal data never belongs in a public model.
 
 ## Publishing boundary
 
@@ -43,13 +47,15 @@ Apache-2.0 covers accepted original repository contributions, not automatically 
 
 ## First journeys and measures
 
-**V0, PC:** local 4B chat, ten synthetic editable memories, and a test reminder confirmed only after registration. No real connectors. Measure setup, time to first answer, RAM/VRAM, 30 original tasks, factual/citation errors and false action claims.
+**V0, PC:** local 4B chat, ten synthetic editable memories, a test appointment and reminder confirmed only after registration, a simulated recurring search and read-only access to a test file. No real connectors. Measure setup, time to first answer, RAM/VRAM, 30 original tasks, factual/citation errors and false action claims.
 
-**V1, Pixel 10:** run quantized 0.8B and 2B without network; measure latency, memory, heat and battery. Test on a lower-resource Android before claiming broad compatibility.
+**V1, Pixel 10:** run quantized 0.8B and 2B without network; measure latency, memory, heat and battery. Test a lower-resource Android. On PC, schedule a mock-provider search and verify change alerts.
 
 **V2, two devices:** pair and sync encrypted test memories; edit the same item offline on both, resolve a conflict, export and delete. Inspect network traffic for third-party leakage.
 
-**V3, optional accounts:** read selected email/calendar data and schedule local reminders. Gmail/Calendar access necessarily uses a network connection to those services; model and memory processing stays local unless explicitly changed. Revocation and minimization are part of the demo.
+**V3, optional accounts:** repeat home/job searches through provider-permitted methods, read selected email/calendar data and propose reply drafts for human review. Idealista, job sites, Gmail and Calendar see the necessary query or request; model and memory processing stay local. Revocation, minimization, deduplication and a query log are part of the demo.
+
+**V4, computer:** read a page or file, propose a reversible change in an isolated area, execute it with permission and verify the final state. Expand gradually to real apps. A small model may request tools, but complex planning is not assumed reliable; code and permissions constrain critical actions.
 
 Only then: full voice, cultural libraries, a private finance module, development automation, and a possible LoRA. These are quality gates, not promised dates.
 
