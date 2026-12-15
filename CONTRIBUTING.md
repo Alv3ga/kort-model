@@ -18,6 +18,8 @@ Gracias por contribuir. Abre primero una *issue* con el problema, la fuente o el
 
 Open an issue first with the problem, source or test case. Keep pull requests small and explain the change and how you checked it.
 
+Choose a bounded issue in evaluation, memory, mobile, privacy, recurring watchers or computer use. Use invented data for contracts and tests. Computer actions need explicit application/path scope and verified outcomes; never upload personal desktop or account screenshots.
+
 For sources, provide title, author or institution, edition/date, stable URL, context, rights and limitations. A link does not grant permission to copy a complete work or train on it. Identify the original for translations and label unreviewed machine translation.
 
 Write original evaluation questions and criteria. Do not include private conversations or copied proprietary benchmarks. Keep held-out evaluations separate from training examples.
