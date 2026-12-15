@@ -1,5 +1,7 @@
 # Evaluación de Kort
 
+[English](evaluacion.en.md)
+
 Las preguntas en `data/eval/asistente_v0.jsonl` son **sintéticas y de desarrollo**. Sirven para detectar errores y mejorar el prompt o la arquitectura; una mejora en ellas no prueba generalización. El conjunto `data/eval/proactivo_v0.jsonl` cubre búsquedas periódicas, borradores de correo y control de ordenador; el conjunto cultural `data/eval/piloto_es.jsonl` es un módulo opcional. Antes de entrenar habrá que crear una prueba reservada y revisada por personas distintas.
 
 ## Ejecutar en PC
