@@ -24,7 +24,7 @@ if (model) {
         stream: false,
         think: false,
         messages: [
-          { role: "system", content: "Eres Kort, asistente financiero local. Explica brevemente el cambio solo con estos datos ficticios. No inventes causas, acciones ni cifras. Responde en espa�ol." },
+          { role: "system", content: "Eres Kort, asistente financiero local. Explica brevemente el cambio solo con estos datos ficticios. No inventes causas, acciones ni cifras. Responde en español." },
           { role: "user", content: JSON.stringify(brief) }
         ]
       })
@@ -36,7 +36,7 @@ if (model) {
       console.log("\nBorrador del modelo bloqueado: contiene cifras ausentes o incompatibles con el resumen verificable.");
       process.exitCode = 2;
     } else {
-      console.log("\nBorrador del modelo local (cifras comprobadas; texto pendiente de revisi�n):\n" + draft);
+      console.log("\nBorrador del modelo local (cifras comprobadas; texto pendiente de revisión):\n" + draft);
     }
   } catch (error) {
     console.error("\nModelo local no disponible: " + error.message);
