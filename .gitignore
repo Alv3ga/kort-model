@@ -1,0 +1,8 @@
+# Local evaluation outputs and personal data
+runs/
+.env
+*.key
+*.pem
+__pycache__/
+.venv/
+.DS_Store
