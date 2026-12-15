@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [Visión y límites](docs/vision.es.md) · [Proyectos comparables](docs/alternativas.md) · [Contribuir](CONTRIBUTING.md)
 
-**Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y documentación inglesa revisada.
+**Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y una traducción inglesa inicial pendiente de revisión humana.
 
 **Estado — 15 de diciembre de 2026:** proyecto experimental. El repositorio contiene visión, criterios y pruebas; todavía no hay app, sincronización cifrada ni modelo Kort entrenado. No anunciamos capacidades que no hemos construido.
 
