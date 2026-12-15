@@ -1,5 +1,7 @@
 # Proyectos comparables y elección de modelos
 
+[English](alternativas.en.md)
+
 Revisión de los proyectos originales el **15 de diciembre de 2026**. Las funciones, licencias y versiones pueden cambiar. Esta lista sirve para decidir qué integrar, estudiar o evitar duplicar; no es una clasificación por estrellas ni una promesa de compatibilidad.
 
 | Proyecto | Qué ya resuelve | Qué estudiar para Kort | Límite para nuestra decisión |
