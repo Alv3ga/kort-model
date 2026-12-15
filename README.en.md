@@ -1,6 +1,6 @@
 # Kort · a local personal assistant for small models
 
-[Español](README.md) · [Vision and boundaries](docs/vision.en.md) · [Related projects](docs/alternativas.md) · [Contributing](CONTRIBUTING.md)
+[Español](README.md) · [Vision and boundaries](docs/vision.en.md) · [Related projects](docs/alternativas.md) · [Contributing](CONTRIBUTING.md) · [Community](docs/comunidad.md)
 
 **A free, open personal assistant that remembers what you choose, helps with everyday tasks, and runs on a computer and phone without depending on an AI service.** Designed in Spanish, with an initial English translation awaiting human review.
 
