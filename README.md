@@ -45,10 +45,11 @@ El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de
 ## Hitos verificables
 
 1. **V0:** benchmark repetible y prototipo de chat local con memoria inspeccionable; ningún acceso a cuentas.
-2. **V1:** voz opcional, avisos locales y app Android que funcione sin ordenador ni red tras instalar los modelos.
+2. **V1:** avisos locales y app Android que funcione sin ordenador ni red tras instalar los modelos.
 3. **V2:** emparejamiento y sincronización cifrada optativa, con resolución de conflictos y exportación/borrado.
 4. **V3:** búsquedas periódicas autorizadas, correo y calendario con permisos mínimos; respuestas como borradores revisables y avisos de cambios.
 5. **V4:** control del ordenador por herramientas locales, primero lectura y cambios reversibles en un entorno de prueba; después tareas reales por aplicación con verificación y permiso.
-6. **Más adelante:** bibliotecas opcionales, integración privada con aplicaciones personales y posible adaptador entrenado si supera el baseline.
+6. **V5:** voz natural con reconocimiento y síntesis locales, interrupción, indicador visible de escucha y botón de parada inmediato; evaluar latencia y batería en PC y móvil.
+7. **Más adelante:** bibliotecas opcionales, integración privada con aplicaciones personales y posible adaptador entrenado si supera el baseline.
 
 El criterio de avance es una demo reproducible en dispositivos reales, no el número de funciones prometidas. [Comparación de proyectos](docs/alternativas.md) y [tareas abiertas](https://github.com/Alv3ga/kort-model/issues) muestran dónde colaborar. Código y documentación propios: [Apache-2.0](LICENSE); pesos y contenidos de terceros mantienen sus licencias.
