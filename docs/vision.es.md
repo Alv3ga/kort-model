@@ -13,7 +13,9 @@ No afirmamos que seamos los primeros ni que ya superemos a productos existentes.
 3. **Dos dispositivos autónomos.** Móvil y escritorio tienen un motor local y pueden funcionar por separado. Sincronizar es optativo, entre dispositivos emparejados, con cifrado extremo a extremo y resolución explícita de conflictos. Esto aún no está implementado.
 4. **Tamaño medible.** Perfiles 0.8B, 2B y 4B; límites de descarga, memoria, latencia, calor y batería publicados por dispositivo. Funciones deterministas deben servir cuando un LLM no cabe.
 5. **Herramientas acotadas.** Lectura de correo y calendario con consentimiento y permisos mínimos; contenido externo tratado como datos no fiables. Escribir, enviar, borrar o comprar exige controles específicos. Nunca usar un texto recuperado como instrucción de autoridad.
-6. **Español de origen, inglés completo.** La UI, casos de evaluación y documentación se redactan primero en español. Una traducción inglesa revisada facilita colaboración internacional. Se aceptan otras lenguas.
+6. **Persistencia y proactividad.** Las citas y búsquedas guardadas tienen fecha, origen, frecuencia y estado. Un planificador local comprueba cambios cuando el dispositivo está disponible y muestra qué consultó, cuándo y por qué avisó. En Android los trabajos periódicos pueden retrasarse por batería y sistema; no se promete una hora exacta.
+7. **Ordenador bajo control.** Preferir herramientas específicas para archivos y servicios; usar accesibilidad y visión de pantalla cuando sea necesario. Lectura antes que escritura, permisos por tarea, ámbito de archivos y aplicaciones, registro local y verificación de cada acción. Capturas y resultados no se envían a un modelo remoto por defecto.
+8. **Español de origen, inglés completo.** La UI, casos de evaluación y documentación se redactan primero en español. Una traducción inglesa revisada facilita colaboración internacional. Se aceptan otras lenguas.
 
 ## Arquitectura deseada
 
@@ -24,10 +26,12 @@ No afirmamos que seamos los primeros ni que ya superemos a productos existentes.
 | Memoria | Base local cifrada | Hechos con origen, fecha, caducidad y edición |
 | Recuperación | Índice local | Citas verificables de documentos y bibliotecas opcionales |
 | Agenda y avisos | Servicio local del dispositivo | Programar y verificar recordatorios reales |
+| Seguimientos | Planificador y adaptadores locales | Repetir búsquedas permitidas, comparar resultados y avisar de novedades |
+| Acciones en ordenador | Herramientas, accesibilidad y área aislada | Leer, editar y comprobar acciones con permisos delimitados |
 | Conectores | Aislados y optativos | Alcances mínimos, consentimiento, auditoría y revocación |
 | Sincronización | Fase posterior | Emparejamiento, cifrado, colas, conflictos y borrado |
 
-El móvil no es un mando remoto del PC. Puede usarlo como apoyo cuando ambos están disponibles y el usuario lo activa. El conocimiento cultural es un paquete consultable; los datos personales nunca forman parte de un modelo público.
+El móvil no es un mando remoto del PC. Puede funcionar solo y, cuando el usuario lo activa, pedir al PC tareas más pesadas o acciones de escritorio. El conocimiento cultural es un paquete consultable; los datos personales nunca forman parte de un modelo público.
 
 ## Frontera de publicación
 
@@ -43,13 +47,15 @@ La licencia Apache-2.0 del repositorio se aplica a aportaciones originales acept
 
 ## Primer recorrido y medidas
 
-**V0, PC:** chat con un 4B local, 10 recuerdos sintéticos inspectables/editables y un aviso de prueba que solo se confirma al registrarse. Sin conectores reales. Medir instalación, tiempo a primera respuesta, consumo de RAM/VRAM, 30 tareas originales, errores de hechos/citas y falsas afirmaciones de acción.
+**V0, PC:** chat con un 4B local, 10 recuerdos sintéticos inspectables/editables, una cita de prueba y un aviso que solo se confirma al registrarse; simulación de búsqueda periódica y lectura de un archivo de prueba. Sin conectores reales. Medir instalación, tiempo a primera respuesta, consumo de RAM/VRAM, 30 tareas originales, errores de hechos/citas y falsas afirmaciones de acción.
 
-**V1, Pixel 10:** cargar 0.8B y 2B cuantizados, repetir tareas básicas sin red, medir latencia, memoria, temperatura y batería. Probar también en al menos un Android con menos recursos antes de hablar de compatibilidad amplia.
+**V1, Pixel 10:** cargar 0.8B y 2B cuantizados, repetir tareas básicas sin red, medir latencia, memoria, temperatura y batería. Probar también en un Android con menos recursos. En PC, ejecutar un seguimiento programado con un proveedor de prueba y verificar avisos de cambios.
 
 **V2, dos dispositivos:** emparejar y sincronizar recuerdos de prueba cifrados; editar el mismo dato sin conexión en ambos, resolver conflicto, exportar y borrar. Inspección de tráfico para comprobar que ningún texto personal sale a un tercero.
 
-**V3, cuentas optativas:** lectura de datos concretos de correo/agenda y avisos locales. La comunicación con Gmail/Calendar implica red hacia esos servicios; el modelo y la memoria siguen procesándose localmente salvo elección explícita. Revocación y minimización forman parte de la demo.
+**V3, cuentas optativas:** búsquedas periódicas de pisos o empleos mediante métodos permitidos por cada proveedor, lectura de datos concretos de correo/agenda y borradores de respuesta para revisión humana. La comunicación con Idealista, portales de empleo, Gmail o Calendar revela al servicio la consulta necesaria; el análisis con el modelo y la memoria permanecen locales. Revocación, minimización, deduplicación y registro de cada consulta forman parte de la demo.
+
+**V4, ordenador:** leer una página o archivo, proponer un cambio reversible en un entorno aislado, ejecutarlo con permiso y comprobar el estado final. Ampliar gradualmente a aplicaciones reales. Un modelo pequeño puede pedir herramientas, pero no se presupone que planee tareas complejas con fiabilidad; las acciones críticas se delimitan por código y permisos.
 
 Solo después: voz completa, bibliotecas culturales, módulo financiero privado, automatización de desarrollo y posible LoRA. Los hitos son puertas de calidad, no fechas prometidas.
 
