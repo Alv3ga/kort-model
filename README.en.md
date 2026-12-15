@@ -12,6 +12,8 @@ We want someone with an ordinary phone and computer to talk to an assistant, ins
 
 **Target first experience:** “Remember that I prefer to train on Tuesdays; show me what you saved, correct it and remind me tomorrow.” The assistant must not claim it set a reminder until the local service confirms the action. The user can inspect, edit, export and delete memory.
 
+**Later journeys:** remember an appointment; rerun an authorized home or job search and notify only on changes; propose an email reply for review; and operate the computer to open, read, edit and verify tasks through local tools. Searches and email require a connection to the relevant service. Computer actions will have per-task permissions, an action log and outcome checks.
+
 ## Small-model design
 
 - **Computer:** initial candidate `qwen3.5:4b`, already installed on our test machine. We compare it with `gemma3:4b`; neither is a universal winner.
@@ -43,7 +45,8 @@ The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses 
 1. **V0:** repeatable benchmark and local chat prototype with inspectable memory; no account access.
 2. **V1:** optional voice, local reminders and an Android app that works without the computer or network after model installation.
 3. **V2:** optional encrypted pairing and sync, conflict handling and export/deletion.
-4. **V3:** least-privilege email and calendar connectors, action log and confirmation of sensitive operations.
-5. **Later:** optional libraries, private integration with personal apps and an adapter only if it beats the baseline.
+4. **V3:** authorized recurring searches, least-privilege email and calendar connectors, reviewable reply drafts and change alerts.
+5. **V4:** local computer control, starting with reading and reversible changes in a test area, then scoped real-app tasks with verified outcomes and permission.
+6. **Later:** optional libraries, private integration with personal apps and an adapter only if it beats the baseline.
 
 Progress means a reproducible demo on real devices, not a list of promised features. Browse [related projects](docs/alternativas.md) and [open tasks](https://github.com/Alv3ga/kort-model/issues). Original code and docs: [Apache-2.0](LICENSE); external weights and content retain their own licenses.
