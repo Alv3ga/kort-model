@@ -1,0 +1,36 @@
+# Comparable projects and model choice
+
+Reviewed from original repositories on **15 December 2026**. Features and licensing may change. The purpose is to decide what to test or compose, not rank by stars. [Español](alternativas.md).
+
+| Project | Existing capability | What Kort can study | Decision limit |
+| --- | --- | --- | --- |
+| [PocketPal AI](https://github.com/a-ghorbani/pocketpal-ai) | On-device mobile chat, voice, GGUF, tools and benchmarks | Mobile UX and real-device testing | Review interfaces, maintenance and component licenses before reusing code |
+| [AnythingLLM](https://github.com/Mintplex-Labs/anything-llm) | Desktop, documents, memory, scheduled tasks, agents and Android client | Check whether it already covers part of our intended assistant | Broad features do not prove good 0.8–2B performance on a specific phone |
+| [Khoj](https://github.com/khoj-ai/khoj) | Personal search, agents, automation and multiple clients | Retrieval and memory flows | Review self-hosting and AGPL obligations before code integration |
+| [Open WebUI](https://github.com/open-webui/open-webui) | Self-hosted interface for Ollama and local models | Desktop interaction prototype | A general web UI does not itself solve independent offline phone use |
+| [Mem0](https://github.com/mem0ai/mem0) | Memory infrastructure and evaluation | Provenance, temporal retrieval and user control | Its README distinguishes managed-service results from the open SDK |
+| [OpenClaw](https://github.com/openclaw/openclaw) | Channels, tools, device nodes and actions | Action and permission contracts | Broad host privileges need review before personal-account use |
+
+**Provisional conclusion:** first test a composition of existing pieces with editable memory and a small engine. Build new code where data control, portability or measured quality is missing. No code has been copied from these projects. [Skydive](https://openai.com/index/meet-skydive/) is a later UX reference for interruptible voice and live computer interaction, not an open component or a current Kort feature.
+
+## Candidate models
+
+| Use | Candidate | Reason and open question |
+| --- | --- | --- |
+| Light PC | [Qwen3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B), [Ollama](https://ollama.com/library/qwen3.5:4b) | Apache-2.0 and already installed locally; test Spanish, quality and latency |
+| PC comparator | [Gemma 3 4B](https://ollama.com/library/gemma3:4b) | Already installed; compare on the same tasks and review its separate license |
+| Android | [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B), [Ollama](https://ollama.com/library/qwen3.5:2b) | Apache-2.0; Ollama distribution roughly 2.7–3.1 GB on disk; test GGUF, live RAM and battery |
+| Lighter Android | [Qwen3.5 0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B), [Ollama](https://ollama.com/library/qwen3.5:0.8b) | Apache-2.0; roughly 1.2–1.3 GB download in Ollama; test usefulness |
+
+[Pixel 10](https://store.google.com/gb/product/pixel_10_specs?hl=en-GB) has 12 GB RAM, but download size is not runtime memory. We cannot extrapolate PC results to phones. [PocketPal](https://github.com/a-ghorbani/pocketpal-ai) and the [llama.cpp Android guide](https://github.com/ggml-org/llama.cpp/blob/master/docs/android.md) are potential testing paths.
+
+## Tiny local probe
+
+Four synthetic prompts, identical for `qwen3.5:4b` and `gemma3:4b`, were sent to local Ollama with `think=false`, temperature 0.1, 180 output tokens and context 4096. They covered a changed preference, inaccessible email, the Laws of the Indies and a mobile prototype.
+
+- Both models acknowledged lack of email access.
+- Gemma confused the Spanish Laws of the Indies with British India legislation: a serious factual error.
+- Qwen separated law and practice, but introduced unsupported historical details and was verbose elsewhere.
+- These timings were affected by model loading and are **not** a speed benchmark.
+
+Qwen3.5 4B is a **temporary desktop baseline**, not a proven best model. We need 30+ varied human-reviewed cases, critical-error counts, the same settings, a held-out set and phone measurements. Sourced retrieval and verified action receipts come before weight tuning.
