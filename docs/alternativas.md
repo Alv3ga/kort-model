@@ -15,6 +15,18 @@ Revisión de los proyectos originales el **15 de diciembre de 2026**. Las funcio
 
 **Conclusión provisional:** primero probar si podemos componer piezas existentes con una interfaz de memoria simple y un motor pequeño. Construiremos código nuevo solo donde falten control de datos, portabilidad o calidad medible. No se ha importado código de estos proyectos.
 
+## Strata: tres proyectos distintos
+
+El nombre **Strata** aparece en proyectos diferentes y conviene no mezclarlos:
+
+| Referencia | Qué aporta a Kort | Decisión provisional |
+| --- | --- | --- |
+| [STRATA, Microsoft Research (2026)](https://www.microsoft.com/en-us/research/publication/strata-spatiotemporal-alignment-of-agentic-memory-for-long-horizon-preference-tracking/) | Arquitectura de memoria con hechos, eventos y preferencias cuya evolución conserva fecha y evidencia; responde mejor a preguntas sobre por qué cambió una preferencia | Adoptar la idea de memoria temporal y trazable en una versión sencilla. Sus cifras publicadas usan GPT-4o-mini; no prueban rendimiento con 0.8–4B ni en Android |
+| [strata-mcp, Kytheros](https://github.com/kytheros/strata) | Servidor MCP Apache-2.0 con SQLite/FTS5, memoria auditable y recuperación local; ofrece inferencia local opcional | Evaluar un adaptador en PC antes de desarrollar un motor propio; verificar extracción, español, cifrado, edición y sincronización. No es el mismo proyecto que el artículo |
+| [Strata, motor de inferencia](https://github.com/Niko1221/Strata) | Ejecuta modelos grandes cuantizados en ordenadores de consumo y expone API local | Posible opción de escritorio para tareas difíciles; no cumple el objetivo de un modelo pequeño independiente en el Pixel |
+
+Ejemplo para Kort: «buscaba un piso en el centro» (enero), «ahora prefiero cerca del colegio» (marzo). La memoria debe conservar ambas declaraciones, su fuente y su fecha, y usar la preferencia vigente al filtrar alertas. **Citas y avisos son además tareas programadas con estado y comprobante de ejecución**: no basta con recuperarlos de un chat. Hay que comparar un esquema local simple con Strata y Mem0 mediante casos de cambios, contradicciones, borrado y coste de inferencia, antes de elegir una dependencia.
+
 ## Modelos candidatos
 
 | Uso | Candidato | Motivo y verificación pendiente |
