@@ -43,10 +43,11 @@ The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses 
 ## Verifiable milestones
 
 1. **V0:** repeatable benchmark and local chat prototype with inspectable memory; no account access.
-2. **V1:** optional voice, local reminders and an Android app that works without the computer or network after model installation.
+2. **V1:** local reminders and an Android app that works without the computer or network after model installation.
 3. **V2:** optional encrypted pairing and sync, conflict handling and export/deletion.
 4. **V3:** authorized recurring searches, least-privilege email and calendar connectors, reviewable reply drafts and change alerts.
 5. **V4:** local computer control, starting with reading and reversible changes in a test area, then scoped real-app tasks with verified outcomes and permission.
-6. **Later:** optional libraries, private integration with personal apps and an adapter only if it beats the baseline.
+6. **V5:** natural voice with local speech recognition and synthesis, interruption, a visible listening indicator and immediate stop; measure latency and battery on PC and phone.
+7. **Later:** optional libraries, private integration with personal apps and an adapter only if it beats the baseline.
 
 Progress means a reproducible demo on real devices, not a list of promised features. Browse [related projects](docs/alternativas.md) and [open tasks](https://github.com/Alv3ga/kort-model/issues). Original code and docs: [Apache-2.0](LICENSE); external weights and content retain their own licenses.
