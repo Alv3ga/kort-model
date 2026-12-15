@@ -1,5 +1,7 @@
 # Colaboración y difusión / Community and outreach
 
+[English](comunidad.en.md)
+
 **Estado:** aún no hay app utilizable. Invitamos a revisar el problema, la arquitectura y las pruebas; una campaña amplia de usuarios debe esperar a una demo reproducible.
 
 ## Trabajo paralelo ahora
