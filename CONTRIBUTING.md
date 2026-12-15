@@ -4,6 +4,8 @@
 
 Gracias por contribuir. Abre primero una *issue* con el problema, la fuente o el caso de prueba. Para una propuesta de código o documentación, envía una PR pequeña e indica qué cambió y cómo lo comprobaste.
 
+**Módulos:** elige una issue acotada de evaluación, memoria, móvil, privacidad, seguimientos o control del ordenador. Aporta contratos y pruebas con datos ficticios. El control de PC debe declarar aplicaciones, rutas y acciones permitidas, y verificar el estado final. No publiques capturas reales de cuentas o escritorios personales.
+
 **Fuentes:** registra título, autor o institución, edición/fecha, URL estable, jurisdicción o contexto, licencia o situación de dominio público y límites de la fuente. Enlazar una fuente no autoriza a copiar su texto completo ni a entrenar con él. Si traduces, identifica el original y revisa la fidelidad; marca la traducción automática sin revisión.
 
 **Casos de evaluación:** redacta preguntas y criterios originales. Incluye perspectiva, idioma, comportamiento esperado y fuente cuando sea necesaria. No uses preguntas copiadas de bancos cerrados ni introduzcas conversaciones personales. Separa las preguntas de evaluación reservadas de los ejemplos que se utilicen para ajustar el modelo.
