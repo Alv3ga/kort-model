@@ -7,7 +7,7 @@
       {"id": "home", "label": "Vivienda ficticia", "amountCents": 24000000, "source": "demo:home"}
     ],
     "liabilities": [
-      {"id": "loan", "label": "Pr�stamo ficticio", "amountCents": 9100000, "source": "demo:loan"}
+      {"id": "loan", "label": "Préstamo ficticio", "amountCents": 9100000, "source": "demo:loan"}
     ]
   },
   "previous": {
@@ -18,7 +18,7 @@
       {"id": "home", "label": "Vivienda ficticia", "amountCents": 24000000, "source": "demo:home"}
     ],
     "liabilities": [
-      {"id": "loan", "label": "Pr�stamo ficticio", "amountCents": 9250000, "source": "demo:loan"}
+      {"id": "loan", "label": "Préstamo ficticio", "amountCents": 9250000, "source": "demo:loan"}
     ]
   }
 }
