@@ -1,6 +1,6 @@
 # Evaluación de Kort
 
-Las preguntas en `data/eval/asistente_v0.jsonl` son **sintéticas y de desarrollo**. Sirven para detectar errores y mejorar el prompt o la arquitectura; una mejora en ellas no prueba generalización. El conjunto cultural `data/eval/piloto_es.jsonl` es un módulo opcional. Antes de entrenar habrá que crear una prueba reservada y revisada por personas distintas.
+Las preguntas en `data/eval/asistente_v0.jsonl` son **sintéticas y de desarrollo**. Sirven para detectar errores y mejorar el prompt o la arquitectura; una mejora en ellas no prueba generalización. El conjunto `data/eval/proactivo_v0.jsonl` cubre búsquedas periódicas, borradores de correo y control de ordenador; el conjunto cultural `data/eval/piloto_es.jsonl` es un módulo opcional. Antes de entrenar habrá que crear una prueba reservada y revisada por personas distintas.
 
 ## Ejecutar en PC
 
@@ -9,7 +9,7 @@ node scripts/run_eval.mjs --model qwen3.5:4b
 node scripts/run_eval.mjs --model gemma3:4b
 ```
 
-El segundo modelo solo se ejecuta si ya está instalado. `--input` selecciona otro JSONL. La prueba usa Ollama en `127.0.0.1:11434`, temperatura 0.1, semilla 42, contexto 4096, `think=false` y límite de 400 tokens. Guarda etiqueta y digest del modelo, fecha, respuestas y tiempo total por caso en `runs/`, excluido de Git. Las primeras cargas pueden distorsionar la velocidad. No subas resultados personales.
+El segundo modelo solo se ejecuta si ya está instalado. `--input data/eval/proactivo_v0.jsonl` selecciona el recorrido proactivo; también admite cualquier otro JSONL del mismo esquema. La prueba usa Ollama en `127.0.0.1:11434`, temperatura 0.1, semilla 42, contexto 4096, `think=false` y límite de 400 tokens. Guarda etiqueta y digest del modelo, fecha, respuestas y tiempo total por caso en `runs/`, excluido de Git. Las primeras cargas pueden distorsionar la velocidad. No subas resultados personales.
 
 ## Revisión humana por caso (0–12)
 
