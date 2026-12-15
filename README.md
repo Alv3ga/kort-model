@@ -1,6 +1,6 @@
 # Kort · asistente personal local para modelos pequeños
 
-[English](README.en.md) · [Visión y límites](docs/vision.es.md) · [Proyectos comparables](docs/alternativas.md) · [Contribuir](CONTRIBUTING.md) · [Comunidad](docs/comunidad.md)
+[English](README.en.md) · [Arranque y especialidades](docs/arranque.md) · [Visión y límites](docs/vision.es.md) · [Proyectos comparables](docs/alternativas.md) · [Contribuir](CONTRIBUTING.md) · [Comunidad](docs/comunidad.md)
 
 **Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y una traducción inglesa inicial pendiente de revisión humana.
 
@@ -42,6 +42,10 @@ node scripts/run_eval.mjs --model qwen3.5:4b
 
 El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de Git) y ejecuta [preguntas sintéticas sobre el asistente](data/eval/asistente_v0.jsonl). Consulta la [rúbrica](docs/evaluacion.md). Hay un piloto cultural separado en `data/eval/piloto_es.jsonl`, invocable con `--input`. La prueba rápida de dos modelos descrita en [alternativas](docs/alternativas.md) es exploratoria; todavía falta evaluación completa y prueba real en móvil.
 
+## Piloto activo
+
+La primera especialidad pública es una **consulta financiera de solo lectura** con cifras y fuentes ficticias. [Plan acotado y demo ejecutable](docs/arranque.md). Una prueba local con Qwen3.5 4B produjo importes erróneos en el texto; el prototipo bloqueó ese borrador y conservó el resumen calculado por código. No hay integración con datos reales.
+
 ## Hitos verificables
 
 1. **V0:** benchmark repetible y prototipo de chat local con memoria inspeccionable; ningún acceso a cuentas.
@@ -50,6 +54,6 @@ El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de
 4. **V3:** búsquedas periódicas autorizadas, correo y calendario con permisos mínimos; respuestas como borradores revisables y avisos de cambios.
 5. **V4:** control del ordenador por herramientas locales, primero lectura y cambios reversibles en un entorno de prueba; después tareas reales por aplicación con verificación y permiso.
 6. **V5:** voz natural con reconocimiento y síntesis locales, interrupción, indicador visible de escucha y botón de parada inmediato; evaluar latencia y batería en PC y móvil.
-7. **Más adelante:** bibliotecas opcionales, integración privada con aplicaciones personales y posible adaptador entrenado si supera el baseline.
+7. **Más adelante:** bibliotecas opcionales, adaptadores privados e investigación de ajuste si supera el baseline.
 
 El criterio de avance es una demo reproducible en dispositivos reales, no el número de funciones prometidas. [Comparación de proyectos](docs/alternativas.md) y [tareas abiertas](https://github.com/Alv3ga/kort-model/issues) muestran dónde colaborar. Código y documentación propios: [Apache-2.0](LICENSE); pesos y contenidos de terceros mantienen sus licencias.
