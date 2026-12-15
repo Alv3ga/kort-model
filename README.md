@@ -1,43 +1,51 @@
-# Kort Model
+# Kort · asistente personal local para modelos pequeños
 
-[English](README.en.md) · [Contribuir](CONTRIBUTING.md) · [Evaluación](docs/evaluacion.md)
+[English](README.en.md) · [Visión y límites](docs/vision.es.md) · [Proyectos comparables](docs/alternativas.md) · [Contribuir](CONTRIBUTING.md)
 
-**Experimento abierto para mejorar un asistente local en español mediante fuentes, pruebas y, solo si aporta una mejora medible, adaptación de un modelo pequeño.**
+**Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y documentación inglesa revisada.
 
-Kort es el asistente conversacional al que aspiramos; este repositorio se ocupa de su **lenguaje, conocimiento verificable y evaluación**. No contiene la aplicación privada Kortia/WealthOS ni Founder, ni da acceso a sus datos. Estado: **inicio experimental**. No hay un modelo propio entrenado ni resultados publicados todavía.
+**Estado — 15 de diciembre de 2026:** proyecto experimental. El repositorio contiene visión, criterios y pruebas; todavía no hay app, sincronización cifrada ni modelo Kort entrenado. No anunciamos capacidades que no hemos construido.
 
-## Primer objetivo
+## Para quién y para qué
 
-Responder con claridad en español, distinguir hechos de interpretaciones, citar únicamente las fuentes disponibles y reconocer incertidumbre. La selección inicial prestará atención a la tradición jurídica, filosófica, científica y cultural hispánica e hispanoamericana, en relación con Europa y otros espacios conectados históricamente, como Filipinas y Guinea Ecuatorial. Queremos estudiar aportaciones, conflictos, límites y voces afectadas; no producir un relato de adhesión política.
+Queremos que alguien con un teléfono corriente y un ordenador normal pueda hablar con un asistente, consultar recuerdos que controla, recibir avisos y trabajar con sus propios documentos. Debe seguir siendo útil sin cuenta ni suscripción. Después de descargar el modelo, el chat básico y la memoria local deben funcionar sin conexión. Correo, calendarios o búsquedas externas necesitan red y autorización específica.
 
-El conocimiento cambiante y los textos extensos irán en un corpus consultable con referencias. Un ajuste LoRA/QLoRA se estudiará después, para mejorar estilo, método y uso de fuentes si supera al punto de partida. No entrenaremos un modelo desde cero.
+**Primera experiencia objetivo:** «Recuerda que prefiero entrenar los martes; enséñame lo que has guardado, corrígelo y avísame mañana». El asistente no debe decir que creó el aviso hasta que el servicio local confirme la acción. La persona puede inspeccionar, editar, exportar y borrar su memoria.
 
-## Prueba local (V0)
+## Cómo caben modelos pequeños
 
-Base provisional: [Qwen3 4B Instruct 2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507), disponible en Ollama como `qwen3:4b-instruct`. Es una elección para medir, no una afirmación de que ya esté adaptado para Kort.
+- **Ordenador:** candidato inicial `qwen3.5:4b`, ya disponible en nuestra máquina de prueba. Se compara con `gemma3:4b`; ninguno se declara ganador universal.
+- **Móvil:** candidatos Qwen3.5 2B y 0.8B cuantizados, sujetos a pruebas de latencia, memoria, temperatura y batería. El Pixel 10 es el primer dispositivo de prueba, no el requisito mínimo del proyecto.
+- **Mismo producto, modelos distintos:** el teléfono debe poder responder por sí mismo; si se empareja con un ordenador, puede pedirle tareas más pesadas por un canal cifrado elegido por el usuario. El núcleo no se ata a un proveedor o una familia de pesos.
+- **Conocimiento y acciones:** fuentes recuperables, memoria editable y herramientas con permisos explícitos hacen más por un modelo pequeño que prometer entrenamiento desde cero. Solo probaremos LoRA/QLoRA si mejora una evaluación reservada.
 
-1. Instala [Ollama](https://ollama.com/) y Python 3.10+.
-2. Descarga el modelo: `ollama pull qwen3:4b-instruct`.
-3. Ejecuta `python scripts/run_eval.py --model qwen3:4b-instruct` desde la raíz.
-4. Abre el JSON creado en `runs/` y puntúa manualmente con [la rúbrica](docs/evaluacion.md). El archivo de resultados se queda en tu equipo.
+La aspiración de accesibilidad incluye un modo más ligero y funciones útiles sin LLM para equipos incapaces de cargar 2B. «Para todos» es un objetivo de compatibilidad que hay que medir, no una garantía actual.
 
-El script solo llama a `127.0.0.1:11434`; no instala paquetes, no descarga modelos y no envía las preguntas a un servicio externo. El [conjunto piloto](data/eval/piloto_es.jsonl) contiene preguntas originales, no respuestas canónicas. **No hemos ejecutado todavía esta prueba en el Acer**.
+## Qué es público
 
-## Qué se puede aportar
+Código genérico, especificaciones, ejemplos sintéticos, preguntas originales, resultados agregados, documentación, fichas de fuentes con derechos verificados y adaptadores construidos con datos ficticios. El corpus de pensamiento hispánico, hispanoamericano y sus conexiones europeas, filipinas y ecuatoguineanas es **una biblioteca opcional**: se estudiará críticamente con fuentes y perspectivas diversas, sin imponer una visión política.
 
-- Preguntas difíciles y respuestas de referencia **redactadas por ti**, con enlaces a fuentes primarias y fechas.
-- Fichas de fuentes con titular, institución, URL, licencia, edición, ámbito y limitaciones.
-- Correcciones de español, traducciones inglesas revisadas por personas y criterios de evaluación.
-- Propuestas de código pequeño y reproducible para búsqueda, citas y comparación de modelos.
+## Qué queda privado
 
-Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de enviar una propuesta. No subas libros, documentos completos, pesos, historiales privados, datos de salud o finanzas, credenciales ni contenidos de las aplicaciones privadas. El código y la documentación original del repositorio se publican bajo [Apache-2.0](LICENSE); los materiales de terceros conservan sus licencias y se evalúan caso por caso.
+Conversaciones, memoria real, Gmail, agenda, salud, patrimonio, documentos familiares, claves, tokens y telemetría identificable. Tampoco se copian aquí repositorios privados, código de integraciones comerciales ni textos ajenos sin permiso. Abrir el código no abre los datos de nadie. Consulta las reglas de [publicación y arquitectura](docs/vision.es.md).
 
-## Próximos hitos
+## Primera prueba reproducible
 
-1. Ejecutar el piloto local y publicar resultados **agregados**, sin conversaciones personales.
-2. Ampliar a 30–50 casos con revisión humana y división entre desarrollo y prueba.
-3. Registrar fuentes primarias reutilizables y construir búsqueda local con citas.
-4. Comparar base vs. base + fuentes; solo después valorar un LoRA pequeño.
-5. Conectar el componente a Kortia mediante una interfaz local y permisos separados.
+Con [Ollama](https://ollama.com/) y Node.js 18+:
 
-Este proyecto acepta críticas fundadas, perspectivas distintas y mejoras concretas. Una afirmación histórica debe poder discutirse con fuentes.
+```bash
+ollama pull qwen3.5:4b
+node scripts/run_eval.mjs --model qwen3.5:4b
+```
+
+El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de Git) y ejecuta [preguntas sintéticas sobre el asistente](data/eval/asistente_v0.jsonl). Consulta la [rúbrica](docs/evaluacion.md). Hay un piloto cultural separado en `data/eval/piloto_es.jsonl`, invocable con `--input`. La prueba rápida de dos modelos descrita en [alternativas](docs/alternativas.md) es exploratoria; todavía falta evaluación completa y prueba real en móvil.
+
+## Hitos verificables
+
+1. **V0:** benchmark repetible y prototipo de chat local con memoria inspeccionable; ningún acceso a cuentas.
+2. **V1:** voz opcional, avisos locales y app Android que funcione sin ordenador ni red tras instalar los modelos.
+3. **V2:** emparejamiento y sincronización cifrada optativa, con resolución de conflictos y exportación/borrado.
+4. **V3:** conectores de correo y calendario con permisos mínimos, registro de acciones y confirmación de operaciones sensibles.
+5. **Más adelante:** bibliotecas opcionales, integración privada con aplicaciones personales y posible adaptador entrenado si supera el baseline.
+
+El criterio de avance es una demo reproducible en dispositivos reales, no el número de funciones prometidas. [Comparación de proyectos](docs/alternativas.md) y [tareas abiertas](https://github.com/Alv3ga/kort-model/issues) muestran dónde colaborar. Código y documentación propios: [Apache-2.0](LICENSE); pesos y contenidos de terceros mantienen sus licencias.
