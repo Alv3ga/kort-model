@@ -4,7 +4,7 @@
 
 Personal AI apps are starting to remember, notify and act. People should choose what an assistant remembers, where processing happens and when it accesses an account. Kort aims to offer that experience with open code, no required subscription or central account, even on small models. Quality depends on editable memory, sourced context, verified actions and a simple interface as much as on model weights.
 
-We do not claim to be first or to outperform existing products. We [compare alternatives](alternativas.md) before building new features.
+We do not claim to be first or to outperform existing products. We [compare alternatives](alternativas.en.md) before building new features.
 
 ## Product contract
 
