@@ -13,6 +13,18 @@ Reviewed from original repositories on **15 December 2026**. Features and licens
 
 **Provisional conclusion:** first test a composition of existing pieces with editable memory and a small engine. Build new code where data control, portability or measured quality is missing. No code has been copied from these projects. [Skydive](https://openai.com/index/meet-skydive/) is a later UX reference for interruptible voice and live computer interaction, not an open component or a current Kort feature.
 
+## Strata: three different projects
+
+The name **Strata** refers to separate projects:
+
+| Reference | Relevance to Kort | Provisional decision |
+| --- | --- | --- |
+| [STRATA, Microsoft Research (2026)](https://www.microsoft.com/en-us/research/publication/strata-spatiotemporal-alignment-of-agentic-memory-for-long-horizon-preference-tracking/) | A memory architecture with facts, events and evolving preferences linked to dates and evidence | Test a simpler temporal, traceable memory design. Published evaluations use GPT-4o-mini and do not establish performance with 0.8–4B local models or Android |
+| [strata-mcp, Kytheros](https://github.com/kytheros/strata) | Apache-2.0 MCP memory server with SQLite/FTS5, auditability and local retrieval; optional local inference | Evaluate a desktop adapter before building our own engine; check extraction, Spanish, encryption, editing and sync. It is unrelated to the paper |
+| [Strata inference engine](https://github.com/Niko1221/Strata) | Runs quantized large models on consumer PCs via a local API | A possible desktop option for harder tasks, but it does not meet the small independent Pixel model target |
+
+Example: a user preferred a flat in the city centre in January, then one near the school in March. Kort should preserve both statements, dates and sources, and apply the current preference to property alerts. **Appointments and alerts also need a scheduled task record with execution status**; chat retrieval alone cannot ensure delivery. Compare a simple local schema with Strata and Mem0 on changing preferences, contradictions, deletion and inference cost before committing to a dependency.
+
 ## Candidate models
 
 | Use | Candidate | Reason and open question |
