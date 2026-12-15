@@ -49,13 +49,13 @@ export function formatFinanceBrief(brief) {
     style: "currency", currency: "EUR"
   }).format(cents / 100);
   const lines = [
-    "Resumen verificable � " + brief.asOf,
+    "Resumen verificable · " + brief.asOf,
     "Activos: " + euro(brief.assetsCents),
     "Pasivos: " + euro(brief.liabilitiesCents),
     "Patrimonio neto: " + euro(brief.netWorthCents)
   ];
   if (brief.changeCents !== null) {
-    lines.push("Variaci�n desde " + brief.previousAsOf + ": " + euro(brief.changeCents));
+    lines.push("Variación desde " + brief.previousAsOf + ": " + euro(brief.changeCents));
   }
   lines.push("Origen de las cifras:");
   for (const item of brief.sources) lines.push("- " + item.label + ": " + euro(item.amountCents) + " [" + item.source + "]");
