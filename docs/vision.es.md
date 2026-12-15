@@ -57,7 +57,9 @@ La licencia Apache-2.0 del repositorio se aplica a aportaciones originales acept
 
 **V4, ordenador:** leer una página o archivo, proponer un cambio reversible en un entorno aislado, ejecutarlo con permiso y comprobar el estado final. Ampliar gradualmente a aplicaciones reales. Un modelo pequeño puede pedir herramientas, pero no se presupone que planee tareas complejas con fiabilidad; las acciones críticas se delimitan por código y permisos.
 
-Solo después: voz completa, bibliotecas culturales, módulo financiero privado, automatización de desarrollo y posible LoRA. Los hitos son puertas de calidad, no fechas prometidas.
+**V5, voz:** iniciar con pulsar para hablar y reconocimiento/síntesis locales; después conversación fluida con interrupción y posibilidad de guiar una tarea mientras Kort actúa. Indicador visible, silenciamiento y parada inmediata. Audio y capturas no se guardan por defecto; medir latencia, precisión, batería y privacidad en dispositivos reales. [Skydive](https://openai.com/index/meet-skydive/) es referencia de interacción, no una capacidad que ya tengamos ni una garantía de equivalencia.
+
+Solo después: bibliotecas culturales, módulo financiero privado, automatización de desarrollo y posible LoRA. Los hitos son puertas de calidad, no fechas prometidas.
 
 ## Cómo trabajar en paralelo
 
