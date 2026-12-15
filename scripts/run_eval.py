@@ -43,11 +43,12 @@ def ask(opener, model: str, prompt: str, timeout: int) -> str:
     payload = {
         "model": model,
         "stream": False,
+        "think": False,
         "messages": [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": prompt},
         ],
-        "options": {"temperature": 0.1, "num_ctx": 4096, "num_predict": 400},
+        "options": {"temperature": 0.1, "seed": 42, "num_ctx": 4096, "num_predict": 400},
     }
     request = urllib.request.Request(
         ENDPOINT,
@@ -65,8 +66,8 @@ def ask(opener, model: str, prompt: str, timeout: int) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="qwen3:4b-instruct")
-    parser.add_argument("--input", type=Path, default=ROOT / "data/eval/piloto_es.jsonl")
+    parser.add_argument("--model", default="qwen3.5:4b")
+    parser.add_argument("--input", type=Path, default=ROOT / "data/eval/asistente_v0.jsonl")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args()
