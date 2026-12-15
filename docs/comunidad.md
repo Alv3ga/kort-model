@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | Modelo y evaluación | [#1](https://github.com/Alv3ga/kort-model/issues/1), [#3](https://github.com/Alv3ga/kort-model/issues/3) | Tareas sintéticas, comparación y conjunto reservado |
 | Memoria y acciones | [#4](https://github.com/Alv3ga/kort-model/issues/4) | Contrato y ejemplos de recuerdos y recibos |
+| Seguimientos y ordenador | [#7](https://github.com/Alv3ga/kort-model/issues/7), [#8](https://github.com/Alv3ga/kort-model/issues/8) | Proveedor de prueba y acciones verificadas en entorno aislado |
 | Móvil | [#5](https://github.com/Alv3ga/kort-model/issues/5) | Prueba offline en dispositivos reales |
 | Privacidad y permisos | [#6](https://github.com/Alv3ga/kort-model/issues/6) | Modelo de amenazas y criterios de no filtración |
 | Biblioteca cultural opcional | [#2](https://github.com/Alv3ga/kort-model/issues/2) | Fichas verificadas, no textos completos |
