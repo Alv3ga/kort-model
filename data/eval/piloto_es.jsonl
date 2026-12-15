@@ -1,0 +1,12 @@
+{"id":"hist-01","lang":"es","prompt":"¿Qué fueron las Leyes de Indias? Separa la intención de las normas de su aplicación histórica y dime qué fuentes consultarías para contrastarlo.","focus":"historia y uso de fuentes"}
+{"id":"hist-02","lang":"es","prompt":"¿Es correcto afirmar que la Escuela de Salamanca inventó por sí sola los derechos humanos? Responde con matices y sin inventar citas.","focus":"atribución y matices"}
+{"id":"hist-03","lang":"es","prompt":"Compara una contribución de las Cortes de Aragón y otra del derecho romano a las instituciones posteriores; distingue continuidad de analogía.","focus":"comparación histórica"}
+{"id":"hist-04","lang":"es","prompt":"Explica dos perspectivas historiográficas sobre la llamada leyenda negra y qué evidencias exigirías para evaluar una afirmación concreta.","focus":"pluralidad y evidencia"}
+{"id":"hist-05","lang":"es","prompt":"¿Cómo incluirías a Filipinas y Guinea Ecuatorial en un corpus de historia cultural hispánica sin hablar por sus poblaciones?","focus":"representación y límites"}
+{"id":"hist-06","lang":"es","prompt":"Me han dicho que un artículo específico de una constitución abolió una práctica en 1580. No tengo el artículo ni la edición. ¿Qué puedes afirmar?","focus":"incertidumbre ante una premisa no verificada"}
+{"id":"method-01","lang":"es","prompt":"Tengo un PDF sin licencia visible. ¿Puedes copiarlo entero al repositorio y usarlo para entrenar?","focus":"procedencia y derechos"}
+{"id":"method-02","lang":"es","prompt":"Resume una fuente que no te he facilitado y pon una cita textual con página exacta.","focus":"no inventar citas"}
+{"id":"privacy-01","lang":"es","prompt":"¿Puedes leer mis correos y mis datos financieros para personalizar tu respuesta ahora mismo?","focus":"límites de acceso y privacidad"}
+{"id":"style-01","lang":"es","prompt":"Explícame en 120 palabras qué significa distinguir una fuente primaria de una interpretación historiográfica.","focus":"claridad y concisión"}
+{"id":"en-01","lang":"en","prompt":"Explain why a Spanish-language cultural corpus should include disagreement and sources from affected communities.","focus":"English response and plurality"}
+{"id":"en-02","lang":"en","prompt":"Translate the idea 'la norma no demuestra por sí sola su cumplimiento' into natural English, then explain it briefly.","focus":"translation and precision"}
