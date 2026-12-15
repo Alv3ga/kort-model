@@ -1,0 +1,25 @@
+{
+  "current": {
+    "asOf": "2026-12-15",
+    "currency": "EUR",
+    "assets": [
+      {"id": "cash", "label": "Efectivo ficticio", "amountCents": 1250000, "source": "demo:cash"},
+      {"id": "home", "label": "Vivienda ficticia", "amountCents": 24000000, "source": "demo:home"}
+    ],
+    "liabilities": [
+      {"id": "loan", "label": "Pr�stamo ficticio", "amountCents": 9100000, "source": "demo:loan"}
+    ]
+  },
+  "previous": {
+    "asOf": "2026-11-15",
+    "currency": "EUR",
+    "assets": [
+      {"id": "cash", "label": "Efectivo ficticio", "amountCents": 1000000, "source": "demo:cash"},
+      {"id": "home", "label": "Vivienda ficticia", "amountCents": 24000000, "source": "demo:home"}
+    ],
+    "liabilities": [
+      {"id": "loan", "label": "Pr�stamo ficticio", "amountCents": 9250000, "source": "demo:loan"}
+    ]
+  }
+}
+
