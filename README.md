@@ -12,6 +12,8 @@ Queremos que alguien con un teléfono corriente y un ordenador normal pueda habl
 
 **Primera experiencia objetivo:** «Recuerda que prefiero entrenar los martes; enséñame lo que has guardado, corrígelo y avísame mañana». El asistente no debe decir que creó el aviso hasta que el servicio local confirme la acción. La persona puede inspeccionar, editar, exportar y borrar su memoria.
 
+**Recorridos posteriores:** recordar una cita; repetir una búsqueda autorizada de pisos o empleos y avisar solo de novedades; proponer una respuesta a un correo para revisión; y usar el ordenador para abrir, leer, editar y comprobar tareas mediante herramientas locales. Las búsquedas y el correo requieren conexión con el servicio correspondiente. La ejecución en el ordenador tendrá permisos por tarea, registro y comprobación del resultado.
+
 ## Cómo caben modelos pequeños
 
 - **Ordenador:** candidato inicial `qwen3.5:4b`, ya disponible en nuestra máquina de prueba. Se compara con `gemma3:4b`; ninguno se declara ganador universal.
@@ -45,7 +47,8 @@ El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de
 1. **V0:** benchmark repetible y prototipo de chat local con memoria inspeccionable; ningún acceso a cuentas.
 2. **V1:** voz opcional, avisos locales y app Android que funcione sin ordenador ni red tras instalar los modelos.
 3. **V2:** emparejamiento y sincronización cifrada optativa, con resolución de conflictos y exportación/borrado.
-4. **V3:** conectores de correo y calendario con permisos mínimos, registro de acciones y confirmación de operaciones sensibles.
-5. **Más adelante:** bibliotecas opcionales, integración privada con aplicaciones personales y posible adaptador entrenado si supera el baseline.
+4. **V3:** búsquedas periódicas autorizadas, correo y calendario con permisos mínimos; respuestas como borradores revisables y avisos de cambios.
+5. **V4:** control del ordenador por herramientas locales, primero lectura y cambios reversibles en un entorno de prueba; después tareas reales por aplicación con verificación y permiso.
+6. **Más adelante:** bibliotecas opcionales, integración privada con aplicaciones personales y posible adaptador entrenado si supera el baseline.
 
 El criterio de avance es una demo reproducible en dispositivos reales, no el número de funciones prometidas. [Comparación de proyectos](docs/alternativas.md) y [tareas abiertas](https://github.com/Alv3ga/kort-model/issues) muestran dónde colaborar. Código y documentación propios: [Apache-2.0](LICENSE); pesos y contenidos de terceros mantienen sus licencias.
