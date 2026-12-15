@@ -59,7 +59,7 @@ Apache-2.0 covers accepted original repository contributions, not automatically 
 
 **V5, voice:** start with push-to-talk and local recognition/synthesis, then fluid conversation with interruption while guiding a computer task. Provide a visible listening indicator, mute and immediate stop. Do not retain raw audio or screenshots by default. Measure latency, accuracy, battery and privacy on real devices. [Skydive](https://openai.com/index/meet-skydive/) is an interaction reference, not an existing Kort feature or a claim of equivalent performance.
 
-Only then: cultural libraries, a private finance module, development automation, and a possible LoRA. These are quality gates, not promised dates.
+The [synthetic read-only finance demo](arranque.en.md) is now the first public specialisation. Later: cultural libraries, development automation and a possible LoRA. These are quality gates, not promised dates.
 
 ## Parallel work
 
