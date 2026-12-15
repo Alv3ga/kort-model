@@ -29,8 +29,8 @@ test("works without history and rejects unsafe total", () => {
 
 test("hides a draft that changes a verified financial amount", () => {
   const brief = createFinanceBrief({ current: snapshot([entry("cash", 1250000)], [entry("debt", 100000)]) });
-  assert.equal(validateNumericClaims("Efectivo: 12.500 ?; deuda: 1.000 ?", brief), true);
-  assert.equal(validateNumericClaims("Efectivo: 1.250 ?; deuda: 1.000 ?", brief), false);
-  assert.equal(validateNumericClaims("El 15/12/2026 subi� 999 ?", brief), false);
+  assert.equal(validateNumericClaims("Efectivo: 12.500 €; deuda: 1.000 €", brief), true);
+  assert.equal(validateNumericClaims("Efectivo: 1.250 €; deuda: 1.000 €", brief), false);
+  assert.equal(validateNumericClaims("El 15/12/2026 subió 999 €", brief), false);
 });
 
