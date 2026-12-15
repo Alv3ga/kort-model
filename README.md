@@ -1,6 +1,6 @@
 # Kort · asistente personal local para modelos pequeños
 
-[English](README.en.md) · [Visión y límites](docs/vision.es.md) · [Proyectos comparables](docs/alternativas.md) · [Contribuir](CONTRIBUTING.md)
+[English](README.en.md) · [Visión y límites](docs/vision.es.md) · [Proyectos comparables](docs/alternativas.md) · [Contribuir](CONTRIBUTING.md) · [Comunidad](docs/comunidad.md)
 
 **Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y una traducción inglesa inicial pendiente de revisión humana.
 
