@@ -1,6 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { acquireWriter, writeAtomic } from "./durable-file.mjs";
+import { isSealed, openText, sealText } from "./seal.mjs";
 
 const FILE = "sesion.json";
 const LIMIT = 40;
@@ -22,10 +23,15 @@ export async function openSession(dir, options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
   const claim = await acquireWriter(dir, "sesion");
   const file = path.join(dir, FILE);
+  const key = options.seal?.key ?? null;
   let messages = [];
+  let sealed = Boolean(key);
   try {
     await mkdir(dir, { recursive: true });
-    const data = JSON.parse(await readFile(file, "utf8"));
+    const bytes = await readFile(file);
+    const text = isSealed(bytes) ? openText(bytes, key, "sesion") : bytes.toString("utf8");
+    sealed = isSealed(bytes);
+    const data = JSON.parse(text);
     if (!Array.isArray(data)) throw new Error("Sesión no válida");
     messages = data.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string");
   } catch (error) {
@@ -46,7 +52,8 @@ export async function openSession(dir, options = {}) {
       return claim.exclusive(async () => {
         messages.push({ role, content, at: now() });
         messages = messages.slice(-LIMIT);
-        await writeAtomic(file, JSON.stringify(messages, null, 2) + "\n");
+        const json = JSON.stringify(messages, null, 2) + "\n";
+        await writeAtomic(file, sealed ? sealText(json, key, "sesion") : json);
       });
     }
   };

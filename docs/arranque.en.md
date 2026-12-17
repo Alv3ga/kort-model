@@ -25,7 +25,7 @@ node scripts/demo-finance.mjs --model qwen3.5:4b
 
 The demo uses only `data/demo/finance-synthetic.json`. It computes integer cents and shows each amount's source. The optional model calls local Ollama at `127.0.0.1`; its text is a draft. A conservative gate hides drafts with figures absent from the verified brief. **This gate does not validate causality, natural language, OS privacy or every number format. It is not a basis for real financial data or advice.**
 
-The local conversation (`scripts/kort.mjs`) stores memory with a receipt, answers this demo's finance brief from code, and reads the local Founder history without writing to it. Deletion is logical and the local JSON is not encrypted; conversation requires a credential that stays in the profile. It does not create reminders or connect accounts. Do not use real data until encryption and this access control exist.
+The local conversation (`scripts/kort.mjs`) stores memory with a receipt, answers this demo's finance brief from code, and reads the local Founder history without writing to it. Deletion is logical. On Windows a new profile encrypts the JSON and wraps the key with the system store; an existing profile is not converted. Conversation requires a credential that stays in the profile. It does not create reminders or connect accounts. Do not use real data: history keeps the values, and encryption does not cover every profile.
 
 In one local development run, `qwen3.5:4b` divided several amounts by ten; the gate blocked the draft. This is an observation, not a model benchmark.
 

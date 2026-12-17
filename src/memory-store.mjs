@@ -3,6 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { acquireWriter, writeAtomic } from "./durable-file.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
+import { isSealed, openText, sealText } from "./seal.mjs";
 
 const FILE = "memoria.json";
 
@@ -45,21 +46,30 @@ function normalizeReceipt(item) {
   });
 }
 
-async function load(file) {
+function stateFromData(data) {
+  if (!data || data.version !== 1 || !Array.isArray(data.memories) || !Array.isArray(data.receipts)) {
+    throw new Error("Archivo de memoria no válido");
+  }
+  return {
+    version: 1,
+    memories: data.memories.map(normalizeMemory),
+    receipts: data.receipts.map(normalizeReceipt)
+  };
+}
+
+async function load(file, key) {
+  let bytes;
   try {
-    const data = JSON.parse(await readFile(file, "utf8"));
-    if (!data || data.version !== 1 || !Array.isArray(data.memories) || !Array.isArray(data.receipts)) {
-      throw new Error("Archivo de memoria no válido");
-    }
-    return {
-      version: 1,
-      memories: data.memories.map(normalizeMemory),
-      receipts: data.receipts.map(normalizeReceipt)
-    };
+    bytes = await readFile(file);
   } catch (error) {
-    if (error?.code === "ENOENT") return emptyState();
+    if (error?.code === "ENOENT") return { state: emptyState(), sealed: Boolean(key) };
     throw error;
   }
+  if (isSealed(bytes)) {
+    if (!key) throw new Error("No hay clave para abrir la memoria");
+    return { state: stateFromData(JSON.parse(openText(bytes, key, "memoria"))), sealed: true };
+  }
+  return { state: stateFromData(JSON.parse(bytes.toString("utf8"))), sealed: false };
 }
 
 function tokens(text) {
@@ -71,10 +81,14 @@ export async function openMemory(dir, options = {}) {
   const nextId = options.nextId ?? (() => randomUUID());
   const claim = await acquireWriter(dir, "memoria");
   const file = path.join(dir, FILE);
+  const key = options.seal?.key ?? null;
   let state;
+  let sealed = false;
   try {
     await mkdir(dir, { recursive: true });
-    state = await load(file);
+    const loaded = await load(file, key);
+    state = loaded.state;
+    sealed = loaded.sealed;
   } catch (error) {
     await claim.release();
     throw error;
@@ -86,7 +100,8 @@ export async function openMemory(dir, options = {}) {
 
   async function commit(next) {
     const persist = options.persist ?? (async (value) => {
-      await writeAtomic(file, JSON.stringify(value, null, 2) + "\n");
+      const json = JSON.stringify(value, null, 2) + "\n";
+      await writeAtomic(file, sealed ? sealText(json, key, "memoria") : json);
     });
     await persist(next);
     state = next;

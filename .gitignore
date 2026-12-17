@@ -4,6 +4,7 @@ runs/
 credencial.txt
 .memoria.lock
 .sesion.lock
+clave.dpapi
 .env
 *.key
 *.pem

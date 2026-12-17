@@ -12,6 +12,7 @@ import { ollamaChat } from "../src/ollama-client.mjs";
 import { openSession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
+import { prepareProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -58,8 +59,9 @@ Ollama solo se consulta en 127.0.0.1:11434. Founder se lee en solo lectura.
   const port = Number(argument("--port", "8794"));
   const json = process.argv.includes("--json");
   const chat = process.argv.includes("--no-model") ? null : (messages) => ollamaChat({ model, messages });
-  const memory = await openMemory(home);
-  const session = await openSession(home);
+  const seal = await prepareProfile(home);
+  const memory = await openMemory(home, { seal });
+  const session = await openSession(home, { seal });
   const finances = await financeText();
   const loadFounder = () => loadFounderStatus({
     snapshotPath: snapshot || undefined,
