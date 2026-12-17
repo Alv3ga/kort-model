@@ -7,6 +7,7 @@ import path from "node:path";
 import { openMemory } from "../src/memory-store.mjs";
 import { memorySession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
+import { readingFromRows } from "../src/founder-status.mjs";
 import { startConversationServer } from "../src/local-server.mjs";
 
 const credential = "ab".repeat(32);
@@ -181,4 +182,86 @@ test("un estado no verificable se abstiene también por el servicio", async () =
     assert.match(body.texto, /Sin verificar/);
     assert.equal(body.recibo, null);
   });
+});
+
+test("la lectura entregada por el observador no copia un archivo y una lectura mala no la sustituye", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-observador-"));
+  const memory = await openMemory(dir);
+  const session = memorySession();
+  let status = null;
+  const server = await startConversationServer({
+    port: 0,
+    credential,
+    handle: {
+      exportMemory: async () => memory.exportAll(),
+      recentSession: async () => ({ mensajes: session.recent(8) }),
+      acceptObserver(rows) {
+        status = readingFromRows(rows);
+        return { ok: true, fuente: status.source, frescura: status.freshness };
+      },
+      turn: (text) => reply({ text, memory, session, founder: status, chat: null })
+    }
+  });
+  const port = server.address().port;
+  const auth = {
+    host: `127.0.0.1:${port}`,
+    authorization: `Bearer ${credential}`,
+    "content-type": "application/json"
+  };
+  try {
+    const denied = await request({
+      port,
+      method: "POST",
+      path: "/observador",
+      headers: { host: auth.host, "content-type": "application/json" },
+      body: JSON.stringify({ filas: [] })
+    });
+    assert.equal(denied.status, 401);
+    const posted = await request({
+      port,
+      method: "POST",
+      path: "/observador",
+      headers: auth,
+      body: JSON.stringify({
+        filas: [{
+          proyecto: "Founder",
+          momento: "2026-12-17T16:00:00+01:00",
+          estado: JSON.stringify(["Sin trabajo autorizado en el registro.", []])
+        }]
+      })
+    });
+    const accepted = JSON.parse(posted.body);
+    assert.equal(posted.status, 200);
+    assert.equal(accepted.fuente, "observer");
+    assert.equal(Object.hasOwn(accepted, "title"), false);
+    const asked = await request({
+      port,
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ texto: "estado de Founder" })
+    });
+    assert.match(JSON.parse(asked.body).texto, /Sin trabajo autorizado en el registro/);
+    assert.doesNotMatch(JSON.parse(asked.body).texto, /trabajo autorizado y en ejecución/);
+    const rejected = await request({
+      port,
+      method: "POST",
+      path: "/observador",
+      headers: auth,
+      body: JSON.stringify({ filas: [] })
+    });
+    assert.equal(rejected.status, 400);
+    const still = await request({
+      port,
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ texto: "estado de Founder" })
+    });
+    assert.match(JSON.parse(still.body).texto, /Sin trabajo autorizado en el registro/);
+    const history = await request({ port, path: "/sesion", headers: auth });
+    assert.equal(JSON.parse(history.body).mensajes.length, 4);
+  } finally {
+    await memory.close();
+    server.closeAllConnections();
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
 });

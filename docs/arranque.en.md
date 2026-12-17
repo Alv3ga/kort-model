@@ -31,6 +31,10 @@ Deletion is logical. On Windows a new profile encrypts the JSON and wraps the ke
 
 From the existing desktop access, open Kort and leave its console. Closing only the browser does not stop the service. Closing that console does. Do not close unrelated programs.
 
+The existing desktop client is the reader of the observer. It delivers that reading to the conversation service over loopback, without copying the file or opening another store. If that delivery does not arrive, the service tries the explicit path. If it cannot see that either, it says the local observer is not there.
+
+Memory and the session do not store the model name. Changing `--model` does not rewrite them. After reopening, the next turn sees the previous ones. `scripts/harness.mjs` scores those contracts without a model; Qwen is used only when asked separately. A local application integrates through `data/contracts/aplicacion-local-v0.json`: it supplies read-only facts and does not create another memory. The fictional finance brief is the first case.
+
 A draft prepared in conversation is a local contract, not a dispatch. The receipt stays `proponer` and `fallida`, and it cannot become `confirmada`. A future integration with the existing Director could read that contract only after separate authorization and governed-execution evidence. This version does not send the draft, open a job or add another orchestrator.
 
 In one local development run, `qwen3.5:4b` divided several amounts by ten; the gate blocked the draft. This is an observation, not a model benchmark.

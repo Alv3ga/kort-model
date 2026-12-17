@@ -77,6 +77,19 @@ function parseEstado(raw) {
   }
 }
 
+export function readingFromRows(rows) {
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 8) throw new Error("Lectura no válida");
+  for (const row of rows) {
+    if (!row || typeof row.proyecto !== "string" || typeof row.momento !== "string" || typeof row.estado !== "string") {
+      throw new Error("Lectura no válida");
+    }
+    if (row.proyecto.length > 80 || row.momento.length > 40 || row.estado.length > 4000) throw new Error("Lectura no válida");
+  }
+  const status = bundleFromRows(rows);
+  if (!status.history.length) throw new Error("Lectura no válida");
+  return status;
+}
+
 export function bundleFromRows(rows) {
   const projects = {};
   const history = [];

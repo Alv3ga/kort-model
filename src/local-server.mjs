@@ -25,6 +25,27 @@ function jsonContent(header) {
   return String(header ?? "").split(";")[0].trim().toLowerCase() === "application/json";
 }
 
+async function readBody(request, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) {
+      const error = new Error("Mensaje demasiado largo.");
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  } catch {
+    const error = new Error("JSON no válido.");
+    error.status = 400;
+    throw error;
+  }
+}
+
 export function startConversationServer({ host = "127.0.0.1", port = 8794, credential, handle }) {
   if (host !== "127.0.0.1") throw new Error("El servidor de conversación solo escucha en 127.0.0.1");
   if (!/^[a-f0-9]{64}$/.test(credential ?? "")) throw new Error("Falta la credencial local");
@@ -59,6 +80,20 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
       if (request.method === "GET" && url.pathname === "/memoria") {
         return send(200, await exclusive(() => handle.exportMemory()));
       }
+      if (request.method === "GET" && url.pathname === "/sesion") {
+        if (!handle.recentSession) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.recentSession()));
+      }
+      if (request.method === "POST" && url.pathname === "/observador") {
+        if (!handle.acceptObserver) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 65536);
+        try {
+          return send(200, await exclusive(() => handle.acceptObserver(payload?.filas)));
+        } catch {
+          return send(400, denied("Lectura no válida."));
+        }
+      }
       if (request.method === "POST" && url.pathname === "/conversar") {
         if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
         const chunks = [];
@@ -80,8 +115,8 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto))));
       }
       return send(404, denied("Ruta no disponible."));
-    } catch {
-      if (!response.headersSent) send(500, denied("No he podido completar la consulta local."));
+    } catch (error) {
+      if (!response.headersSent) send(error.status || 500, denied(error.status ? error.message : "No he podido completar la consulta local."));
     }
   });
   return new Promise((resolve, reject) => {

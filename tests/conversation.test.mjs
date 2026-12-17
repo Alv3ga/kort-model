@@ -7,7 +7,7 @@ import { reply, buildSystemPrompt, guardDraft } from "../src/conversation.mjs";
 import { transitionReceipt } from "../src/receipts.mjs";
 import { interpretFounder } from "../src/founder-status.mjs";
 import { openMemory } from "../src/memory-store.mjs";
-import { memorySession } from "../src/session.mjs";
+import { memorySession, openSession } from "../src/session.mjs";
 
 const founder = interpretFounder({
   source: "sample",
@@ -209,4 +209,46 @@ test("un borrador no autoriza, no lee Founder para ejecutarlo y no puede confirm
   assert.equal(input.memory.exportAll().receipts.some(item => item.accion === "proponer" && item.estado === "confirmada"), false);
   assert.throws(() => transitionReceipt(result.receipt, "confirmada"), /no puede confirmarse/);
   await input.memory.close();
+});
+
+test("al reabrir, el turno siguiente conserva el anterior y la memoria no depende del modelo", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-continuar-"));
+  const firstMemory = await openMemory(dir);
+  const firstSession = await openSession(dir);
+  const saved = await reply({
+    text: "recuerda que el dato ficticio es el color verde",
+    memory: firstMemory,
+    session: firstSession,
+    chat: async () => {
+      throw new Error("no debe usarse");
+    }
+  });
+  assert.equal(saved.receipt.estado, "confirmada");
+  await reply({
+    text: "hola, esto es una frase ficticia",
+    memory: firstMemory,
+    session: firstSession,
+    chat: async () => "respuesta ficticia de continuidad"
+  });
+  await firstMemory.close();
+  await firstSession.close();
+  const memory = await openMemory(dir);
+  const session = await openSession(dir);
+  let seen = [];
+  const again = await reply({
+    text: "continúa la frase ficticia",
+    memory,
+    session,
+    chat: async (messages) => {
+      seen = messages;
+      return "sigo en la misma sesión";
+    }
+  });
+  assert.equal(again.modelUsed, true);
+  assert.equal(memory.list()[0].valor, "el dato ficticio es el color verde");
+  assert.equal(Object.hasOwn(memory.exportAll(), "modelo"), false);
+  assert.ok(seen.some(item => String(item.content).includes("frase ficticia")));
+  assert.ok(seen.some(item => String(item.content).includes("respuesta ficticia de continuidad")));
+  await memory.close();
+  await session.close();
 });

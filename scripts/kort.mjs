@@ -6,7 +6,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createFinanceBrief, formatFinanceBrief } from "../src/finance-brief.mjs";
-import { loadFounderStatus } from "../src/founder-status.mjs";
+import { loadFounderStatus, observationFreshness, readingFromRows } from "../src/founder-status.mjs";
 import { openMemory } from "../src/memory-store.mjs";
 import { ollamaChat } from "../src/ollama-client.mjs";
 import { openSession } from "../src/session.mjs";
@@ -76,10 +76,25 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
   const finances = await financeText();
-  const loadFounder = () => loadFounderStatus({
-    snapshotPath: snapshot || undefined,
-    observerPath: observer || undefined
-  });
+  let deliveredObserver = null;
+  const loadFounder = () => {
+    if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
+    if (deliveredObserver) {
+      return Promise.resolve({
+        ...deliveredObserver,
+        freshness: observationFreshness(deliveredObserver.observedAt, Date.now())
+      });
+    }
+    return loadFounderStatus({ observerPath: observer || undefined });
+  };
+  function acceptObserver(rows) {
+    deliveredObserver = readingFromRows(rows);
+    return {
+      ok: true,
+      fuente: deliveredObserver.source,
+      frescura: observationFreshness(deliveredObserver.observedAt, Date.now())
+    };
+  }
 
   async function turn(text) {
     const result = await reply({ text, memory, session, loadFounder, financeText: finances, chat });
@@ -99,6 +114,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       credential,
       handle: {
         exportMemory: async () => memory.exportAll(),
+        recentSession: async () => ({
+          mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
+        }),
+        acceptObserver,
         turn: (text) => reply({ text, memory, session, loadFounder, financeText: finances, chat })
       }
     });

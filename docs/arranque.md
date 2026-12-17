@@ -31,6 +31,10 @@ Borrar es una baja lógica. En Windows un perfil nuevo cifra el JSON y envuelve 
 
 Para usarlo desde el acceso de escritorio ya existente, abre Kort y deja su consola. Cerrar solo el navegador no detiene el servicio. Cerrar esa consola lo detiene. No cierres otros programas.
 
+El cliente de escritorio ya existente es quien lee el observador. Entrega esa lectura al servicio de conversación por loopback, sin copiar el archivo y sin abrir otro almacén. Si esa entrega no llega, el servicio intenta la ruta explícita. Si tampoco puede verla, dice que el observador local no está.
+
+La memoria y la sesión no guardan el nombre del modelo. Cambiar `--model` no las reescribe. Al reabrir, el turno siguiente ve los anteriores. El harness `scripts/harness.mjs` puntúa esos contratos sin modelo; Qwen solo se usa cuando se pide aparte. Una aplicación local se integra con `data/contracts/aplicacion-local-v0.json`: entrega hechos de solo lectura y no crea otra memoria. El resumen financiero ficticio es el primer caso.
+
 Un borrador preparado en la conversación es un contrato local, no un despacho. El recibo queda en `proponer` y `fallida`, y no puede pasar a confirmada. Una integración futura con el Director existente solo podría leer ese contrato después de una autorización distinta y de evidencia de ejecución gobernada. Esta versión no envía el borrador, no abre un trabajo y no añade otro orquestador.
 
 Primera observación local: `qwen3.5:4b` dividió varios importes por diez en un borrador, que la barrera bloqueó. Es una única ejecución de desarrollo, no un benchmark del modelo.
