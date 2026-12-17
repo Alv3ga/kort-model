@@ -10,8 +10,8 @@ test("una sesión nueva se crea en un directorio vacío y se reabre", async () =
   const dir = path.join(parent, "nuevo");
   const session = await openSession(dir);
   await session.add("user", "dato ficticio de sesión");
-  session.close();
+  await session.close();
   const again = await openSession(dir);
   assert.equal(again.recent()[0].content, "dato ficticio de sesión");
-  again.close();
+  await again.close();
 });

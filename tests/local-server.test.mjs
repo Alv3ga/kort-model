@@ -66,7 +66,7 @@ async function withServer(run) {
   try {
     await run({ port, memory, auth, turns: () => turns });
   } finally {
-    memory.close();
+    await memory.close();
     server.closeAllConnections();
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   }

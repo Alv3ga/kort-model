@@ -2,6 +2,8 @@
 runs/
 .kort-local/
 credencial.txt
+.memoria.lock
+.sesion.lock
 .env
 *.key
 *.pem

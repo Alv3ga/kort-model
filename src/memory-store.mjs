@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { claimWriter, writeAtomic } from "./durable-file.mjs";
+import { acquireWriter, writeAtomic } from "./durable-file.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 
 const FILE = "memoria.json";
@@ -69,14 +69,14 @@ function tokens(text) {
 export async function openMemory(dir, options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
   const nextId = options.nextId ?? (() => randomUUID());
-  const claim = claimWriter(dir, "memoria");
+  const claim = await acquireWriter(dir, "memoria");
   const file = path.join(dir, FILE);
   let state;
   try {
     await mkdir(dir, { recursive: true });
     state = await load(file);
   } catch (error) {
-    claim.release();
+    await claim.release();
     throw error;
   }
 
@@ -115,8 +115,8 @@ export async function openMemory(dir, options = {}) {
 
   return {
     file,
-    close() {
-      claim.release();
+    async close() {
+      await claim.release();
     },
     list() {
       return active().slice().sort((a, b) => b.fechaActualizacion.localeCompare(a.fechaActualizacion));

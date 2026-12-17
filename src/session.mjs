@@ -1,6 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { claimWriter, writeAtomic } from "./durable-file.mjs";
+import { acquireWriter, writeAtomic } from "./durable-file.mjs";
 
 const FILE = "sesion.json";
 const LIMIT = 40;
@@ -20,7 +20,7 @@ export function memorySession() {
 
 export async function openSession(dir, options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
-  const claim = claimWriter(dir, "sesion");
+  const claim = await acquireWriter(dir, "sesion");
   const file = path.join(dir, FILE);
   let messages = [];
   try {
@@ -30,14 +30,14 @@ export async function openSession(dir, options = {}) {
     messages = data.filter(item => item && (item.role === "user" || item.role === "assistant") && typeof item.content === "string");
   } catch (error) {
     if (error?.code !== "ENOENT") {
-      claim.release();
+      await claim.release();
       throw error;
     }
   }
   return {
     file,
-    close() {
-      claim.release();
+    async close() {
+      await claim.release();
     },
     recent(limit = 8) {
       return messages.slice(-limit);
