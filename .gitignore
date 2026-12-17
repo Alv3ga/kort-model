@@ -1,6 +1,7 @@
 # Local evaluation outputs and personal data
 runs/
 .kort-local/
+credencial.txt
 .env
 *.key
 *.pem

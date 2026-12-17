@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { claimWriter, writeAtomic } from "./durable-file.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 
 const FILE = "memoria.json";
@@ -68,9 +69,16 @@ function tokens(text) {
 export async function openMemory(dir, options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
   const nextId = options.nextId ?? (() => randomUUID());
+  const claim = claimWriter(dir, "memoria");
   const file = path.join(dir, FILE);
-  await mkdir(dir, { recursive: true });
-  let state = await load(file);
+  let state;
+  try {
+    await mkdir(dir, { recursive: true });
+    state = await load(file);
+  } catch (error) {
+    claim.release();
+    throw error;
+  }
 
   function receipt(accion, estado, recuerdoId, detalle) {
     return createReceipt({ id: nextId(), accion, estado, recuerdoId, detalle, fecha: now() });
@@ -78,7 +86,7 @@ export async function openMemory(dir, options = {}) {
 
   async function commit(next) {
     const persist = options.persist ?? (async (value) => {
-      await writeFile(file, JSON.stringify(value, null, 2) + "\n", "utf8");
+      await writeAtomic(file, JSON.stringify(value, null, 2) + "\n");
     });
     await persist(next);
     state = next;
@@ -101,8 +109,15 @@ export async function openMemory(dir, options = {}) {
     return { memory: nextMemories.find(item => item.id === confirmed.recuerdoId) ?? null, receipt: confirmed };
   }
 
+  function guarded(work) {
+    return claim.exclusive(work);
+  }
+
   return {
     file,
+    close() {
+      claim.release();
+    },
     list() {
       return active().slice().sort((a, b) => b.fechaActualizacion.localeCompare(a.fechaActualizacion));
     },
@@ -121,7 +136,19 @@ export async function openMemory(dir, options = {}) {
         .slice(0, limit)
         .map(entry => entry.item);
     },
-    async remember(value, origen = "conversacion") {
+    remember(value, origen = "conversacion") {
+      return guarded(() => this.rememberNow(value, origen));
+    },
+    correct(id, value) {
+      return guarded(() => this.correctNow(id, value));
+    },
+    correctMatching(previous, value) {
+      return guarded(() => this.correctMatchingNow(previous, value));
+    },
+    forget(id) {
+      return guarded(() => this.forgetNow(id));
+    },
+    async rememberNow(value, origen = "conversacion") {
       const text = value.trim();
       const pending = receipt("guardar", "solicitada", null, text);
       if (!text) return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: "Falta el texto del recuerdo" }) };
@@ -139,7 +166,7 @@ export async function openMemory(dir, options = {}) {
       const confirmed = transitionReceipt(pending, "confirmada", { recuerdoId: memory.id, detalle: text });
       return save([...state.memories, memory], pending, confirmed);
     },
-    async correct(id, value) {
+    async correctNow(id, value) {
       const text = value.trim();
       const current = state.memories.find(item => item.id === id && item.estado === "activo");
       const pending = receipt("corregir", "solicitada", current ? id : null, text);
@@ -159,7 +186,7 @@ export async function openMemory(dir, options = {}) {
       const confirmed = transitionReceipt(pending, "confirmada", { detalle: text });
       return save(state.memories.map(item => item.id === id ? memory : item), pending, confirmed);
     },
-    async correctMatching(previous, value) {
+    async correctMatchingNow(previous, value) {
       const matches = active().filter(item => item.valor.includes(previous));
       if (matches.length !== 1) {
         const detalle = matches.length === 0
@@ -167,9 +194,9 @@ export async function openMemory(dir, options = {}) {
           : "Hay varios recuerdos; indica el identificador";
         return { memory: null, receipt: transitionReceipt(receipt("corregir", "solicitada", null, previous), "fallida", { detalle }) };
       }
-      return this.correct(matches[0].id, value);
+      return this.correctNow(matches[0].id, value);
     },
-    async forget(id) {
+    async forgetNow(id) {
       const current = state.memories.find(item => item.id === id && item.estado === "activo");
       const pending = receipt("borrar", "solicitada", current ? id : null, current?.valor ?? "");
       if (!current) {

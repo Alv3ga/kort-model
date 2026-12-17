@@ -11,6 +11,7 @@ import { openMemory } from "../src/memory-store.mjs";
 import { ollamaChat } from "../src/ollama-client.mjs";
 import { openSession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
+import { ensureCredential } from "../src/durable-file.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,7 +45,7 @@ node scripts/kort.mjs --serve
 
 La memoria queda en el directorio --home (por defecto el perfil del usuario).
 Ollama solo se consulta en 127.0.0.1:11434. Founder se lee en solo lectura.
---serve escucha solo en 127.0.0.1 y no abre otra interfaz.`);
+--serve escucha solo en 127.0.0.1, crea una credencial local que no se imprime y no abre otra interfaz.`);
     return;
   }
 
@@ -77,8 +78,10 @@ Ollama solo se consulta en 127.0.0.1:11434. Founder se lee en solo lectura.
 
   if (process.argv.includes("--serve")) {
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Puerto no válido");
+    const credential = await ensureCredential(home);
     const server = await startConversationServer({
       port,
+      credential,
       handle: {
         exportMemory: async () => memory.exportAll(),
         turn: (text) => reply({ text, memory, session, loadFounder, financeText: finances, chat })
@@ -86,6 +89,7 @@ Ollama solo se consulta en 127.0.0.1:11434. Founder se lee en solo lectura.
     });
     const address = server.address();
     console.log(`Conversación local en http://127.0.0.1:${address.port}`);
+    console.log("Credencial local preparada en el perfil. El valor no se muestra.");
     return;
   }
 

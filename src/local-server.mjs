@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import http from "node:http";
 
 export function presentTurn(result) {
@@ -9,46 +10,78 @@ export function presentTurn(result) {
   };
 }
 
-export function startConversationServer({ host = "127.0.0.1", port = 8794, handle }) {
+function denied(texto) {
+  return { fallo: true, texto, recibo: null, modelo: false };
+}
+
+function authorized(header, credential) {
+  const expected = Buffer.from(`Bearer ${credential}`);
+  const actual = Buffer.from(String(header ?? ""));
+  if (actual.length !== expected.length) return false;
+  return timingSafeEqual(actual, expected);
+}
+
+function jsonContent(header) {
+  return String(header ?? "").split(";")[0].trim().toLowerCase() === "application/json";
+}
+
+export function startConversationServer({ host = "127.0.0.1", port = 8794, credential, handle }) {
   if (host !== "127.0.0.1") throw new Error("El servidor de conversación solo escucha en 127.0.0.1");
+  if (!/^[a-f0-9]{64}$/.test(credential ?? "")) throw new Error("Falta la credencial local");
+  let chain = Promise.resolve();
+  const exclusive = (work) => {
+    const run = chain.then(work, work);
+    chain = run.then(() => {}, () => {});
+    return run;
+  };
   const server = http.createServer(async (request, response) => {
     const send = (status, body) => {
       const data = Buffer.from(JSON.stringify(body));
       response.writeHead(status, {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "no-store",
-        "content-length": String(data.length)
+        "content-length": String(data.length),
+        "x-content-type-options": "nosniff"
       });
       response.end(data);
     };
     try {
-      const url = new URL(request.url ?? "/", "http://127.0.0.1");
+      const address = server.address();
+      const listenPort = typeof address === "object" && address ? address.port : port;
+      const expectedHost = `127.0.0.1:${listenPort}`;
+      if (request.headers.host !== expectedHost) return send(403, denied("Origen no permitido."));
+      const origin = request.headers.origin;
+      if (origin !== undefined && origin !== `http://${expectedHost}`) return send(403, denied("Origen no permitido."));
+      const url = new URL(request.url ?? "/", `http://${expectedHost}`);
       if (request.method === "GET" && url.pathname === "/salud") return send(200, { ok: true });
-      if (request.method === "GET" && url.pathname === "/memoria") return send(200, await handle.exportMemory());
+      if (request.method !== "GET" && request.method !== "POST") return send(405, denied("Método no permitido."));
+      if (!authorized(request.headers.authorization, credential)) return send(401, denied("No autorizado."));
+      if (request.method === "GET" && url.pathname === "/memoria") {
+        return send(200, await exclusive(() => handle.exportMemory()));
+      }
       if (request.method === "POST" && url.pathname === "/conversar") {
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
         const chunks = [];
         let size = 0;
         for await (const chunk of request) {
           size += chunk.length;
-          if (size > 8000) return send(413, { fallo: true, texto: "Mensaje demasiado largo.", recibo: null, modelo: false });
+          if (size > 8000) return send(413, denied("Mensaje demasiado largo."));
           chunks.push(chunk);
         }
         let payload;
         try {
           payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
         } catch {
-          return send(400, { fallo: true, texto: "JSON no válido.", recibo: null, modelo: false });
+          return send(400, denied("JSON no válido."));
         }
         if (!payload || typeof payload.texto !== "string" || !payload.texto.trim()) {
-          return send(400, { fallo: true, texto: "Falta el texto.", recibo: null, modelo: false });
+          return send(400, denied("Falta el texto."));
         }
-        return send(200, presentTurn(await handle.turn(payload.texto)));
+        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto))));
       }
-      return send(404, { fallo: true, texto: "Ruta no disponible.", recibo: null, modelo: false });
-    } catch (error) {
-      if (!response.headersSent) {
-        send(500, { fallo: true, texto: "No he podido completar la consulta local.", recibo: null, modelo: false, detalle: error.message });
-      }
+      return send(404, denied("Ruta no disponible."));
+    } catch {
+      if (!response.headersSent) send(500, denied("No he podido completar la consulta local."));
     }
   });
   return new Promise((resolve, reject) => {

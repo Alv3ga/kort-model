@@ -25,6 +25,7 @@ test("guarda, lista y reabre un recuerdo con origen", async () => {
   assert.equal(saved.receipt.accion, "guardar");
   assert.equal(saved.memory.origen, "conversacion");
   assert.equal(saved.memory.fecha, saved.memory.fechaActualizacion);
+  memory.close();
   const again = await openMemory(dir);
   assert.equal(again.list()[0].valor, "prefiero entrenar los martes");
   const file = JSON.parse(await readFile(memory.file, "utf8"));
@@ -75,4 +76,27 @@ test("corregir por texto exige una sola coincidencia", async () => {
   assert.equal(ambiguous.receipt.estado, "fallida");
   assert.match(ambiguous.receipt.detalle, /varios/);
   assert.equal(memory.list().every(item => item.version === 1), true);
+});
+
+test("dos recuerdos simultáneos se conservan al reabrir, con sus recibos", async () => {
+  const { dir, memory } = await store();
+  const [first, second] = await Promise.all([
+    memory.remember("dato ficticio alfa"),
+    memory.remember("dato ficticio beta")
+  ]);
+  assert.equal(first.receipt.estado, "confirmada");
+  assert.equal(second.receipt.estado, "confirmada");
+  assert.equal(memory.list().length, 2);
+  memory.close();
+  const again = await openMemory(dir);
+  const exported = again.exportAll();
+  assert.deepEqual(exported.memories.map(item => item.valor).sort(), ["dato ficticio alfa", "dato ficticio beta"]);
+  assert.equal(exported.receipts.filter(item => item.estado === "confirmada").length, 2);
+  again.close();
+});
+
+test("un segundo escritor del mismo directorio no se abre", async () => {
+  const { memory } = await store();
+  await assert.rejects(openMemory(path.dirname(memory.file)), /escritor/);
+  memory.close();
 });
