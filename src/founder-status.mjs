@@ -1,6 +1,12 @@
 import { readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import {
+  codeFromActiveJob,
+  enrichProjectEntry,
+  parseStructuredEstado,
+  titleFromRegistryCode
+} from "./founder-structured.mjs";
 
 export const DISCLAIMER = "El registro no indica si el equipo está encendido ni si hay un proceso en ejecución.";
 export const ACK_NOTE = "Un acuse no acredita identidad, pruebas ni autorización.";
@@ -45,36 +51,15 @@ function unreadable() {
 }
 
 export function titleFromActiveJob(job) {
-  if (!job || typeof job !== "object") return null;
-  const { canonicalDone, implementationAuthorized, nextAuthorizedActiveJobId } = job;
-  if (typeof canonicalDone !== "boolean" || typeof implementationAuthorized !== "boolean" || !("nextAuthorizedActiveJobId" in job)) {
-    return null;
-  }
-  if (canonicalDone === true && implementationAuthorized === false && nextAuthorizedActiveJobId === null) {
-    return "Sin trabajo autorizado en el registro.";
-  }
-  return "Revisar el estado de autorización en Founder.";
-}
-
-function parseLinks(value) {
-  if (!Array.isArray(value)) return [];
-  const links = [];
-  for (const item of value) {
-    if (!Array.isArray(item) || typeof item[0] !== "string" || typeof item[1] !== "string") continue;
-    if (!item[1].startsWith("https://")) continue;
-    links.push({ label: item[0], url: item[1] });
-  }
-  return links;
+  const code = codeFromActiveJob(job);
+  if (!code) return null;
+  return titleFromRegistryCode(code);
 }
 
 function parseEstado(raw) {
-  try {
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data) || typeof data[0] !== "string") return null;
-    return { title: data[0], links: parseLinks(data[1]) };
-  } catch {
-    return null;
-  }
+  const structured = parseStructuredEstado(raw);
+  if (structured.code === "CORRUPT" && structured.title === "JSON inválido.") return null;
+  return enrichProjectEntry(structured);
 }
 
 export function readingFromRows(rows) {
@@ -97,8 +82,22 @@ export function bundleFromRows(rows) {
     if (!row || typeof row.proyecto !== "string" || typeof row.momento !== "string") continue;
     const parsed = parseEstado(row.estado);
     if (!parsed) continue;
-    if (!projects[row.proyecto]) projects[row.proyecto] = { title: parsed.title, links: parsed.links };
-    if (history.length < 8) history.push({ project: row.proyecto, at: row.momento, title: parsed.title });
+    if (!projects[row.proyecto]) {
+      projects[row.proyecto] = {
+        title: parsed.title,
+        links: parsed.links,
+        code: parsed.code,
+        structured: parsed.structured
+      };
+    }
+    if (history.length < 8) {
+      history.push({
+        project: row.proyecto,
+        at: row.momento,
+        title: parsed.title,
+        code: parsed.code
+      });
+    }
   }
   const founder = projects.Founder;
   const observedAt = history[0]?.at ?? null;
@@ -120,15 +119,21 @@ export function interpretFounder(input) {
     return { ...input, disclaimer: DISCLAIMER };
   }
   const source = input.source === "sample" ? "sample" : "snapshot";
-  const title = titleFromActiveJob(input.activeJob);
-  if (!title) return unavailable(source);
+  const code = codeFromActiveJob(input.activeJob);
+  if (!code) return unavailable(source);
+  const title = titleFromRegistryCode(code);
+  const entry = enrichProjectEntry(
+    parseStructuredEstado(JSON.stringify({ v: 1, code, title, links: [] }))
+  );
   return {
     source,
     verified: source === "snapshot",
     observedAt: typeof input.generatedAt === "string" ? input.generatedAt : null,
     freshness: "sin-fecha",
     title,
-    projects: { Founder: { title, links: [] } },
+    projects: {
+      Founder: { title, links: [], code: entry.code, structured: entry.structured }
+    },
     history: [],
     disclaimer: DISCLAIMER
   };

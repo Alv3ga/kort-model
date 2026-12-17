@@ -7,6 +7,11 @@ import {
   formatProjectsReport,
   prepareDelegationDraft
 } from "./founder-bridge.mjs";
+import {
+  answerExperienceQuestion,
+  experienceQuestionFromIntent,
+  guardExecutionLanguage
+} from "./founder-experience.mjs";
 import { answerStatus } from "./founder-status.mjs";
 import { interpret } from "./intents.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
@@ -18,7 +23,11 @@ function resolveChat(input) {
 }
 
 function assertDelegationNeverDispatches(draft) {
-  if (draft.dispatch !== false || draft.requiresHumanApproval !== true) {
+  if (
+    draft.dispatch !== false ||
+    draft.requiresHumanApproval !== true ||
+    draft.requiresHumanAuthorization !== true
+  ) {
     throw new Error("Contrato de delegación violado: solo borradores sin despacho.");
   }
 }
@@ -146,6 +155,29 @@ export async function reply(input) {
             ? formatBlockersReport(analysis.blockers)
             : formatPrioritiesReport(analysis.priorities);
       return speak(session, input.text, text);
+    }
+    case "experience-projects":
+    case "experience-blocked":
+    case "experience-authorization":
+    case "experience-changes":
+    case "experience-recommend": {
+      const status = input.loadFounder ? await input.loadFounder() : input.founder;
+      const questionId = experienceQuestionFromIntent(intent.kind);
+      const answer = answerExperienceQuestion(questionId, status, {
+        now: Number.isFinite(input.now) ? input.now : Date.now()
+      });
+      let receipt = null;
+      let text = answer.text;
+      if (answer.delegationDraft) {
+        assertDelegationNeverDispatches(answer.delegationDraft);
+        receipt = refusedReceipt(
+          "delegar",
+          "Borrador de delegación; requiere autorización humana en Founder."
+        );
+        text = `${text}\n\n${formatDelegationDraftText(answer.delegationDraft)}`;
+      }
+      text = guardExecutionLanguage(text, receipt);
+      return speak(session, input.text, text, { receipt });
     }
     case "founder-delegate": {
       const status = input.loadFounder ? await input.loadFounder() : input.founder;

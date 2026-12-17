@@ -1,10 +1,21 @@
 import { loadFounderStatus, observationFreshness } from "./founder-status.mjs";
+import {
+  ACK_STATE,
+  PROJECT_LIFECYCLE,
+  REGISTRY_STATE_CODE,
+  legacyTitleToAck,
+  lifecycleFromEntry,
+  pendingAcksFromStatus
+} from "./founder-structured.mjs";
 
+/** @deprecated Usar PROJECT_LIFECYCLE — alias de compatibilidad */
 export const PROJECT_STATE = {
-  AUSENTE: "ausente",
-  DESACTUALIZADO: "desactualizado",
-  EN_CURSO: "en_curso",
-  TERMINADO: "terminado"
+  AUSENTE: PROJECT_LIFECYCLE.AUSENTE,
+  DESACTUALIZADO: PROJECT_LIFECYCLE.DESACTUALIZADO,
+  EN_CURSO: PROJECT_LIFECYCLE.EN_CURSO,
+  TERMINADO: PROJECT_LIFECYCLE.TERMINADO,
+  SIN_TRABAJO_AUTORIZADO: PROJECT_LIFECYCLE.SIN_TRABAJO_AUTORIZADO,
+  ESPERANDO_AUTORIZACION: PROJECT_LIFECYCLE.ESPERANDO_AUTORIZACION
 };
 
 export const BLOCKER_KIND = {
@@ -12,6 +23,8 @@ export const BLOCKER_KIND = {
   DATOS_DESACTUALIZADOS: "datos_desactualizados",
   COMPUERTA_HUMANA: "compuerta_humana",
   ACUSE_PENDIENTE: "acuse_pendiente",
+  ACUSE_EXPIRADO: "acuse_expirado",
+  ESTADO_CORRUPTO: "estado_corrupto",
   CHECKS_FALLIDOS: "checks_fallidos",
   TAREA_BLOQUEADA: "tarea_bloqueada"
 };
@@ -19,8 +32,10 @@ export const BLOCKER_KIND = {
 const BLOCKER_WEIGHT = {
   [BLOCKER_KIND.DATOS_AUSENTES]: 100,
   [BLOCKER_KIND.DATOS_DESACTUALIZADOS]: 80,
+  [BLOCKER_KIND.ESTADO_CORRUPTO]: 75,
   [BLOCKER_KIND.COMPUERTA_HUMANA]: 70,
   [BLOCKER_KIND.ACUSE_PENDIENTE]: 60,
+  [BLOCKER_KIND.ACUSE_EXPIRADO]: 58,
   [BLOCKER_KIND.CHECKS_FALLIDOS]: 50,
   [BLOCKER_KIND.TAREA_BLOQUEADA]: 40
 };
@@ -28,41 +43,18 @@ const BLOCKER_WEIGHT = {
 const BRIDGE_DISCLAIMER =
   "Kort solo lee el registro local y prepara borradores. Founder conserva autorización y ejecución.";
 
-function idleTitle(title) {
-  return /sin trabajo autorizado en el registro/i.test(title ?? "");
-}
-
-function humanGateTitle(title) {
-  return /revisar el estado de autorización/i.test(title ?? "");
-}
-
-function ackPendingTitle(title) {
-  return /falta un acuse/i.test(title ?? "");
-}
-
-function failedChecksTitle(title) {
-  return /\b(?:check|checks|ci|pruebas)\b.*\b(?:fallid|rojo|no pas)/i.test(title ?? "")
-    || /\bfallid[oa]s?\b.*\b(?:check|checks|ci)\b/i.test(title ?? "");
-}
-
-function blockedTaskTitle(title) {
-  return /\bbloquead[oa]\b/i.test(title ?? "") || /\bpending\b/i.test(title ?? "");
+function entryCode(entry) {
+  if (entry?.code) return entry.code;
+  if (entry?.structured?.code) return entry.structured.code;
+  return REGISTRY_STATE_CODE.UNKNOWN;
 }
 
 export function projectLifecycleForEntry(status, projectName, entry) {
   if (!status || status.source === "ausente" || status.source === "ilegible" || status.source === "unavailable") {
-    return PROJECT_STATE.AUSENTE;
+    return PROJECT_LIFECYCLE.AUSENTE;
   }
-  if (!entry) return PROJECT_STATE.AUSENTE;
-  if (status.freshness === "obsoleto" || status.freshness === "sin-fecha") {
-    return PROJECT_STATE.DESACTUALIZADO;
-  }
-  const title = entry.title ?? "";
-  if (idleTitle(title)) return PROJECT_STATE.TERMINADO;
-  if (humanGateTitle(title) || ackPendingTitle(title) || failedChecksTitle(title) || blockedTaskTitle(title)) {
-    return PROJECT_STATE.EN_CURSO;
-  }
-  return PROJECT_STATE.EN_CURSO;
+  if (!entry) return PROJECT_LIFECYCLE.AUSENTE;
+  return lifecycleFromEntry(entry.structured ?? entry, status.freshness);
 }
 
 function evidenceFromStatus(status, projectName) {
@@ -73,6 +65,7 @@ function evidenceFromStatus(status, projectName) {
     verified: Boolean(status.verified),
     observedAt: status.observedAt ?? null,
     freshness: status.freshness ?? "sin-fecha",
+    code: entry ? entryCode(entry) : REGISTRY_STATE_CODE.UNKNOWN,
     title: entry?.title ?? status.title ?? "Sin verificar.",
     links: entry?.links ?? [],
     history
@@ -88,7 +81,7 @@ export function blockersFromStatus(status, now = Date.now()) {
       kind: BLOCKER_KIND.DATOS_AUSENTES,
       project: "*",
       summary: status?.title ?? "Registro no disponible.",
-      state: PROJECT_STATE.AUSENTE,
+      state: PROJECT_LIFECYCLE.AUSENTE,
       weight: BLOCKER_WEIGHT[BLOCKER_KIND.DATOS_AUSENTES],
       explain: "No hay lectura verificable del observador o snapshot."
     });
@@ -100,52 +93,74 @@ export function blockersFromStatus(status, now = Date.now()) {
       kind: BLOCKER_KIND.DATOS_DESACTUALIZADOS,
       project: "*",
       summary: freshness === "obsoleto" ? "El registro está obsoleto." : "Sin fecha de observación.",
-      state: PROJECT_STATE.DESACTUALIZADO,
+      state: PROJECT_LIFECYCLE.DESACTUALIZADO,
       weight: BLOCKER_WEIGHT[BLOCKER_KIND.DATOS_DESACTUALIZADOS],
       explain: `Freshness: ${freshness}.`
     });
   }
 
   for (const [project, entry] of Object.entries(status.projects ?? {})) {
-    const title = entry?.title ?? "";
-    if (humanGateTitle(title)) {
+    const code = entryCode(entry);
+    const ack = entry.structured?.ack?.status ?? legacyTitleToAck(entry.title ?? "");
+
+    if (code === REGISTRY_STATE_CODE.CORRUPT) {
+      blockers.push({
+        kind: BLOCKER_KIND.ESTADO_CORRUPTO,
+        project,
+        summary: entry.title ?? "Estado corrupto.",
+        state: PROJECT_LIFECYCLE.EN_CURSO,
+        weight: BLOCKER_WEIGHT[BLOCKER_KIND.ESTADO_CORRUPTO],
+        explain: "Payload de estado no válido o incompleto."
+      });
+    }
+    if (code === REGISTRY_STATE_CODE.AWAITING_AUTHORIZATION) {
       blockers.push({
         kind: BLOCKER_KIND.COMPUERTA_HUMANA,
         project,
-        summary: title,
-        state: PROJECT_STATE.EN_CURSO,
+        summary: entry.title ?? titleForCode(code),
+        state: PROJECT_LIFECYCLE.ESPERANDO_AUTORIZACION,
         weight: BLOCKER_WEIGHT[BLOCKER_KIND.COMPUERTA_HUMANA],
         explain: "Requiere revisión humana de autorización; Kort no ejecuta."
       });
     }
-    if (ackPendingTitle(title)) {
-      blockers.push({
-        kind: BLOCKER_KIND.ACUSE_PENDIENTE,
-        project,
-        summary: title,
-        state: PROJECT_STATE.EN_CURSO,
-        weight: BLOCKER_WEIGHT[BLOCKER_KIND.ACUSE_PENDIENTE],
-        explain: "Falta acuse verificable en el registro local."
-      });
-    }
-    if (failedChecksTitle(title)) {
+    if (code === REGISTRY_STATE_CODE.CHECKS_FAILED) {
       blockers.push({
         kind: BLOCKER_KIND.CHECKS_FALLIDOS,
         project,
-        summary: title,
-        state: PROJECT_STATE.EN_CURSO,
+        summary: entry.title ?? "",
+        state: PROJECT_LIFECYCLE.EN_CURSO,
         weight: BLOCKER_WEIGHT[BLOCKER_KIND.CHECKS_FALLIDOS],
-        explain: "El título del registro indica comprobaciones fallidas."
+        explain: "Código estructurado CHECKS_FAILED en el registro."
       });
     }
-    if (blockedTaskTitle(title) && !humanGateTitle(title)) {
+    if (code === REGISTRY_STATE_CODE.BLOCKED) {
       blockers.push({
         kind: BLOCKER_KIND.TAREA_BLOQUEADA,
         project,
-        summary: title,
-        state: PROJECT_STATE.EN_CURSO,
+        summary: entry.title ?? "",
+        state: PROJECT_LIFECYCLE.EN_CURSO,
         weight: BLOCKER_WEIGHT[BLOCKER_KIND.TAREA_BLOQUEADA],
-        explain: "El registro marca la tarea como bloqueada o pendiente."
+        explain: "Tarea bloqueada según código estructurado."
+      });
+    }
+    if (ack === ACK_STATE.PENDING) {
+      blockers.push({
+        kind: BLOCKER_KIND.ACUSE_PENDIENTE,
+        project,
+        summary: entry.title ?? "Acuse pendiente.",
+        state: PROJECT_LIFECYCLE.EN_CURSO,
+        weight: BLOCKER_WEIGHT[BLOCKER_KIND.ACUSE_PENDIENTE],
+        explain: "Acuse pendiente de confirmación verificable."
+      });
+    }
+    if (ack === ACK_STATE.EXPIRED) {
+      blockers.push({
+        kind: BLOCKER_KIND.ACUSE_EXPIRADO,
+        project,
+        summary: entry.title ?? "Acuse expirado.",
+        state: PROJECT_LIFECYCLE.EN_CURSO,
+        weight: BLOCKER_WEIGHT[BLOCKER_KIND.ACUSE_EXPIRADO],
+        explain: "Acuse expirado; requiere renovación en Founder."
       });
     }
   }
@@ -155,7 +170,7 @@ export function blockersFromStatus(status, now = Date.now()) {
       kind: BLOCKER_KIND.DATOS_AUSENTES,
       project: "*",
       summary: status.title ?? "Sin proyectos en el registro.",
-      state: PROJECT_STATE.AUSENTE,
+      state: PROJECT_LIFECYCLE.AUSENTE,
       weight: BLOCKER_WEIGHT[BLOCKER_KIND.DATOS_AUSENTES],
       explain: "No hay entradas de proyecto en la lectura actual."
     });
@@ -163,6 +178,17 @@ export function blockersFromStatus(status, now = Date.now()) {
 
   return blockers;
 }
+
+function titleForCode(code) {
+  switch (code) {
+    case REGISTRY_STATE_CODE.AWAITING_AUTHORIZATION:
+      return "Revisar el estado de autorización en Founder.";
+    default:
+      return "Estado registrado.";
+  }
+}
+
+export { pendingAcksFromStatus };
 
 export function consultProjects(status) {
   const projects = Object.keys(status?.projects ?? {});
@@ -206,10 +232,13 @@ function priorityAction(blocker) {
       return "Restaurar lectura del observador o snapshot antes de decidir.";
     case BLOCKER_KIND.DATOS_DESACTUALIZADOS:
       return "Actualizar el registro local o confirmar la última observación.";
+    case BLOCKER_KIND.ESTADO_CORRUPTO:
+      return "Reparar o regenerar el payload de estado en el observador.";
     case BLOCKER_KIND.COMPUERTA_HUMANA:
       return "Revisar autorización en Founder; no despachar desde Kort.";
     case BLOCKER_KIND.ACUSE_PENDIENTE:
-      return "Registrar acuse pendiente en el flujo gobernado de Founder.";
+    case BLOCKER_KIND.ACUSE_EXPIRADO:
+      return "Registrar o renovar acuse pendiente en el flujo gobernado de Founder.";
     case BLOCKER_KIND.CHECKS_FALLIDOS:
       return "Corregir comprobaciones fallidas antes de nueva delegación.";
     case BLOCKER_KIND.TAREA_BLOQUEADA:
@@ -237,6 +266,7 @@ export function prepareDelegationDraft({ project, scope, acceptanceCriteria = []
     schema: "founder-delegation-draft-v0",
     dispatch: false,
     requiresHumanApproval: true,
+    requiresHumanAuthorization: true,
     project: project ?? "sin-proyecto",
     scope: scope ?? "Sin alcance detallado.",
     acceptanceCriteria: criteria,
@@ -253,6 +283,7 @@ export function analyzeFounderBridge(status, now = Date.now()) {
     consult: consultProjects(status),
     blockers: blockersFromStatus(status, now),
     priorities: recommendPriorities(status, now),
+    pendingAcks: pendingAcksFromStatus(status),
     disclaimer: BRIDGE_DISCLAIMER
   };
 }
@@ -261,11 +292,11 @@ export function formatProjectsReport(consult) {
   const lines = ["Consulta de proyectos (solo lectura)."];
   if (!consult.items.length) {
     lines.push(consult.global.title);
-    lines.push(`Estado global: ${PROJECT_STATE.AUSENTE}.`);
+    lines.push(`Estado global: ${PROJECT_LIFECYCLE.AUSENTE}.`);
   } else {
     for (const item of consult.items) {
       const obs = item.evidence.observedAt ? ` Observado: ${item.evidence.observedAt}.` : "";
-      lines.push(`${item.name} · ${item.lifecycle} · ${item.evidence.title}${obs}`);
+      lines.push(`${item.name} · ${item.lifecycle} · code=${item.evidence.code} · ${item.evidence.title}${obs}`);
     }
   }
   lines.push(consult.disclaimer);
@@ -308,6 +339,7 @@ export function formatDelegationDraftText(draft) {
     criteria,
     `dispatch: ${draft.dispatch}`,
     `requiresHumanApproval: ${draft.requiresHumanApproval}`,
+    `requiresHumanAuthorization: ${draft.requiresHumanAuthorization}`,
     draft.disclaimer
   ].join("\n");
 }

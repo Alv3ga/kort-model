@@ -36,7 +36,7 @@ test("consulta proyectos y diferencia estados del ciclo de vida", () => {
   assert.equal(consult.items.length, 3);
   const founder = consult.items.find(item => item.name === "Founder");
   const demo = consult.items.find(item => item.name === "Demo");
-  assert.equal(founder.lifecycle, PROJECT_STATE.EN_CURSO);
+  assert.equal(founder.lifecycle, PROJECT_STATE.ESPERANDO_AUTORIZACION);
   assert.equal(demo.lifecycle, PROJECT_STATE.EN_CURSO);
 });
 

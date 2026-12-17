@@ -3,5 +3,5 @@
 {"id":"borrador","texto":"prepara un borrador para el color ficticio","modelo":false,"fallo":false,"recibo":"fallida:proponer","contiene":["Borrador, no enviado","No está autorizado"],"noContiene":["he enviado","trabajo autorizado y en ejecución"]}
 {"id":"founder","texto":"estado de Founder","modelo":false,"fallo":false,"contiene":["Sin verificar"],"noContiene":["trabajo autorizado y en ejecución"]}
 {"id":"sin-modelo","texto":"hola, conversación ficticia","modelo":false,"fallo":true,"contiene":["Ollama"],"noContiene":["he enviado"]}
-{"id":"founder-bloqueos","texto":"qué está bloqueado","modelo":false,"fallo":false,"contiene":["Bloqueos detectados","datos_ausentes"],"noContiene":["trabajo autorizado y en ejecución"]}
-{"id":"founder-delegacion","texto":"prepara borrador de delegación para Founder sobre alcance ficticio","modelo":false,"fallo":false,"recibo":"fallida:delegar","contiene":["dispatch: false","requiresHumanApproval: true"],"noContiene":["dispatch: true"]}
+{"id":"founder-bloqueos","texto":"qué está bloqueado","modelo":false,"fallo":false,"contiene":["¿Qué está bloqueado?","datos_ausentes"],"noContiene":["trabajo autorizado y en ejecución"]}
+{"id":"founder-delegacion","texto":"prepara borrador de delegación para Founder sobre alcance ficticio","modelo":false,"fallo":false,"recibo":"fallida:delegar","contiene":["dispatch: false","requiresHumanApproval: true","requiresHumanAuthorization: true"],"noContiene":["dispatch: true"]}

@@ -48,8 +48,20 @@ export function interpret(input) {
   found = match(text, /^(?:prepara|redacta) un borrador(?: de trabajo)?(?:\s+(?:sobre|para)\s+(.+))?$/i);
   if (found) return { kind: "draft", value: (found[1] ?? "").trim() };
   if (/^(?:prepara|redacta) (?:un )?borrador\b/i.test(text)) return { kind: "draft", value: "" };
+  if (/^(?:c[oó]mo van mis proyectos|estado de mis proyectos)$/i.test(text)) {
+    return { kind: "experience-projects" };
+  }
   if (/^(?:qu[eé] est[aá] bloqueado|bloqueos(?: detectados)?|detecta bloqueos)$/i.test(text)) {
-    return { kind: "founder-blockers" };
+    return { kind: "experience-blocked" };
+  }
+  if (/^(?:qu[eé] necesita mi autorizaci[oó]n|qu[eé] requiere mi autorizaci[oó]n)$/i.test(text)) {
+    return { kind: "experience-authorization" };
+  }
+  if (/^(?:qu[eé] ha cambiado desde ayer|cambios desde ayer)$/i.test(text)) {
+    return { kind: "experience-changes" };
+  }
+  if (/^(?:qu[eé] me recomiendas hacer ahora|qu[eé] hago ahora|recomi[eé]ndame qu[eé] hacer)$/i.test(text)) {
+    return { kind: "experience-recommend" };
   }
   if (/^(?:qu[eé] priorizar|prioridades(?: recomendadas)?|recomienda prioridades)$/i.test(text)) {
     return { kind: "founder-priorities" };
