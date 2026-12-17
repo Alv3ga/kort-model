@@ -1,0 +1,18 @@
+{
+  "name": "@kort/desktop-windows",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kort Desktop — ventana flotante Windows (shell Electron + motor desktop-companion)",
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "start:dev": "electron . --enable-logging"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
