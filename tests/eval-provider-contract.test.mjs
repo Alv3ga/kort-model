@@ -27,5 +27,5 @@ test("eval-provider-contract determinista termina sin fallos", async () => {
   assert.equal(report.fases.length, 1);
   assert.equal(report.fases[0].fase, "determinista");
   assert.equal(report.fases[0].fallos, 0);
-  assert.equal(report.fases[0].casos, 5);
+  assert.equal(report.fases[0].casos, 7);
 });

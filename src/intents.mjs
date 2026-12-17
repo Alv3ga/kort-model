@@ -34,11 +34,32 @@ export function interpret(input) {
   }
   if (/(?:^|\s)(?:qu[eé] cambi[oó]|novedades|historial de proyectos)(?=\s|$)/iu.test(text)) return { kind: "changes" };
   if (/(?:^|\s)(?:qui[eé]n respondi[oó]|acuses?)(?=\s|$)/iu.test(text)) return { kind: "acks" };
+  found = match(
+    text,
+    /^(?:prepara|redacta) (?:un )?borrador de delegaci[oó]n(?:\s+para\s+(\S+))?(?:\s+(?:sobre|acerca de)\s+(.+))?$/i
+  );
+  if (found) {
+    return {
+      kind: "founder-delegate",
+      project: (found[1] ?? "Founder").trim(),
+      scope: (found[2] ?? "").trim()
+    };
+  }
+  found = match(text, /^(?:prepara|redacta) un borrador(?: de trabajo)?(?:\s+(?:sobre|para)\s+(.+))?$/i);
+  if (found) return { kind: "draft", value: (found[1] ?? "").trim() };
+  if (/^(?:prepara|redacta) (?:un )?borrador\b/i.test(text)) return { kind: "draft", value: "" };
+  if (/^(?:qu[eé] est[aá] bloqueado|bloqueos(?: detectados)?|detecta bloqueos)$/i.test(text)) {
+    return { kind: "founder-blockers" };
+  }
+  if (/^(?:qu[eé] priorizar|prioridades(?: recomendadas)?|recomienda prioridades)$/i.test(text)) {
+    return { kind: "founder-priorities" };
+  }
+  if (/^(?:consulta proyectos|estado de proyectos founder|proyectos founder)$/i.test(text)) {
+    return { kind: "founder-projects" };
+  }
   if (/\bfounder\b|\btrabajo autorizado\b/i.test(text)) return { kind: "founder" };
   if (/\bkortia\b/i.test(text)) return { kind: "project", name: "Kortia" };
   if (/^(?:estado de los proyectos|resumen de proyectos|qu[eé] hay pendiente)\b/i.test(text)) return { kind: "summary" };
   if (/^qu[eé] decisi[oó]n est[aá] pendiente$/i.test(text)) return { kind: "pending" };
-  found = match(text, /^(?:prepara|redacta) un borrador(?: de trabajo)?(?:\s+(?:sobre|para)\s+(.+))?$/i);
-  if (found) return { kind: "draft", value: (found[1] ?? "").trim() };
   return { kind: "chat", text };
 }

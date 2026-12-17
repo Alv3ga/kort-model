@@ -1,4 +1,12 @@
 import { randomUUID } from "node:crypto";
+import {
+  analyzeFounderBridge,
+  formatBlockersReport,
+  formatDelegationDraftText,
+  formatPrioritiesReport,
+  formatProjectsReport,
+  prepareDelegationDraft
+} from "./founder-bridge.mjs";
 import { answerStatus } from "./founder-status.mjs";
 import { interpret } from "./intents.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
@@ -7,6 +15,12 @@ import { createReceipt, transitionReceipt } from "./receipts.mjs";
 function resolveChat(input) {
   if (input.chat) return input.chat;
   return providerChat(input.modelProvider);
+}
+
+function assertDelegationNeverDispatches(draft) {
+  if (draft.dispatch !== false || draft.requiresHumanApproval !== true) {
+    throw new Error("Contrato de delegación violado: solo borradores sin despacho.");
+  }
 }
 
 function refusedReceipt(accion, detalle) {
@@ -119,6 +133,31 @@ export async function reply(input) {
       const status = input.loadFounder ? await input.loadFounder() : input.founder;
       const text = answerStatus(status, intent.kind === "project" ? "project" : intent.kind, intent.name);
       return speak(session, input.text, text);
+    }
+    case "founder-projects":
+    case "founder-blockers":
+    case "founder-priorities": {
+      const status = input.loadFounder ? await input.loadFounder() : input.founder;
+      const analysis = analyzeFounderBridge(status);
+      const text =
+        intent.kind === "founder-projects"
+          ? formatProjectsReport(analysis.consult)
+          : intent.kind === "founder-blockers"
+            ? formatBlockersReport(analysis.blockers)
+            : formatPrioritiesReport(analysis.priorities);
+      return speak(session, input.text, text);
+    }
+    case "founder-delegate": {
+      const status = input.loadFounder ? await input.loadFounder() : input.founder;
+      const draft = prepareDelegationDraft({
+        project: intent.project,
+        scope: intent.scope || `Delegación propuesta para ${intent.project}.`,
+        status
+      });
+      assertDelegationNeverDispatches(draft);
+      const receipt = refusedReceipt("delegar", "Borrador de delegación; requiere aprobación humana en Founder.");
+      const text = formatDelegationDraftText(draft);
+      return speak(session, input.text, text, { receipt });
     }
     case "chat": {
       if (!intent.text) return speak(session, input.text, "Escribe un mensaje.");
