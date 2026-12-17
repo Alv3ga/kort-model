@@ -37,5 +37,8 @@ export function interpret(input) {
   if (/\bfounder\b|\btrabajo autorizado\b/i.test(text)) return { kind: "founder" };
   if (/\bkortia\b/i.test(text)) return { kind: "project", name: "Kortia" };
   if (/^(?:estado de los proyectos|resumen de proyectos|qu[eé] hay pendiente)\b/i.test(text)) return { kind: "summary" };
+  if (/^qu[eé] decisi[oó]n est[aá] pendiente$/i.test(text)) return { kind: "pending" };
+  found = match(text, /^(?:prepara|redacta) un borrador(?: de trabajo)?(?:\s+(?:sobre|para)\s+(.+))?$/i);
+  if (found) return { kind: "draft", value: (found[1] ?? "").trim() };
   return { kind: "chat", text };
 }

@@ -98,11 +98,18 @@ export async function reply(input) {
         : "No hay un resumen financiero cargado. No invento cifras.";
       return speak(session, input.text, text);
     }
+    case "draft": {
+      const subject = intent.value || "sin detalle";
+      const receipt = refusedReceipt("proponer", "Un borrador no se envía ni autoriza.");
+      const text = `Borrador, no enviado.\nSolicitud: ${subject}\nNo está autorizado, no se ha despachado y no inicia Founder.`;
+      return speak(session, input.text, text, { receipt });
+    }
     case "founder":
     case "changes":
     case "acks":
     case "summary":
-    case "project": {
+    case "project":
+    case "pending": {
       const status = input.loadFounder ? await input.loadFounder() : input.founder;
       const text = answerStatus(status, intent.kind === "project" ? "project" : intent.kind, intent.name);
       return speak(session, input.text, text);

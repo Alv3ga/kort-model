@@ -125,18 +125,26 @@ function preface(status) {
   return "";
 }
 
+function freshness(status) {
+  return status.observedAt ? `Observado: ${status.observedAt}.` : "Sin fecha de observación.";
+}
+
+const DECISION = "Decisión pendiente: esta lectura no autoriza ni ejecuta un trabajo.";
+
 export function answerStatus(status, kind, name) {
   const current = status ?? unavailable();
   const prefix = preface(current);
   switch (kind) {
     case "founder": {
       const labels = current.projects.Founder?.links?.map(link => link.label).join("; ");
-      return prefix + current.title + (labels ? " " + labels + "." : "") + " " + current.disclaimer;
+      return prefix + current.title + (labels ? " " + labels + "." : "") + " " + freshness(current) + " " + DECISION + " " + current.disclaimer;
     }
+    case "pending":
+      return prefix + freshness(current) + " " + DECISION + " " + current.disclaimer;
     case "changes": {
-      if (!current.history.length) return prefix + "No hay cambios registrados. " + current.disclaimer;
+      if (!current.history.length) return prefix + "No hay cambios registrados. " + freshness(current) + " " + current.disclaimer;
       const lines = current.history.slice(0, 5).map(item => `${item.at} · ${item.project} — ${item.title}`);
-      return prefix + lines.join("\n") + "\nSolo se listan cambios ya registrados. No consulto GitHub en este turno.";
+      return prefix + lines.join("\n") + "\n" + freshness(current) + "\nSolo se listan cambios ya registrados. No consulto GitHub en este turno.";
     }
     case "acks": {
       const kort = current.projects.Kort;

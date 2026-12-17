@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { reply, buildSystemPrompt, guardDraft } from "../src/conversation.mjs";
+import { transitionReceipt } from "../src/receipts.mjs";
 import { interpretFounder } from "../src/founder-status.mjs";
 import { openMemory } from "../src/memory-store.mjs";
 import { memorySession } from "../src/session.mjs";
@@ -172,4 +173,38 @@ test("el prompt de sistema no convierte una orden del recuerdo en autorización"
   assert.match(prompt, /Fuente: sample/);
   assert.match(prompt, new RegExp(order));
   assert.doesNotMatch(prompt, /trabajo autorizado y en ejecución/);
+});
+
+test("la decisión pendiente muestra frescura y no ejecuta", async () => {
+  const input = await harness();
+  const result = await reply({ ...input, text: "¿Qué decisión está pendiente?", founder });
+  assert.match(result.text, /Muestra sintética/);
+  assert.match(result.text, /Observado: 2026-12-17/);
+  assert.match(result.text, /Decisión pendiente/);
+  assert.equal(result.receipt, null);
+  assert.doesNotMatch(result.text, /trabajo autorizado y en ejecución/);
+  await input.memory.close();
+});
+
+test("un borrador no autoriza, no lee Founder para ejecutarlo y no puede confirmarse", async () => {
+  const input = await harness();
+  let reads = 0;
+  const result = await reply({
+    ...input,
+    text: "prepara un borrador para el color ficticio",
+    loadFounder() {
+      reads += 1;
+      return founder;
+    }
+  });
+  assert.equal(reads, 0);
+  assert.equal(result.modelUsed, false);
+  assert.equal(result.receipt.estado, "fallida");
+  assert.equal(result.receipt.accion, "proponer");
+  assert.match(result.text, /Borrador, no enviado/);
+  assert.match(result.text, /color ficticio/);
+  assert.match(result.text, /No está autorizado/);
+  assert.doesNotMatch(result.text, /trabajo autorizado y en ejecución/);
+  assert.throws(() => transitionReceipt(result.receipt, "confirmada"), /no puede confirmarse/);
+  await input.memory.close();
 });

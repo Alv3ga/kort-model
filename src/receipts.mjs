@@ -11,7 +11,7 @@ export function transitionReceipt(receipt, estado, patch = {}) {
   if (receipt.estado === "fallida" && estado === "confirmada") {
     throw new Error("Un recibo fallido no puede confirmarse");
   }
-  if ((receipt.accion === "avisar" || receipt.accion === "correo") && estado === "confirmada") {
+  if ((receipt.accion === "avisar" || receipt.accion === "correo" || receipt.accion === "proponer") && estado === "confirmada") {
     throw new Error("Una acción sin herramienta no puede confirmarse");
   }
   return { ...receipt, ...patch, estado };
