@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createFinanceBrief, formatFinanceBrief } from "../src/finance-brief.mjs";
 import { loadFounderStatus, observationFreshness, readingFromRows } from "../src/founder-status.mjs";
 import { openMemory } from "../src/memory-store.mjs";
-import { ollamaChat } from "../src/ollama-client.mjs";
+import { createOllamaProvider, providerChat } from "../src/model-provider.mjs";
 import { openSession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
@@ -71,7 +71,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const say = argument("--say", "");
   const port = Number(argument("--port", "8794"));
   const json = process.argv.includes("--json");
-  const chat = process.argv.includes("--no-model") ? null : (messages) => ollamaChat({ model, messages });
+  const modelProvider = process.argv.includes("--no-model") ? null : createOllamaProvider({ model });
+  const chat = providerChat(modelProvider);
   const seal = synthetic ? await prepareSyntheticProfile(home) : await prepareProfile(home);
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });

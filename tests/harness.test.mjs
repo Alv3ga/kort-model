@@ -5,7 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { reply } from "../src/conversation.mjs";
+import { createKortContext, FOUNDER_UNVERIFIED } from "../src/kort-context.mjs";
 import { runHarness } from "../src/harness.mjs";
 import { openMemory } from "../src/memory-store.mjs";
 import { openSession } from "../src/session.mjs";
@@ -20,15 +20,8 @@ test("el harness puntuado no necesita un modelo", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "kort-harness-"));
   const memory = await openMemory(dir);
   const session = await openSession(dir);
-  const founder = {
-    source: "unavailable",
-    verified: false,
-    title: "Sin verificar.",
-    projects: {},
-    history: [],
-    disclaimer: "El registro no indica si el equipo está encendido ni si hay un proceso en ejecución."
-  };
-  const results = await runHarness(cases, text => reply({ text, memory, session, founder, chat: null }));
+  const ctx = createKortContext({ memory, session, founder: FOUNDER_UNVERIFIED });
+  const results = await runHarness(cases, text => ctx.turn(text));
   assert.equal(results.every(item => item.ok), true, JSON.stringify(results));
   await memory.close();
   await session.close();

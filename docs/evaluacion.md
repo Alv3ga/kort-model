@@ -9,7 +9,11 @@ Las preguntas en `data/eval/asistente_v0.jsonl` son **sintéticas y de desarroll
 ```bash
 node scripts/run_eval.mjs --model qwen3.5:4b
 node scripts/run_eval.mjs --model gemma3:4b
+node scripts/eval-provider-contract.mjs
+node scripts/eval-provider-contract.mjs --live --model qwen3.5:4b --output runs/contrato_live.json
 ```
+
+`eval-provider-contract.mjs` ejecuta primero el harness determinista (`data/eval/harness-v0.jsonl`) sin red ni modelo. Con `--live` añade casos de contrato contra Ollama en `127.0.0.1:11434` y mide latencia; es opcional y no forma parte del CI público.
 
 El segundo modelo solo se ejecuta si ya está instalado. `--input data/eval/proactivo_v0.jsonl` selecciona el recorrido proactivo; también admite cualquier otro JSONL del mismo esquema. La prueba usa Ollama en `127.0.0.1:11434`, temperatura 0.1, semilla 42, contexto 4096, `think=false` y límite de 400 tokens. Guarda etiqueta y digest del modelo, fecha, respuestas y tiempo total por caso en `runs/`, excluido de Git. Las primeras cargas pueden distorsionar la velocidad. No subas resultados personales.
 

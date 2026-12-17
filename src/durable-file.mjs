@@ -131,9 +131,25 @@ export async function acquireWriter(dir, role) {
 export async function writeAtomic(file, contents) {
   await mkdir(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await writeFile(temporary, contents, { mode: 0o600 });
+  let handle;
+  try {
+    handle = await open(temporary, "w", 0o600);
+    await handle.writeFile(contents);
+    await handle.sync();
+  } finally {
+    if (handle) await handle.close();
+  }
   try {
     await rename(temporary, file);
+    if (process.platform !== "win32") {
+      const directory = path.dirname(file);
+      const dirHandle = await open(directory, "r");
+      try {
+        await dirHandle.sync();
+      } finally {
+        await dirHandle.close();
+      }
+    }
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;

@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { answerStatus } from "./founder-status.mjs";
 import { interpret } from "./intents.mjs";
+import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
+
+function resolveChat(input) {
+  if (input.chat) return input.chat;
+  return providerChat(input.modelProvider);
+}
 
 function refusedReceipt(accion, detalle) {
   const pending = createReceipt({
@@ -116,7 +122,8 @@ export async function reply(input) {
     }
     case "chat": {
       if (!intent.text) return speak(session, input.text, "Escribe un mensaje.");
-      if (!input.chat) {
+      const chat = resolveChat(input);
+      if (!chat) {
         return speak(session, input.text, "Puedo guardar recuerdos y consultar el estado local de Founder. Para conversar hace falta Ollama en 127.0.0.1:11434.", { failed: true });
       }
       const status = input.loadFounder ? await input.loadFounder() : input.founder;
@@ -127,9 +134,10 @@ export async function reply(input) {
       ];
       let draft;
       try {
-        draft = await input.chat(messages);
+        draft = await chat(messages);
       } catch (error) {
-        return speak(session, input.text, "No he podido consultar el modelo local. " + error.message, { failed: true });
+        const detail = sanitizeProviderError(error?.message);
+        return speak(session, input.text, "No he podido consultar el modelo local. " + detail, { failed: true });
       }
       return speak(session, input.text, guardDraft(draft), { modelUsed: true });
     }
