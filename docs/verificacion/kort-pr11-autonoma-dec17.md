@@ -4,7 +4,7 @@ Fecha: 2026-12-17
 Rama de trabajo: `grok/kort-pr11-harness-consolidacion`  
 Punto de partida revisado: `conversacion-local-v0` @ `93f9bd6f88f828f6426ac19ed2ddaf2d61f242f3` ([PR #11](https://github.com/Alv3ga/kort-model/pull/11), borrador).
 
-Commit de esta entrega: `4444df18dc2c0372c412ea01984116f1516b9e47`
+Commit de esta entrega: `06275294a9723a9cddec99f5b1c8d0d883345c62`
 
 ## Resumen
 
