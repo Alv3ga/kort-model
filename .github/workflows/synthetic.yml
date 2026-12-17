@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node --test tests/finance-brief.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: node scripts/demo-finance.mjs
+      - run: node --check scripts/kort.mjs
       - run: node --check scripts/run_eval.mjs

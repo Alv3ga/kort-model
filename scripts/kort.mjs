@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+import readline from "node:readline/promises";
+import { stdin, stdout } from "node:process";
+import os from "node:os";
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { createFinanceBrief, formatFinanceBrief } from "../src/finance-brief.mjs";
+import { loadFounderStatus } from "../src/founder-status.mjs";
+import { openMemory } from "../src/memory-store.mjs";
+import { ollamaChat } from "../src/ollama-client.mjs";
+import { openSession } from "../src/session.mjs";
+import { reply } from "../src/conversation.mjs";
+import { presentTurn, startConversationServer } from "../src/local-server.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function argument(name, fallback) {
+  const index = process.argv.indexOf(name);
+  if (index < 0) return fallback;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith("--")) throw new Error(`Falta valor para ${name}`);
+  return value;
+}
+
+async function financeText() {
+  try {
+    const fixture = JSON.parse(await readFile(path.join(ROOT, "data/demo/finance-synthetic.json"), "utf8"));
+    return formatFinanceBrief(createFinanceBrief(fixture));
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
+  if (process.argv.includes("--help")) {
+    console.log(`Kort local
+
+node scripts/kort.mjs
+node scripts/kort.mjs --say "recuerda que prefiero entrenar los martes"
+node scripts/kort.mjs --say "estado de Founder"
+node scripts/kort.mjs --sample --no-model
+node scripts/kort.mjs --serve
+
+La memoria queda en el directorio --home (por defecto el perfil del usuario).
+Ollama solo se consulta en 127.0.0.1:11434. Founder se lee en solo lectura.
+--serve escucha solo en 127.0.0.1 y no abre otra interfaz.`);
+    return;
+  }
+
+  const home = path.resolve(argument("--home", path.join(os.homedir(), ".kort-local")));
+  const model = argument("--model", "qwen3.5:4b");
+  const sample = process.argv.includes("--sample");
+  const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");
+  const observer = argument("--founder-observer", "");
+  const say = argument("--say", "");
+  const port = Number(argument("--port", "8794"));
+  const json = process.argv.includes("--json");
+  const chat = process.argv.includes("--no-model") ? null : (messages) => ollamaChat({ model, messages });
+  const memory = await openMemory(home);
+  const session = await openSession(home);
+  const finances = await financeText();
+  const loadFounder = () => loadFounderStatus({
+    snapshotPath: snapshot || undefined,
+    observerPath: observer || undefined
+  });
+
+  async function turn(text) {
+    const result = await reply({ text, memory, session, loadFounder, financeText: finances, chat });
+    if (json) console.log(JSON.stringify(presentTurn(result)));
+    else {
+      console.log(result.text);
+      if (result.receipt) console.log(`Recibo: ${result.receipt.estado} · ${result.receipt.accion}`);
+    }
+    return result;
+  }
+
+  if (process.argv.includes("--serve")) {
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Puerto no válido");
+    const server = await startConversationServer({
+      port,
+      handle: {
+        exportMemory: async () => memory.exportAll(),
+        turn: (text) => reply({ text, memory, session, loadFounder, financeText: finances, chat })
+      }
+    });
+    const address = server.address();
+    console.log(`Conversación local en http://127.0.0.1:${address.port}`);
+    return;
+  }
+
+  if (say) {
+    const result = await turn(say);
+    if (result.failed) process.exitCode = 1;
+    return;
+  }
+
+  console.log(`Kort local · ${model} · memoria en ${home}`);
+  console.log("El modelo no ejecuta acciones. Escribe salir para terminar.");
+  const rl = readline.createInterface({ input: stdin, output: stdout });
+  try {
+    while (true) {
+      const text = (await rl.question("> ")).trim();
+      if (!text) continue;
+      if (/^(?:salir|exit|quit)$/i.test(text)) break;
+      await turn(text);
+    }
+  } finally {
+    rl.close();
+  }
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

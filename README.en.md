@@ -4,7 +4,7 @@
 
 **A free, open personal assistant that remembers what you choose, helps with everyday tasks, and runs on a computer and phone without depending on an AI service.** Designed in Spanish, with an initial English translation awaiting human review.
 
-**Status — 15 December 2026:** experimental. This repository contains a vision, evaluation criteria and tests. There is no finished app, encrypted sync or Kort-trained model yet. We do not advertise unbuilt features.
+**Status — 17 December 2026:** experimental. A local conversation prototype stores memory in the user profile and can read the local Founder observer. There is still no finished app, encrypted sync or Kort-trained model.
 
 ## Who it is for
 
@@ -38,7 +38,22 @@ ollama pull qwen3.5:4b
 node scripts/run_eval.mjs --model qwen3.5:4b
 ```
 
-The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses [synthetic assistant questions](data/eval/asistente_v0.jsonl). Use the [scoring guide](docs/evaluacion.en.md). The separate cultural pilot is `data/eval/piloto_es.jsonl` and can be selected with `--input`. A tiny exploratory comparison appears in [related projects](docs/alternativas.md); full evaluation and real mobile tests remain to be done.
+The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses [synthetic assistant questions](data/eval/asistente_v0.jsonl). Use the [scoring guide](docs/evaluacion.en.md). The separate cultural pilot is `data/eval/piloto_es.jsonl` and can be selected with `--input`. A tiny exploratory comparison appears in [related projects](docs/alternativas.md); full evaluation and real mobile tests remain to be done. `run_eval.mjs` measures the model without the prototype memory.
+
+## Local conversation
+
+```bash
+node --test tests/memory-store.test.mjs tests/founder-status.test.mjs tests/conversation.test.mjs tests/ollama-client.test.mjs
+node scripts/kort.mjs --say "recuerda que prefiero entrenar los martes"
+node scripts/kort.mjs --say "enséñame lo que has guardado"
+node scripts/kort.mjs --say "estado de Founder"
+node scripts/kort.mjs
+node scripts/kort.mjs --serve
+```
+
+Memory and the session stay in the user profile (`.kort-local`), outside the repository. The public contract is `data/contracts/memoria-v0.json`: id, origin, date, value, status and version, plus a receipt that is `solicitada`, `confirmada` or `fallida`. Saves, corrections and deletions are confirmed only after they are written. A reminder or email without a tool stays failed. `--serve` listens only on `127.0.0.1:8794` for the local window that already exists. It does not open a second panel. When Ollama answers on `127.0.0.1:11434`, the model only drafts text. Founder status is a read-only view of the observer's existing local history: it does not call GitHub, and a register entry does not mean the computer is on or a process is running. Without that history, Kort says the status is unverified. `--sample` uses `data/demo/founder-status.json`.
+
+This prototype keeps the local-lab contract: loopback only, model text as a draft, deterministic control of memory and authorization, and abstention when evidence is missing. It does not copy private data or enable the benchmark thermal cutoff.
 
 ## Current pilot
 

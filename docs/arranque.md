@@ -25,6 +25,8 @@ node scripts/demo-finance.mjs --model qwen3.5:4b
 
 La demo usa exclusivamente `data/demo/finance-synthetic.json`. Calcula en céntimos enteros y muestra la fuente de cada importe. El modelo opcional habla con Ollama en `127.0.0.1`; su texto es un borrador. Una barrera conservadora oculta borradores que introducen cifras no presentes en el resumen. **Esa barrera no valida causalidad, lenguaje natural, privacidad del sistema operativo ni todos los formatos numéricos; no autoriza datos reales o consejos financieros.**
 
+La conversación local (`scripts/kort.mjs`) guarda memoria con recibo, responde al resumen financiero de esta demo desde el código y consulta el historial local de Founder en solo lectura. No crea avisos ni conecta cuentas.
+
 Primera observación local: `qwen3.5:4b` dividió varios importes por diez en un borrador, que la barrera bloqueó. Es una única ejecución de desarrollo, no un benchmark del modelo.
 
 ## Método y límite de inversión

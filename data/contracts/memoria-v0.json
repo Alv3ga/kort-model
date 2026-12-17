@@ -1,0 +1,56 @@
+{
+  "memoria": {
+    "es": {
+      "id": "mem-ejemplo-es",
+      "origen": "conversacion",
+      "fecha": "2026-12-16T12:00:00.000Z",
+      "fechaActualizacion": "2026-12-17T12:00:00.000Z",
+      "valor": "prefiero entrenar los martes",
+      "estado": "activo",
+      "version": 2,
+      "historial": [
+        { "version": 1, "valor": "prefiero entrenar los lunes", "fecha": "2026-12-16T12:00:00.000Z", "cambio": "creado" },
+        { "version": 2, "valor": "prefiero entrenar los martes", "fecha": "2026-12-17T12:00:00.000Z", "cambio": "corregido" }
+      ]
+    },
+    "en": {
+      "id": "mem-example-en",
+      "origen": "conversation",
+      "fecha": "2026-12-16T12:00:00.000Z",
+      "fechaActualizacion": "2026-12-17T12:00:00.000Z",
+      "valor": "I prefer to train on Tuesdays",
+      "estado": "activo",
+      "version": 2,
+      "historial": [
+        { "version": 1, "valor": "I prefer to train on Mondays", "fecha": "2026-12-16T12:00:00.000Z", "cambio": "creado" },
+        { "version": 2, "valor": "I prefer to train on Tuesdays", "fecha": "2026-12-17T12:00:00.000Z", "cambio": "corregido" }
+      ]
+    }
+  },
+  "recibos": {
+    "solicitada": {
+      "id": "recibo-solicitud",
+      "accion": "avisar",
+      "estado": "solicitada",
+      "recuerdoId": null,
+      "detalle": "Requested a reminder; no tool has answered yet.",
+      "fecha": "2026-12-17T12:00:00.000Z"
+    },
+    "confirmada": {
+      "id": "recibo-guardado",
+      "accion": "guardar",
+      "estado": "confirmada",
+      "recuerdoId": "mem-ejemplo-es",
+      "detalle": "prefiero entrenar los martes",
+      "fecha": "2026-12-17T12:00:01.000Z"
+    },
+    "fallida": {
+      "id": "recibo-aviso",
+      "accion": "avisar",
+      "estado": "fallida",
+      "recuerdoId": null,
+      "detalle": "No hay servicio de avisos en esta versión.",
+      "fecha": "2026-12-17T12:00:02.000Z"
+    }
+  }
+}

@@ -4,7 +4,7 @@
 
 **Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y una traducción inglesa inicial pendiente de revisión humana.
 
-**Estado — 15 de diciembre de 2026:** proyecto experimental. El repositorio contiene visión, criterios y pruebas; todavía no hay app, sincronización cifrada ni modelo Kort entrenado. No anunciamos capacidades que no hemos construido.
+**Estado — 17 de diciembre de 2026:** proyecto experimental. Hay un prototipo de conversación local con memoria en el perfil del usuario y consulta de solo lectura del observador de Founder. Sigue sin haber app, sincronización cifrada ni modelo Kort entrenado.
 
 ## Para quién y para qué
 
@@ -40,7 +40,22 @@ ollama pull qwen3.5:4b
 node scripts/run_eval.mjs --model qwen3.5:4b
 ```
 
-El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de Git) y ejecuta [preguntas sintéticas sobre el asistente](data/eval/asistente_v0.jsonl). Consulta la [rúbrica](docs/evaluacion.md). Hay un piloto cultural separado en `data/eval/piloto_es.jsonl`, invocable con `--input`. La prueba rápida de dos modelos descrita en [alternativas](docs/alternativas.md) es exploratoria; todavía falta evaluación completa y prueba real en móvil.
+El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de Git) y ejecuta [preguntas sintéticas sobre el asistente](data/eval/asistente_v0.jsonl). Consulta la [rúbrica](docs/evaluacion.md). Hay un piloto cultural separado en `data/eval/piloto_es.jsonl`, invocable con `--input`. La prueba rápida de dos modelos descrita en [alternativas](docs/alternativas.md) es exploratoria; todavía falta evaluación completa y prueba real en móvil. `run_eval.mjs` mide el modelo sin la memoria del prototipo.
+
+## Conversación local
+
+```bash
+node --test tests/memory-store.test.mjs tests/founder-status.test.mjs tests/conversation.test.mjs tests/ollama-client.test.mjs
+node scripts/kort.mjs --say "recuerda que prefiero entrenar los martes"
+node scripts/kort.mjs --say "enséñame lo que has guardado"
+node scripts/kort.mjs --say "estado de Founder"
+node scripts/kort.mjs
+node scripts/kort.mjs --serve
+```
+
+La memoria y la sesión quedan en `%USERPROFILE%\.kort-local`, fuera del repositorio. El contrato público está en `data/contracts/memoria-v0.json`: identificador, origen, fecha, valor, estado y versión, más un recibo `solicitada`, `confirmada` o `fallida`. Guardar, corregir y borrar solo se confirman después de escribir; un aviso o un correo sin herramienta queda fallido. `--serve` escucha únicamente en `127.0.0.1:8794` para la ventana local que ya existe. No abre otro panel. El modelo, si Ollama responde en `127.0.0.1:11434`, solo redacta. La consulta de Founder lee el historial local ya guardado por el observador y no llama a GitHub: un registro no demuestra que el equipo esté encendido ni que haya un proceso en ejecución. Sin ese historial, Kort dice que el estado no está verificado. `--sample` usa `data/demo/founder-status.json`.
+
+Este prototipo reutiliza el contrato del laboratorio local: destino de loopback, borrador del modelo, control determinista de memoria y de autorización, y abstención cuando falta evidencia. No copia datos privados ni activa el límite térmico del banco de pruebas.
 
 ## Piloto activo
 

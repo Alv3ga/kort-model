@@ -1,5 +1,6 @@
 # Local evaluation outputs and personal data
 runs/
+.kort-local/
 .env
 *.key
 *.pem
