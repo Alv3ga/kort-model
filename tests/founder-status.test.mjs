@@ -76,6 +76,9 @@ test("una base ausente no se presenta como registro verificado", async () => {
   assert.match(text, /El observador local no está/);
   assert.match(text, /no indica si el equipo está encendido/);
   assert.doesNotMatch(text, /trabajo autorizado y en ejecución/);
+  assert.match(answerStatus(status, "changes"), /El observador local no está/);
+  assert.doesNotMatch(answerStatus(status, "changes"), /No hay cambios registrados/);
+  assert.match(answerStatus(status, "pending"), /El observador local no está/);
 });
 
 test("un archivo que no se puede leer no se presenta como verificado", async () => {

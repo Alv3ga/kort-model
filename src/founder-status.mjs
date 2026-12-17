@@ -165,6 +165,11 @@ function preface(status) {
   return "";
 }
 
+function missingNote(status) {
+  if (status.source === "ausente" || status.source === "ilegible") return status.title + " ";
+  return "";
+}
+
 function freshness(status) {
   if (status.freshness === "obsoleto" && status.observedAt) {
     return `El registro está obsoleto. Observado: ${status.observedAt}.`;
@@ -183,15 +188,18 @@ export function answerStatus(status, kind, name) {
       return prefix + current.title + (labels ? " " + labels + "." : "") + " " + freshness(current) + " " + DECISION + " " + current.disclaimer;
     }
     case "pending":
-      return prefix + freshness(current) + " " + DECISION + " " + current.disclaimer;
+      return prefix + missingNote(current) + freshness(current) + " " + DECISION + " " + current.disclaimer;
     case "changes": {
+      if (current.source === "ausente" || current.source === "ilegible") {
+        return prefix + current.title + " " + freshness(current) + " " + current.disclaimer;
+      }
       if (!current.history.length) return prefix + "No hay cambios registrados. " + freshness(current) + " " + current.disclaimer;
       const lines = current.history.slice(0, 5).map(item => `${item.at} · ${item.project} — ${item.title}`);
       return prefix + lines.join("\n") + "\n" + freshness(current) + "\nSolo se listan cambios ya registrados. No consulto GitHub en este turno.";
     }
     case "acks": {
       const kort = current.projects.Kort;
-      if (!kort) return prefix + "Sin acuses verificados. " + ACK_NOTE;
+      if (!kort) return prefix + missingNote(current) + "Sin acuses verificados. " + ACK_NOTE;
       return prefix + kort.title + " " + ACK_NOTE;
     }
     case "summary": {
@@ -200,6 +208,9 @@ export function answerStatus(status, kind, name) {
       return prefix + entries.map(([project, value]) => `${project} — ${value.title}`).join(" ") + " " + current.disclaimer;
     }
     case "project": {
+      if (current.source === "ausente" || current.source === "ilegible") {
+        return prefix + current.title + " " + current.disclaimer;
+      }
       const project = current.projects[name];
       if (!project) return prefix + "Sin verificar. " + current.disclaimer;
       return prefix + project.title + " " + current.disclaimer;
