@@ -16,4 +16,6 @@ jobs:
       - run: node --check scripts/kort.mjs
       - run: node --check scripts/run_eval.mjs
       - run: node --check scripts/harness.mjs
+      - run: node --check scripts/eval-provider-contract.mjs
       - run: node scripts/harness.mjs
+      - run: node scripts/eval-provider-contract.mjs
