@@ -4,7 +4,7 @@
 
 **Un asistente personal libre y gratuito que recuerde lo que tú decidas, te ayude con tareas cotidianas y funcione en ordenador y móvil sin depender de un servicio de IA.** Diseño en español y una traducción inglesa inicial pendiente de revisión humana.
 
-**Estado — 15 de diciembre de 2026:** proyecto experimental. El repositorio contiene visión, criterios y pruebas; todavía no hay app, sincronización cifrada ni modelo Kort entrenado. No anunciamos capacidades que no hemos construido.
+**Estado — 17 de diciembre de 2026:** proyecto experimental. Hay un prototipo de conversación local con memoria en el perfil del usuario y consulta de solo lectura del observador de Founder. Sigue sin haber app, sincronización cifrada ni modelo Kort entrenado.
 
 ## Para quién y para qué
 
@@ -40,7 +40,22 @@ ollama pull qwen3.5:4b
 node scripts/run_eval.mjs --model qwen3.5:4b
 ```
 
-El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de Git) y ejecuta [preguntas sintéticas sobre el asistente](data/eval/asistente_v0.jsonl). Consulta la [rúbrica](docs/evaluacion.md). Hay un piloto cultural separado en `data/eval/piloto_es.jsonl`, invocable con `--input`. La prueba rápida de dos modelos descrita en [alternativas](docs/alternativas.md) es exploratoria; todavía falta evaluación completa y prueba real en móvil.
+El script usa solo `127.0.0.1:11434`, produce resultados en `runs/` (excluido de Git) y ejecuta [preguntas sintéticas sobre el asistente](data/eval/asistente_v0.jsonl). Consulta la [rúbrica](docs/evaluacion.md). Hay un piloto cultural separado en `data/eval/piloto_es.jsonl`, invocable con `--input`. La prueba rápida de dos modelos descrita en [alternativas](docs/alternativas.md) es exploratoria; todavía falta evaluación completa y prueba real en móvil. `run_eval.mjs` mide el modelo sin la memoria del prototipo.
+
+## Conversación local
+
+```bash
+node --test tests/memory-store.test.mjs tests/founder-status.test.mjs tests/conversation.test.mjs tests/ollama-client.test.mjs
+node scripts/kort.mjs --say "recuerda que prefiero entrenar los martes"
+node scripts/kort.mjs --say "enséñame lo que has guardado"
+node scripts/kort.mjs --say "estado de Founder"
+node scripts/kort.mjs
+node scripts/kort.mjs --serve
+```
+
+La memoria y la sesión quedan en `%USERPROFILE%\.kort-local`, fuera del repositorio. El contrato público está en `data/contracts/memoria-v0.json`: identificador, origen, fecha, valor, estado y versión, más un recibo `solicitada`, `confirmada` o `fallida`. Guardar, corregir y borrar solo se confirman después de escribir; un aviso o un correo sin herramienta queda fallido. Borrar es una baja lógica: el recuerdo sale de la lista activa, y el historial y los recibos conservan el valor. En Windows, un perfil nuevo cifra esos JSON con AES-256-GCM y guarda la clave fuera del archivo, envuelta por el almacén del sistema. Un perfil que ya está en texto claro no se convierte, no se migra y no se borra. Si no hay almacén seguro, un perfil nuevo no se crea en texto claro. Borrar sigue siendo una baja lógica. No guardes datos reales: la baja no elimina el historial. Una decisión pendiente muestra la fecha observada y no ejecuta nada. Pedir un borrador deja un recibo fallido que no puede confirmarse ni inicia Founder. Ese borrador es un contrato local, no un despacho al Director. Un segundo proceso no escribe el mismo perfil: si el que tenía el bloqueo ya no existe, el siguiente arranque lo recupera y conserva los recibos. `--serve` escucha únicamente en `127.0.0.1:8794`, crea una credencial local que no se imprime ni se publica, y exige esa credencial, el host de loopback y `Content-Type: application/json` para conversar o exportar. No abre otro panel ni acepta otro origen. El modelo, si Ollama responde en `127.0.0.1:11434`, solo redacta. La consulta de Founder recibe la lectura del cliente existente, sin copiar el archivo. Si esa lectura no llega, usa `--founder-observer`, `KORT_OBSERVER` o la ruta local por defecto, en solo lectura. No llama a GitHub. Si falta, dice que el observador local no está. Si no se puede leer, dice que no se pudo leer. Si la observación supera dos horas, dice que el registro está obsoleto. Un registro no demuestra que el equipo esté encendido ni que haya un proceso en ejecución. `--sintetico` exige un `--home` distinto del perfil privado y no usa la clave del sistema. `--sample` usa `data/demo/founder-status.json`. Para usarlo, abre el acceso de escritorio ya existente y deja su consola: cerrar solo el navegador no detiene el servicio; cerrar esa consola sí. No cierres otros programas.
+
+Este prototipo reutiliza el contrato del laboratorio local: destino de loopback, borrador del modelo, control determinista de memoria y de autorización, y abstención cuando falta evidencia. No copia datos privados ni activa el límite térmico del banco de pruebas.
 
 ## Piloto activo
 
