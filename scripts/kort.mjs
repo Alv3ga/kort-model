@@ -12,7 +12,7 @@ import { ollamaChat } from "../src/ollama-client.mjs";
 import { openSession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
-import { prepareProfile } from "../src/profile-seal.mjs";
+import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -45,21 +45,34 @@ node scripts/kort.mjs --sample --no-model
 node scripts/kort.mjs --serve
 
 La memoria queda en el directorio --home (por defecto el perfil del usuario).
-Ollama solo se consulta en 127.0.0.1:11434. Founder se lee en solo lectura.
---serve escucha solo en 127.0.0.1, crea una credencial local que no se imprime y no abre otra interfaz.`);
+Ollama solo se consulta en 127.0.0.1:11434.
+Founder se lee en solo lectura desde --founder-observer o KORT_OBSERVER, sin copiar el archivo.
+Si falta, está obsoleto o no se puede leer, la respuesta lo dice y no afirma ejecución.
+Sin almacén seguro no se crea un perfil nuevo en texto claro. Un perfil ya existente no se migra.
+--sintetico exige un --home distinto del perfil privado y no usa la clave del sistema.
+--serve escucha solo en 127.0.0.1, crea una credencial local que no se imprime y no abre otra interfaz.
+Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el navegador no detiene el servicio.`);
     return;
   }
 
-  const home = path.resolve(argument("--home", path.join(os.homedir(), ".kort-local")));
+  const privateHome = path.join(os.homedir(), ".kort-local");
+  const homeArgument = argument("--home", "");
+  const synthetic = process.argv.includes("--sintetico");
+  if (synthetic && (!homeArgument || path.resolve(homeArgument) === path.resolve(privateHome))) {
+    throw new Error("El modo sintético exige un --home distinto del perfil privado.");
+  }
+  const home = path.resolve(homeArgument || privateHome);
   const model = argument("--model", "qwen3.5:4b");
   const sample = process.argv.includes("--sample");
   const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");
-  const observer = argument("--founder-observer", "");
+  const configuredObserver = process.env.KORT_OBSERVER || "";
+  if (/[\r\n]/.test(configuredObserver)) throw new Error("La ruta del observador no es válida");
+  const observer = argument("--founder-observer", configuredObserver);
   const say = argument("--say", "");
   const port = Number(argument("--port", "8794"));
   const json = process.argv.includes("--json");
   const chat = process.argv.includes("--no-model") ? null : (messages) => ollamaChat({ model, messages });
-  const seal = await prepareProfile(home);
+  const seal = synthetic ? await prepareSyntheticProfile(home) : await prepareProfile(home);
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
   const finances = await financeText();

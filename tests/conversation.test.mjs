@@ -205,6 +205,8 @@ test("un borrador no autoriza, no lee Founder para ejecutarlo y no puede confirm
   assert.match(result.text, /color ficticio/);
   assert.match(result.text, /No está autorizado/);
   assert.doesNotMatch(result.text, /trabajo autorizado y en ejecución/);
+  assert.doesNotMatch(result.text, /\bhe enviado\b/i);
+  assert.equal(input.memory.exportAll().receipts.some(item => item.accion === "proponer" && item.estado === "confirmada"), false);
   assert.throws(() => transitionReceipt(result.receipt, "confirmada"), /no puede confirmarse/);
   await input.memory.close();
 });

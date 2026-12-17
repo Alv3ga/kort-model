@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,8 +70,24 @@ test("el observador usa el último título y no sigue enlaces que no son https",
 test("una base ausente no se presenta como registro verificado", async () => {
   const missing = path.join(await mkdtemp(path.join(tmpdir(), "kort-founder-")), "no-existe.sqlite");
   const status = await loadFounderStatus({ observerPath: missing });
-  assert.equal(status.source, "unavailable");
+  assert.equal(status.source, "ausente");
   assert.equal(status.verified, false);
+  const text = answerStatus(status, "founder");
+  assert.match(text, /El observador local no está/);
+  assert.match(text, /no indica si el equipo está encendido/);
+  assert.doesNotMatch(text, /trabajo autorizado y en ejecución/);
+});
+
+test("un archivo que no se puede leer no se presenta como verificado", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-founder-"));
+  const dbPath = path.join(dir, "historial.sqlite");
+  await writeFile(dbPath, "no es una base");
+  const status = await loadFounderStatus({ observerPath: dbPath });
+  assert.equal(status.source, "ilegible");
+  assert.equal(status.verified, false);
+  assert.match(answerStatus(status, "founder"), /no se pudo leer/);
+  const folder = await loadFounderStatus({ observerPath: dir });
+  assert.equal(folder.source, "ilegible");
 });
 
 test("lee una base de observador sintética cuando node:sqlite existe", async (t) => {
@@ -92,10 +108,35 @@ test("lee una base de observador sintética cuando node:sqlite existe", async (t
     JSON.stringify(["Sin trabajo autorizado en el registro.", [["Registro", "https://example.test/registro"]]])
   );
   db.close();
-  const status = await loadFounderStatus({ observerPath: dbPath });
+  const now = Date.parse("2026-12-17T12:00:00+01:00");
+  const status = await loadFounderStatus({ observerPath: dbPath, now });
   assert.equal(status.source, "observer");
   assert.equal(status.verified, true);
-  assert.match(answerStatus(status, "founder"), /Sin trabajo autorizado en el registro/);
+  assert.equal(status.freshness, "reciente");
+  const text = answerStatus(status, "founder");
+  assert.match(text, /Sin trabajo autorizado en el registro/);
+  assert.match(text, /Observado: 2026-12-17T11:28:52\+01:00/);
+  assert.doesNotMatch(text, /obsoleto/);
+  assert.doesNotMatch(text, /trabajo autorizado y en ejecución/);
+  assert.match(answerStatus(status, "changes"), /No consulto GitHub/);
+  const stale = await loadFounderStatus({
+    observerPath: dbPath,
+    now: Date.parse("2026-12-17T16:00:00+01:00")
+  });
+  assert.equal(stale.freshness, "obsoleto");
+  const staleText = answerStatus(stale, "founder");
+  assert.match(staleText, /El registro está obsoleto/);
+  assert.match(staleText, /no indica si el equipo está encendido/);
+  assert.doesNotMatch(staleText, /trabajo autorizado y en ejecución/);
+  const readonly = new sqlite.DatabaseSync(dbPath, { readOnly: true });
+  try {
+    assert.throws(
+      () => readonly.exec("INSERT INTO cambios(proyecto, momento, estado) VALUES ('x','y','z')"),
+      /readonly|SQLITE_READONLY/i
+    );
+  } finally {
+    readonly.close();
+  }
 });
 
 test("la muestra sintética del repositorio se etiqueta como muestra", async () => {

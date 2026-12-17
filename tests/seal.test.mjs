@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openMemory } from "../src/memory-store.mjs";
@@ -62,6 +62,19 @@ test("un perfil en texto claro no se migra ni se borra", async () => {
   const text = await readFile(file, "utf8");
   assert.equal(text.trim().startsWith("{"), true);
   assert.equal(text.includes("dato ficticio sin migrar"), true);
+});
+
+test("sin almacén seguro no se crea un perfil en texto claro", async () => {
+  const dir = await directory();
+  await assert.rejects(prepareProfile(dir, null), /No se crea un perfil en texto claro/);
+  await assert.rejects(access(path.join(dir, "memoria.json")), { code: "ENOENT" });
+  await assert.rejects(access(path.join(dir, "clave.dpapi")), { code: "ENOENT" });
+  const plain = path.join(dir, "memoria.json");
+  const original = JSON.stringify({ version: 1, memories: [], receipts: [] }) + "\n";
+  await writeFile(plain, original);
+  const seal = await prepareProfile(dir, null);
+  assert.equal(seal.key, null);
+  assert.equal(await readFile(plain, "utf8"), original);
 });
 
 test("Windows envuelve la clave con el almacén del sistema", { skip: process.platform !== "win32" }, async () => {

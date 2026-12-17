@@ -1,25 +1,47 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 export const DISCLAIMER = "El registro no indica si el equipo está encendido ni si hay un proceso en ejecución.";
 export const ACK_NOTE = "Un acuse no acredita identidad, pruebas ni autorización.";
+export const OBSERVER_STALE_MS = 2 * 60 * 60 * 1000;
+
+export function observationFreshness(observedAt, now = Date.now()) {
+  if (typeof observedAt !== "string" || !observedAt) return "sin-fecha";
+  const time = Date.parse(observedAt);
+  if (!Number.isFinite(time)) return "sin-fecha";
+  if (now - time > OBSERVER_STALE_MS) return "obsoleto";
+  return "reciente";
+}
 
 export function defaultObserverPath() {
   const base = process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
   return path.join(base, "FounderKortSupervisor", "historial.sqlite");
 }
 
-function unavailable(source = "unavailable") {
+function statusShell(source, title) {
   return {
     source,
     verified: false,
     observedAt: null,
-    title: "Sin verificar.",
+    freshness: "sin-fecha",
+    title,
     projects: {},
     history: [],
     disclaimer: DISCLAIMER
   };
+}
+
+function unavailable(source = "unavailable") {
+  return statusShell(source, "Sin verificar.");
+}
+
+function absent() {
+  return statusShell("ausente", "El observador local no está.");
+}
+
+function unreadable() {
+  return statusShell("ilegible", "El observador local no se pudo leer.");
 }
 
 export function titleFromActiveJob(job) {
@@ -66,10 +88,12 @@ export function bundleFromRows(rows) {
     if (history.length < 8) history.push({ project: row.proyecto, at: row.momento, title: parsed.title });
   }
   const founder = projects.Founder;
+  const observedAt = history[0]?.at ?? null;
   return {
     source: "observer",
     verified: Boolean(founder),
-    observedAt: history[0]?.at ?? null,
+    observedAt,
+    freshness: observationFreshness(observedAt, Date.parse(observedAt) || Date.now()),
     title: founder?.title ?? "Sin verificar.",
     projects,
     history,
@@ -89,6 +113,7 @@ export function interpretFounder(input) {
     source,
     verified: source === "snapshot",
     observedAt: typeof input.generatedAt === "string" ? input.generatedAt : null,
+    freshness: "sin-fecha",
     title,
     projects: { Founder: { title, links: [] } },
     history: [],
@@ -96,27 +121,42 @@ export function interpretFounder(input) {
   };
 }
 
+async function observerFileState(dbPath) {
+  try {
+    const info = await stat(dbPath);
+    return info.isFile() ? "presente" : "ilegible";
+  } catch (error) {
+    return error?.code === "ENOENT" ? "ausente" : "ilegible";
+  }
+}
+
 async function readObserver(dbPath) {
   let reader;
   try {
     reader = await import("./observer-db.mjs");
   } catch {
-    return null;
+    return unreadable();
   }
   try {
     return bundleFromRows(reader.readObserverDatabase(dbPath));
-  } catch (error) {
-    if (error?.code === "ERR_SQLITE_ERROR" || error?.code === "ENOENT") return null;
-    throw error;
+  } catch {
+    return unreadable();
   }
 }
 
 export async function loadFounderStatus(options = {}) {
+  const now = Number.isFinite(options.now) ? options.now : Date.now();
   if (options.snapshotPath) {
-    return interpretFounder(JSON.parse(await readFile(options.snapshotPath, "utf8")));
+    const status = interpretFounder(JSON.parse(await readFile(options.snapshotPath, "utf8")));
+    return { ...status, freshness: status.freshness ?? "sin-fecha" };
   }
-  const observed = await readObserver(options.observerPath || defaultObserverPath());
-  return observed ?? unavailable();
+  const dbPath = options.observerPath || defaultObserverPath();
+  const state = await observerFileState(dbPath);
+  if (state === "ausente") return absent();
+  if (state === "ilegible") return unreadable();
+  const status = await readObserver(dbPath);
+  if (status.source !== "observer") return status;
+  return { ...status, freshness: observationFreshness(status.observedAt, now) };
 }
 
 function preface(status) {
@@ -126,6 +166,9 @@ function preface(status) {
 }
 
 function freshness(status) {
+  if (status.freshness === "obsoleto" && status.observedAt) {
+    return `El registro está obsoleto. Observado: ${status.observedAt}.`;
+  }
   return status.observedAt ? `Observado: ${status.observedAt}.` : "Sin fecha de observación.";
 }
 
