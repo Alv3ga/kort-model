@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { sealText, openText } from "../../seal.mjs";
+import { isSealed, openText, sealText } from "../../seal.mjs";
 
 /**
  * @typedef {Object} CredentialStore
@@ -8,21 +8,34 @@ import { sealText, openText } from "../../seal.mjs";
  * @property {(key: string) => Promise<void>} delete
  */
 
+/**
+ * Almacén en memoria para pruebas: siempre cifrado; sin fallback en claro.
+ * @param {Buffer | null} encryptionKey Clave AES-256; obligatoria en producción enlazada al keychain.
+ */
 export function createInMemoryCredentialStore(encryptionKey = null) {
+  if (encryptionKey !== null && (!Buffer.isBuffer(encryptionKey) || encryptionKey.length !== 32)) {
+    throw new Error("Clave de cifrado inválida: fail-closed");
+  }
+  const key = encryptionKey ?? randomBytes(32);
+
   /** @type {Map<string, Buffer>} */
   const map = new Map();
-  const key = encryptionKey ?? randomBytes(32);
 
   return {
     kind: "memory-test",
     async get(name) {
       const blob = map.get(name);
       if (!blob) return null;
-      if (blob[0] === 0x7b) return blob;
-      return openText(blob, key, `cred:${name}`);
+      if (!isSealed(blob)) {
+        throw new Error("Credencial sin cifrar rechazada (fail-closed)");
+      }
+      return Buffer.from(openText(blob, key, `cred:${name}`), "utf8");
     },
     async set(name, value) {
       if (!Buffer.isBuffer(value)) throw new Error("Valor debe ser Buffer");
+      if (!Buffer.isBuffer(key) || key.length !== 32) {
+        throw new Error("Almacén sin clave válida: fail-closed");
+      }
       map.set(name, sealText(value.toString("utf8"), key, `cred:${name}`));
     },
     async delete(name) {

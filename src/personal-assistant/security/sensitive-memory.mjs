@@ -2,8 +2,16 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:
 
 const LABEL = "kort-personal-sensitive-v0";
 
+/** Coste scrypt documentado (N=2^14, r=8, p=1; límite de memoria ~64 MiB). */
+export const SCRYPT_DERIVE_OPTIONS = {
+  N: 16384,
+  r: 8,
+  p: 1,
+  maxmem: 64 * 1024 * 1024
+};
+
 export function deriveKey(passphrase, salt) {
-  return scryptSync(passphrase, salt, 32);
+  return scryptSync(passphrase, salt, 32, SCRYPT_DERIVE_OPTIONS);
 }
 
 export function encryptSensitiveJson(value, key) {

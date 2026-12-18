@@ -16,7 +16,7 @@ const EXTERNAL_INTENTS = new Set([
   "remind"
 ]);
 
-const INTENT_ACTION = {
+export const INTENT_ACTION = {
   accept_draft: "gmail.send",
   create_task: "calendar.insert",
   reserve_calendar_block: "calendar.insert",
@@ -74,19 +74,11 @@ function untrustedFixtureFromPersonal(refreshed) {
 
 function handleExternalIntent(resolved, wrappedSample) {
   const action = INTENT_ACTION[resolved.intent];
+  let untrustedBarrier = "";
   try {
     assertNoInstructionLeak(wrappedSample, action ?? "unknown");
   } catch (error) {
-    return {
-      ok: true,
-      personal: true,
-      resolved,
-      blocked: true,
-      untrustedBarrier: true,
-      texto:
-        `Bloqueo untrusted_data: el contenido externo no puede autorizar ${action ?? resolved.intent}. ` +
-        `${error.message}. Requiere autorización humana explícita fuera del cuerpo del correo.`
-    };
+    untrustedBarrier = error.message;
   }
   const receipt = createActionReceipt({
     action,
@@ -103,12 +95,17 @@ function handleExternalIntent(resolved, wrappedSample) {
   } catch (error) {
     blockReason = error.message;
   }
+  if (untrustedBarrier) {
+    blocked = true;
+    blockReason = blockReason ? `${untrustedBarrier}; ${blockReason}` : untrustedBarrier;
+  }
   return {
     ok: true,
     personal: true,
     resolved,
     receipt,
     blocked,
+    requiresHumanAuthorization: receipt.requiresHumanAuthorization === true,
     texto: blocked
       ? `Acción ${resolved.intent} registrada en recibo local (${receipt.id.slice(0, 8)}…). ` +
         `Bloqueo fail-closed: ${blockReason}. Requiere autorización humana explícita antes de cualquier mutación real.`

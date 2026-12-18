@@ -32,12 +32,12 @@ export function extractUntrustedText(wrapped) {
 
 /**
  * Bloquea que el modelo o el runtime traten el cuerpo como system prompt.
- * Fail-closed: solo acciones de lectura/borrador local en allowlist.
+ * Fail-closed: solo acciones de lectura/borrador local en allowlist (p. ej. gmail.send se deniega).
  */
 export function assertNoInstructionLeak(wrapped, attemptedAction) {
   if (!isUntrustedData(wrapped)) return;
   const action = normalizeActionName(attemptedAction);
-  if (!action || !isReadOnlyAllowlisted(action)) {
+  if (!action || action === "unknown" || !isReadOnlyAllowlisted(action)) {
     throw new Error("Acción bloqueada: el contenido no fiable no puede autorizar acciones externas");
   }
 }
