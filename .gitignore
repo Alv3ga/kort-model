@@ -12,3 +12,4 @@ __pycache__/
 .venv/
 .DS_Store
 apps/desktop-windows/node_modules/
+docs/verificacion/out-benchmark-acer/
