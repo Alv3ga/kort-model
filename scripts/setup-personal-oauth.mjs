@@ -33,10 +33,11 @@ function parseArgs(argv) {
   const synthetic = argv.includes("--synthetic-callback");
   const openBrowser = argv.includes("--open");
   const credentialsFile = argValue(argv, "--credentials-file");
+  const loginHint = argValue(argv, "--login-hint") || null;
   const vaultDir = argValue(argv, "--vault-dir");
   const portRaw = argValue(argv, "--port");
   const port = portRaw ? Number(portRaw) : 8787;
-  return { connect, dryRun, synthetic, openBrowser, credentialsFile, vaultDir, port };
+  return { connect, dryRun, synthetic, openBrowser, credentialsFile, loginHint, vaultDir, port };
 }
 
 function tryOpenBrowser(url) {
@@ -50,7 +51,7 @@ function log(step, message) {
 }
 
 async function main() {
-  const { connect, dryRun, synthetic, openBrowser, credentialsFile, vaultDir, port } = parseArgs(
+  const { connect, dryRun, synthetic, openBrowser, credentialsFile, loginHint, vaultDir, port } = parseArgs(
     process.argv.slice(2)
   );
   const mutationPolicy = describeMutationPolicy();
@@ -73,6 +74,7 @@ async function main() {
     const session = await startGoogleReadonlyLoopbackConnect({
       clientId,
       clientSecret,
+      loginHint,
       credentialStore: store,
       port
     });

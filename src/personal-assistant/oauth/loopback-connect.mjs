@@ -145,6 +145,7 @@ export async function exchangeAndSealGoogleReadonlyTokens({
 export async function startGoogleReadonlyLoopbackConnect({
   clientId,
   clientSecret = null,
+  loginHint = null,
   credentialStore,
   port = 8787,
   callbackPath = "/oauth/google/callback",
@@ -263,7 +264,8 @@ export async function startGoogleReadonlyLoopbackConnect({
   });
   const authorizationUrl = buildAuthorizationUrl(config, {
     state,
-    codeChallenge: pkce.challenge
+    codeChallenge: pkce.challenge,
+    loginHint
   });
 
   timer = setTimeout(() => {
