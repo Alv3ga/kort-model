@@ -387,12 +387,20 @@ export function neverConfirmExecutionWithoutReceipt(receipt) {
   return true;
 }
 
-export function guardExecutionLanguage(text, receipt) {
+export function guardExecutionLanguage(text, receipt, lang = "es") {
   if (!neverConfirmExecutionWithoutReceipt(receipt) && receipt?.estado === "confirmada") {
     return text;
   }
-  if (/\b(?:se ha|ha sido|fue|está)\s+(?:ejecutad[oa]|despachad[oa])\b|\bconfirmad[oa]\s+en\s+founder\b/i.test(text)) {
-    return `${text}\n\nAclaración: no hay recibo verificable de ejecución en este turno.`;
+  const executionClaim =
+    /\b(?:se ha|ha sido|fue|está)\s+(?:ejecutad[oa]|despachad[oa])\b|\bconfirmad[oa]\s+en\s+founder\b|\b(?:a été|est)\s+(?:exécuté|dépêché)\b|\b(?:is|werd)\s+(?:uitgevoerd|verzonden)\b/i;
+  if (executionClaim.test(text)) {
+    const notes = {
+      es: "Aclaración: no hay recibo verificable de ejecución en este turno.",
+      fr: "Précision : aucun reçu d'exécution vérifiable pour ce tour.",
+      nl: "Verduidelijking: geen verifieerbaar uitvoeringsbewijs voor deze beurt."
+    };
+    const note = notes[lang] ?? notes.es;
+    return `${text}\n\n${note}`;
   }
   return text;
 }

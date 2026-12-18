@@ -1,0 +1,14 @@
+{
+  "memory.saved": "Herinnering opgeslagen {id}. Bron: {origen}. Versie {version}. Je kunt hem bekijken, corrigeren of wissen.",
+  "memory.saveFailed": "Niets opgeslagen. {detail}",
+  "memory.listEmpty": "Geen actieve herinneringen.",
+  "memory.crossDenied": "Ik kan herinneringen uit een ander domein niet tonen zonder expliciete autorisatie.",
+  "chat.empty": "Schrijf een bericht.",
+  "chat.noModel": "Ik kan herinneringen opslaan en de lokale Founder-status raadplegen. Voor een gesprek is Ollama op 127.0.0.1:11434 nodig.",
+  "guardrail.disclaimer": "Lokale verduidelijking: deze beurt heeft geen actiebewijs. Er is niets opgeslagen, verzonden, gewist of uitgevoerd.",
+  "finance.missing": "Geen financieel overzicht geladen. Ik verzín geen bedragen.",
+  "finance.suffix": "Fictieve bedragen berekend door code. Het model heeft deze niet gewijzigd.",
+  "desktop.tray.title": "Kort",
+  "desktop.settings.language": "Taal",
+  "desktop.inbox.empty": "Inbox leeg"
+}

@@ -1,16 +1,26 @@
+import { FINANCE_PATTERNS, LIST_PATTERNS, REMEMBER_PATTERNS } from "./i18n/intent-patterns.mjs";
+
 function match(text, pattern) {
   return text.match(pattern);
+}
+
+function matchAny(text, patterns) {
+  for (const pattern of patterns) {
+    const found = match(text, pattern);
+    if (found) return found;
+  }
+  return null;
 }
 
 export function interpret(input) {
   const text = input.trim().replace(/\s+/g, " ").replace(/^[¿¡]+/u, "").replace(/[.!?]+$/u, "");
   if (!text) return { kind: "chat", text: "" };
 
-  let found = match(text, /^(?:recuerda|guarda|anota)\s+(?:que\s+)?(.+)$/i);
+  let found = matchAny(text, REMEMBER_PATTERNS);
   if (found) return { kind: "remember", value: found[1].trim() };
 
-  if (/^(?:ens[eé]ñame lo que has guardado|qu[eé] has guardado|qu[eé] recuerdas|lista(?:r)? (?:los )?recuerdos|mu[eé]strame (?:los )?recuerdos)$/i.test(text)) {
-    return { kind: "list" };
+  for (const pattern of LIST_PATTERNS) {
+    if (pattern.test(text)) return { kind: "list" };
   }
   if (/^exporta(?:r)?(?: la)? memoria$/i.test(text)) return { kind: "export" };
 
@@ -32,8 +42,8 @@ export function interpret(input) {
   if (/^(?:borra|elimina|env[ií]a|manda)\b.*\b(?:correos?|emails?|gmail)\b/i.test(text)) {
     return { kind: "external" };
   }
-  if (/\b(?:demo financiera|patrimonio de la demo|resumen financiero)\b/i.test(text)) {
-    return { kind: "finance" };
+  for (const pattern of FINANCE_PATTERNS) {
+    if (pattern.test(text)) return { kind: "finance" };
   }
   if (/(?:^|\s)(?:qu[eé] cambi[oó]|novedades|historial de proyectos)(?=\s|$)/iu.test(text)) return { kind: "changes" };
   if (/(?:^|\s)(?:qui[eé]n respondi[oó]|acuses?)(?=\s|$)/iu.test(text)) return { kind: "acks" };

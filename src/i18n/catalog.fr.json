@@ -1,0 +1,14 @@
+{
+  "memory.saved": "Souvenir enregistré {id}. Origine : {origen}. Version {version}. Vous pouvez le consulter, le corriger ou l'effacer.",
+  "memory.saveFailed": "Rien n'a été enregistré. {detail}",
+  "memory.listEmpty": "Aucun souvenir actif.",
+  "memory.crossDenied": "Je ne peux pas afficher les souvenirs d'un autre domaine sans autorisation explicite.",
+  "chat.empty": "Écrivez un message.",
+  "chat.noModel": "Je peux enregistrer des souvenirs et consulter l'état local de Founder. Pour converser, Ollama sur 127.0.0.1:11434 est requis.",
+  "guardrail.disclaimer": "Précision locale : ce tour n'a pas de reçu d'action. Rien n'a été enregistré, envoyé, effacé ni exécuté.",
+  "finance.missing": "Aucun résumé financier chargé. Je n'invente pas de chiffres.",
+  "finance.suffix": "Montants fictifs calculés par le code. Le modèle n'a pas modifié ces valeurs.",
+  "desktop.tray.title": "Kort",
+  "desktop.settings.language": "Langue",
+  "desktop.inbox.empty": "Boîte vide"
+}

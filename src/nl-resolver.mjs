@@ -1,0 +1,1 @@
+export { resolvePersonalIntent as resolveNl } from "./personal-assistant/desktop-bridge/nl-resolver.mjs";

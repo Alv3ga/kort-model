@@ -1,0 +1,12 @@
+{
+  "defaultFormality": "je",
+  "domains": {
+    "personal": { "formality": "je", "style": "direct en warm" },
+    "kortia": { "formality": "u", "style": "zakelijk financieel" },
+    "founder": { "formality": "je", "style": "operationeel sober" },
+    "dev": { "formality": "je", "style": "technisch beknopt" },
+    "sport": { "formality": "je", "style": "aanmoedigend sober" },
+    "learning": { "formality": "je", "style": "didactisch" },
+    "workspace": { "formality": "u", "style": "formeel kort" }
+  }
+}

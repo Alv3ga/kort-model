@@ -1,3 +1,4 @@
+import { pickModelForTier, routeToTier } from "./model-router.mjs";
 import { assertLoopback, ollamaChat } from "./ollama-client.mjs";
 
 export const DEFAULT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434";
@@ -28,7 +29,9 @@ export function createOllamaProvider({
   model,
   endpoint = DEFAULT_OLLAMA_ENDPOINT,
   fetchImpl = fetch,
-  timeoutMs = 120000
+  timeoutMs = 120000,
+  stream = false,
+  onToken = null
 } = {}) {
   if (!model || typeof model !== "string") throw new Error("Falta el nombre del modelo");
   assertLoopback(endpoint);
@@ -39,8 +42,62 @@ export function createOllamaProvider({
     endpoint,
     fetchImpl,
     timeoutMs,
-    async complete(messages) {
-      return ollamaChat({ model, messages, endpoint, fetchImpl, timeoutMs });
+    stream,
+    onToken,
+    async complete(messages, options = {}) {
+      const useStream = options.stream ?? stream;
+      const useModel = options.model ?? model;
+      return ollamaChat({
+        model: useModel,
+        messages,
+        endpoint,
+        fetchImpl,
+        timeoutMs,
+        stream: useStream,
+        onToken: options.onToken ?? onToken
+      });
+    }
+  };
+}
+
+/**
+ * Proveedor con enrutamiento local por tiers (0 determinista lo resuelve conversation).
+ */
+export function createRoutedOllamaProvider({
+  endpoint = DEFAULT_OLLAMA_ENDPOINT,
+  fetchImpl = fetch,
+  timeoutMs = 120000,
+  models = undefined,
+  stream = false
+} = {}) {
+  assertLoopback(endpoint);
+  const tierModels = models ?? undefined;
+  return {
+    id: "ollama:routed",
+    kind: "ollama-routed",
+    endpoint,
+    fetchImpl,
+    timeoutMs,
+    stream,
+    async complete(messages, options = {}) {
+      const userText =
+        [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+      const route = routeToTier(userText, { tier: options.tier });
+      if (route.tier === 0) {
+        throw new Error("Tier 0: sin modelo");
+      }
+      const model = pickModelForTier(route.tier, { models: tierModels, model: options.model });
+      return ollamaChat({
+        model,
+        messages,
+        endpoint,
+        fetchImpl,
+        timeoutMs,
+        stream: options.stream ?? stream
+      });
+    },
+    route(text, options = {}) {
+      return routeToTier(text, options);
     }
   };
 }
