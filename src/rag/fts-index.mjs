@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadNodeSqlite } from "../storage/sqlite-backend.mjs";
 import { createMemoryBm25Index } from "./bm25-memory.mjs";
@@ -23,14 +23,59 @@ CREATE VIRTUAL TABLE IF NOT EXISTS rag_fts USING fts5(
   section UNINDEXED,
   tokenize='unicode61'
 );
+CREATE TABLE IF NOT EXISTS rag_vectors (
+  chunk_id TEXT PRIMARY KEY,
+  namespace TEXT NOT NULL,
+  file_path TEXT NOT NULL,
+  lang TEXT NOT NULL,
+  page INTEGER NOT NULL DEFAULT 1,
+  section TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  vector_json TEXT NOT NULL
+);
 `;
+
+/** FTS: conserva letras Unicode (fr/nl) y dígitos; elimina solo puntuación. */
+export function sanitizeFtsQuery(q) {
+  return String(q)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.replace(/[^\p{L}\p{N}]+/gu, ""))
+    .filter((w) => w.length > 1)
+    .join(" ");
+}
+
+async function loadVectorsJson(filePath) {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.vectors)) return [];
+    return data.vectors;
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function saveVectorsJson(filePath, rows) {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, JSON.stringify({ version: 1, vectors: rows }, null, 2) + "\n", "utf8");
+}
 
 export async function createHybridFtsIndex(options = {}) {
   const dbPath = options.dbPath ?? ":memory:";
+  const vectorsJsonPath =
+    options.vectorsJsonPath ??
+    (dbPath !== ":memory:" ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json` : null);
   const sqlite = await loadNodeSqlite();
   const memory = createMemoryBm25Index();
 
   if (!sqlite) {
+    let vectorRows = [];
+    if (vectorsJsonPath) {
+      vectorRows = await loadVectorsJson(vectorsJsonPath);
+    }
     return {
       backend: "memory-bm25",
       async ingestChunk(chunk) {
@@ -45,7 +90,7 @@ export async function createHybridFtsIndex(options = {}) {
         });
       },
       searchBm25(query, opts = {}) {
-        return memory.searchBm25(query, opts).map(r => ({
+        return memory.searchBm25(query, opts).map((r) => ({
           chunkId: r.id,
           namespace: r.doc.namespace,
           filePath: r.doc.file,
@@ -54,6 +99,34 @@ export async function createHybridFtsIndex(options = {}) {
           section: r.doc.section,
           body: r.doc.text,
           bm25Score: r.score
+        }));
+      },
+      async persistVector(chunkId, meta, vector) {
+        vectorRows = vectorRows.filter((row) => row.chunkId !== chunkId);
+        vectorRows.push({
+          chunkId,
+          namespace: meta.namespace,
+          filePath: meta.filePath,
+          lang: meta.lang,
+          page: meta.page,
+          section: meta.section,
+          body: meta.body,
+          vector
+        });
+        if (vectorsJsonPath) await saveVectorsJson(vectorsJsonPath, vectorRows);
+      },
+      async loadPersistedVectors() {
+        return vectorRows.map((row) => ({
+          chunkId: row.chunkId,
+          meta: {
+            namespace: row.namespace,
+            filePath: row.filePath,
+            lang: row.lang,
+            page: row.page,
+            section: row.section,
+            body: row.body
+          },
+          vector: row.vector
         }));
       },
       close() {}
@@ -108,20 +181,40 @@ export async function createHybridFtsIndex(options = {}) {
                ORDER BY bm25Score LIMIT ?`
             )
             .all(sanitizeFtsQuery(query), limit);
-      return rows.map(r => ({ ...r, bm25Score: Number(r.bm25Score) }));
+      return rows.map((r) => ({ ...r, bm25Score: Number(r.bm25Score) }));
+    },
+    async persistVector(chunkId, meta, vector) {
+      db.prepare(
+        `INSERT OR REPLACE INTO rag_vectors(chunk_id, namespace, file_path, lang, page, section, body, vector_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        chunkId,
+        meta.namespace,
+        meta.filePath,
+        meta.lang,
+        meta.page ?? 1,
+        meta.section ?? "",
+        meta.body,
+        JSON.stringify(vector)
+      );
+    },
+    async loadPersistedVectors() {
+      const rows = db.prepare("SELECT chunk_id AS chunkId, namespace, file_path AS filePath, lang, page, section, body, vector_json FROM rag_vectors").all();
+      return rows.map((row) => ({
+        chunkId: row.chunkId,
+        meta: {
+          namespace: row.namespace,
+          filePath: row.filePath,
+          lang: row.lang,
+          page: row.page,
+          section: row.section,
+          body: row.body
+        },
+        vector: JSON.parse(row.vector_json)
+      }));
     },
     close() {
       db.close();
     }
   };
-}
-
-function sanitizeFtsQuery(q) {
-  return String(q)
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(w => w.replace(/[^a-z0-9áéíóúüñ]+/gi, ""))
-    .filter(w => w.length > 1)
-    .join(" ");
 }

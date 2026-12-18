@@ -180,13 +180,44 @@ export async function createKortJobsEngine(options = {}) {
     return job;
   }
 
-  async function resume(jobId) {
+  async function resume(jobId, options = {}) {
     const job = await getJob(jobId);
     if (!job) throw new Error("Job no encontrado");
     if (job.state !== "waiting_human" && job.state !== "paused") return job;
+    const from = job.state;
+    if (from === "waiting_human") {
+      const humanAuthAt = options.humanAuthAt;
+      if (!humanAuthAt || typeof humanAuthAt !== "string") {
+        throw new Error("humanAuthAt obligatorio para reanudar desde waiting_human (fail-closed)");
+      }
+      const approvalBody = {
+        jobId,
+        pendingAction: job.checkpoint.pendingAction ?? null,
+        humanAuthAt,
+        at: new Date().toISOString()
+      };
+      const humanReceipt = {
+        jobId,
+        fromState: from,
+        toState: "running",
+        ...approvalBody,
+        sha256: receiptHash(approvalBody)
+      };
+      await appendReceipt({
+        ...humanReceipt,
+        fromState: from,
+        toState: "running",
+        at: humanReceipt.at,
+        detail: { humanApproval: true, humanAuthAt }
+      });
+    }
     job.state = "running";
     delete job.checkpoint.pendingAction;
     await persistJob(job);
+    if (from === "paused") {
+      const rec = transitionReceipt(job.id, from, "running", { resumed: "paused" });
+      await appendReceipt({ ...rec, fromState: from, toState: "running" });
+    }
     return job;
   }
 

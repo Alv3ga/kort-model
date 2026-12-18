@@ -1,20 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isUntrustedData, assertNoInstructionLeak } from "../src/personal-assistant/security/untrusted-data.mjs";
 import { createLocalHybridRag, walkAllowlistedFiles } from "../src/rag/local-rag.mjs";
 import { resolveAllowlistedPath } from "../src/rag/path-security.mjs";
+import { sanitizeFtsQuery, createHybridFtsIndex } from "../src/rag/fts-index.mjs";
 import { extractDocumentText, detectDocumentLang } from "../src/rag/text-extract.mjs";
 import { cosineSimilarity, reciprocalRankFusion } from "../src/rag/embeddings-ollama.mjs";
 
 test("allowlist rechaza path traversal fuera de raíz", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "kort-rag-root-"));
+  const outside = await mkdtemp(path.join(tmpdir(), "kort-rag-outside-"));
   const inside = path.join(root, "docs");
   await mkdir(inside, { recursive: true });
   await writeFile(path.join(inside, "ok.md"), "# hola");
-  await assert.rejects(resolveAllowlistedPath("/etc/passwd", [root]), /allowlist/i);
+  await writeFile(path.join(outside, "forbidden.md"), "no autorizado");
+  await assert.rejects(resolveAllowlistedPath(path.join(outside, "forbidden.md"), [root]), /allowlist/i);
   const ok = await resolveAllowlistedPath(path.join(inside, "ok.md"), [root]);
   assert.equal(ok.absolute, path.join(inside, "ok.md"));
 });
@@ -95,6 +99,49 @@ test("RRF y similitud coseno deterministas", () => {
     [{ chunkId: "b" }, { chunkId: "c" }]
   ]);
   assert.equal(fused[0].chunkId, "b");
+});
+
+test("sanitizeFtsQuery conserva diacríticos europeos", () => {
+  assert.equal(sanitizeFtsQuery("café français naïf coöperatie"), "café français naïf coöperatie");
+});
+
+test("vectores RAG persisten tras cerrar y reabrir índice", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-rag-vec-"));
+  const dbPath = path.join(dir, "rag.sqlite");
+  const vec = [0.2, 0.7, 0.1];
+  const meta = {
+    namespace: "personal",
+    filePath: path.join(dir, "doc.txt"),
+    lang: "fr",
+    page: 1,
+    section: "s1",
+    body: "Le contrat exige validation humaine."
+  };
+  const index1 = await createHybridFtsIndex({ dbPath });
+  await index1.persistVector("chunk-1", meta, vec);
+  index1.close();
+  const index2 = await createHybridFtsIndex({ dbPath });
+  const loaded = await index2.loadPersistedVectors();
+  index2.close();
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].chunkId, "chunk-1");
+  assert.deepEqual(loaded[0].vector, vec);
+});
+
+test("extracción PDF FlateDecode con zlib nativo", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-pdf-flate-"));
+  const pdfPath = path.join(dir, "flate.pdf");
+  const streamBody = deflateSync(Buffer.from("BT (Bonjour FlateDecode) Tj ET", "latin1")).toString("latin1");
+  const pdfBody = `%PDF-1.4
+2 0 obj<< /Length ${Buffer.byteLength(streamBody, "latin1") } /Filter /FlateDecode >>stream
+${streamBody}
+endstream
+endobj
+trailer<< /Root 1 0 R >>
+%%EOF`;
+  await writeFile(pdfPath, pdfBody, "latin1");
+  const extracted = await extractDocumentText(pdfPath);
+  assert.match(extracted.text, /Bonjour FlateDecode/);
 });
 
 test("detección de idioma y extracción PDF local", async () => {

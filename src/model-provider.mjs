@@ -108,6 +108,44 @@ export function providerChat(provider) {
   return (messages) => provider.complete(messages);
 }
 
+async function listInstalledOllamaModels(endpoint, fetchImpl) {
+  const response = await fetchImpl(`${endpoint}/api/tags`, { signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`Ollama /api/tags: HTTP ${response.status}`);
+  const tags = await response.json();
+  return new Set((tags.models ?? []).map((item) => item.name));
+}
+
+/**
+ * Enrutador activable por entorno; si el modelo Tier 2 no está instalado, hace fallback al activo.
+ */
+export async function createRoutedOllamaProviderWithFallback({
+  endpoint = DEFAULT_OLLAMA_ENDPOINT,
+  fetchImpl = fetch,
+  timeoutMs = 120000,
+  defaultModel,
+  tier1Model = null,
+  tier2Model = null,
+  stream = false
+} = {}) {
+  if (!defaultModel) throw new Error("defaultModel obligatorio");
+  const tier1 = tier1Model || defaultModel;
+  let tier2 = tier2Model || pickModelForTier(2);
+  try {
+    const installed = await listInstalledOllamaModels(endpoint, fetchImpl);
+    if (!installed.has(tier2)) tier2 = tier1;
+  } catch {
+    tier2 = tier1;
+  }
+  const routed = createRoutedOllamaProvider({
+    endpoint,
+    fetchImpl,
+    timeoutMs,
+    stream,
+    models: { 1: [tier1], 2: [tier2] }
+  });
+  return { ...routed, defaultModel, tier1Model: tier1, tier2Model: tier2 };
+}
+
 export async function probeOllamaProvider(provider, fetchImpl = provider.fetchImpl ?? fetch) {
   assertLoopback(provider.endpoint);
   const response = await fetchImpl(`${provider.endpoint}/api/tags`, { signal: AbortSignal.timeout(10000) });

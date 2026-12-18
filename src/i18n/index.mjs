@@ -4,7 +4,7 @@ import path from "node:path";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-export const ACTIVE_LANGUAGES = Object.freeze(["es", "fr", "nl"]);
+export const ACTIVE_LANGUAGES = Object.freeze(["es", "en", "fr", "nl"]);
 export const PLUGGABLE_LANGUAGES = Object.freeze(["it", "de", "pt"]);
 
 const catalogs = {};
@@ -39,7 +39,15 @@ export function resolveLanguage(input) {
 export function resolveLocale(locale, language) {
   if (locale && typeof locale === "string") return locale;
   const lang = resolveLanguage(language);
-  const defaults = { es: "es-ES", fr: "fr-FR", nl: "nl-NL", it: "it-IT", de: "de-DE", pt: "pt-PT" };
+  const defaults = {
+    es: "es-ES",
+    en: "en-GB",
+    fr: "fr-FR",
+    nl: "nl-NL",
+    it: "it-IT",
+    de: "de-DE",
+    pt: "pt-PT"
+  };
   return defaults[lang] ?? "es-ES";
 }
 

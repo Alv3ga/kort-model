@@ -10,5 +10,19 @@
   "finance.suffix": "Fictieve bedragen berekend door code. Het model heeft deze niet gewijzigd.",
   "desktop.tray.title": "Kort",
   "desktop.settings.language": "Taal",
-  "desktop.inbox.empty": "Inbox leeg"
+  "desktop.inbox.empty": "Inbox leeg",
+  "finance.header.verifiable": "Verifieerbaar overzicht",
+  "finance.header.changeFrom": "Wijziging sinds",
+  "finance.header.sources": "Bron van cijfers",
+  "desktop.ui.placeholder": "Schrijf naar Kort…",
+  "desktop.ui.send": "Versturen",
+  "desktop.ui.more": "Meer",
+  "rules.saved": "Geleerde regel {id} opgeslagen. Trigger: {trigger}",
+  "rules.saveFailed": "Geen regel opgeslagen. {detail}",
+  "rules.listEmpty": "Geen actieve geleerde regels.",
+  "rules.listHeader": "Geleerde regels:",
+  "rules.forgetOk": "Logische verwijdering toegepast op regel {id}.",
+  "rules.forgetFailed": "Geen regel verwijderd. {detail}",
+  "rules.purgeOk": "Applicatiegegevens gewist voor regel {id}.",
+  "rules.purgeFailed": "Geen regel gewist. {detail}"
 }

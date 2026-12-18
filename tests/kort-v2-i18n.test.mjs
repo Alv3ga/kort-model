@@ -17,8 +17,20 @@ test("integridad i18n es/fr/nl sin claves huérfanas", () => {
 
 test("intenciones fr y nl deterministas", () => {
   assert.equal(interpret("souviens-toi que je préfère le matin").kind, "remember");
+  assert.equal(interpret("rappelle-toi que demain est important").kind, "remember");
+  assert.equal(interpret("retiens cette préférence").kind, "remember");
+  assert.equal(interpret("mémorise le nouveau créneau").kind, "remember");
   assert.equal(interpret("lijst herinneringen").kind, "list");
   assert.equal(interpret("financieel overzicht").kind, "finance");
+});
+
+test("intenciones en y paridad de catálogo activo", () => {
+  assert.equal(interpret("remember that I prefer mornings").kind, "remember");
+  assert.equal(interpret("save that my timezone is UTC").kind, "remember");
+  assert.equal(interpret("list memories").kind, "list");
+  assert.equal(interpret("finance summary").kind, "finance");
+  assert.equal(interpret("learn rule: greeting -> say hello politely").kind, "rule-learn");
+  assert.match(t("desktop.ui.placeholder", "en"), /Write to Kort/i);
 });
 
 test("cambio de idioma en caliente conserva memoria", async () => {
@@ -32,6 +44,27 @@ test("cambio de idioma en caliente conserva memoria", async () => {
   assert.match(listed.text, /enregistré|i18n|souvenir/i);
   await memory.close();
   await session.close();
+});
+
+test("cabeceras finance-brief en es/en/fr/nl", () => {
+  const brief = createFinanceBrief({
+    current: {
+      asOf: "2026-01-01",
+      currency: "EUR",
+      assets: [{ id: "a1", label: "Cuenta", amountCents: 10000, source: "demo" }],
+      liabilities: []
+    },
+    previous: {
+      asOf: "2025-12-01",
+      currency: "EUR",
+      assets: [{ id: "a1", label: "Cuenta", amountCents: 9000, source: "demo" }],
+      liabilities: []
+    }
+  });
+  assert.match(formatFinanceBrief(brief, { locale: "es-ES", language: "es" }), /Resumen verificable/);
+  assert.match(formatFinanceBrief(brief, { locale: "en-GB", language: "en" }), /Verifiable summary/);
+  assert.match(formatFinanceBrief(brief, { locale: "fr-FR", language: "fr" }), /Résumé vérifiable/);
+  assert.match(formatFinanceBrief(brief, { locale: "nl-NL", language: "nl" }), /Verifieerbaar overzicht/);
 });
 
 test("glosario financiero por jurisdicción y abstención", () => {

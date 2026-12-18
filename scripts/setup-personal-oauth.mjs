@@ -50,7 +50,11 @@ async function main() {
   log("url", authUrl);
   log("pkce", `verifier almacenado localmente (${pkce.verifier.length} chars, no se imprime)`);
 
-  await store.set(OAUTH_CREDENTIAL_KEYS.googleClientId, Buffer.from(config.clientId ?? "", "utf8"));
+  const scopeString = config.scopes.join(" ");
+  await store.set(
+    OAUTH_CREDENTIAL_KEYS.googleClientId,
+    Buffer.from(JSON.stringify({ client_id: config.clientId ?? "" }), "utf8")
+  );
 
   if (synthetic) {
     const check = validateOAuthCallback({
@@ -60,7 +64,10 @@ async function main() {
     });
     if (!check.ok) throw new Error(`Callback sintético inválido: ${check.reason}`);
     const tokenFixture = "synthetic-refresh-token-demo-only";
-    await store.set(OAUTH_CREDENTIAL_KEYS.googleRefreshToken, Buffer.from(tokenFixture, "utf8"));
+    await store.set(
+      OAUTH_CREDENTIAL_KEYS.googleRefreshToken,
+      Buffer.from(JSON.stringify({ refresh_token: tokenFixture, scope: scopeString }), "utf8")
+    );
     log("token", `refresh ${redactTokenForLog(tokenFixture)}`);
     const receipt = createActionReceipt({
       action: "oauth.google.setup",

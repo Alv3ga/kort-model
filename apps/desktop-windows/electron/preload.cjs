@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("kortDesktop", {
   dragEnd: () => ipcRenderer.invoke("kort:dragEnd"),
   returnHome: () => ipcRenderer.invoke("kort:returnHome"),
   sendMessage: (text) => ipcRenderer.invoke("kort:sendMessage", text),
+  setLanguage: (code) => ipcRenderer.invoke("kort:setLanguage", code),
   dismiss: () => ipcRenderer.invoke("kort:dismiss"),
   setAlwaysOnTop: (enabled) => ipcRenderer.invoke("kort:setAlwaysOnTop", enabled),
   setClickThrough: (enabled) => ipcRenderer.invoke("kort:setClickThrough", enabled),

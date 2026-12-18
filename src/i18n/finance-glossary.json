@@ -1,4 +1,18 @@
 {
+  "en-GB": {
+    "netWorth": "Net worth",
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "currency": "GBP",
+    "abstain": "No local rule loaded for this jurisdiction; I do not infer amounts."
+  },
+  "en-US": {
+    "netWorth": "Net worth",
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "currency": "USD",
+    "abstain": "No local rule loaded for this jurisdiction; I do not infer amounts."
+  },
   "es-ES": {
     "netWorth": "Patrimonio neto",
     "assets": "Activos",

@@ -31,7 +31,9 @@ export function createGmailHttpReadonlyClient(options = {}) {
     const messages = json.messages ?? [];
     const items = [];
     for (const m of messages.slice(0, maxResults)) {
-      const detailRes = await tokenClient.authorizedFetch(`${GMAIL_API}/messages/${m.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From`);
+      const detailRes = await tokenClient.authorizedFetch(
+        `${GMAIL_API}/messages/${encodeURIComponent(m.id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=From`
+      );
       if (!detailRes.ok) continue;
       const detail = await detailRes.json();
       const headers = detail.payload?.headers ?? [];

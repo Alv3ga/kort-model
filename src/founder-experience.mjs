@@ -396,6 +396,7 @@ export function guardExecutionLanguage(text, receipt, lang = "es") {
   if (executionClaim.test(text)) {
     const notes = {
       es: "Aclaración: no hay recibo verificable de ejecución en este turno.",
+      en: "Note: no verifiable execution receipt for this turn.",
       fr: "Précision : aucun reçu d'exécution vérifiable pour ce tour.",
       nl: "Verduidelijking: geen verifieerbaar uitvoeringsbewijs voor deze beurt."
     };

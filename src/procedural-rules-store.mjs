@@ -7,6 +7,7 @@ import { createReceipt, transitionReceipt } from "./receipts.mjs";
 import { isSealed, openText, sealText } from "./seal.mjs";
 
 const FILE = "reglas-procedimentales.json";
+export const RULE_PURGE_REDACTED = "[purga-datos-aplicacion]";
 
 function emptyState() {
   return { version: 1, rules: [], receipts: [] };
@@ -218,16 +219,28 @@ export async function openProceduralRules(dir, options = {}) {
         }
         const rule = {
           ...current,
-          trigger: "[purga]",
-          instruction: "[purga]",
+          trigger: RULE_PURGE_REDACTED,
+          instruction: RULE_PURGE_REDACTED,
           estado: "purga_aplicacion",
-          fechaActualizacion: pending.fecha
+          fechaActualizacion: pending.fecha,
+          historial: [
+            {
+              version: current.version + 1,
+              instruction: RULE_PURGE_REDACTED,
+              fecha: pending.fecha,
+              cambio: "purga_datos_aplicacion"
+            }
+          ]
         };
+        const scrubbedReceipts = state.receipts.map((item) => {
+          if (item.recuerdoId !== id) return item;
+          return { ...item, detalle: RULE_PURGE_REDACTED };
+        });
         const confirmed = transitionReceipt(pending, "confirmada", { detalle: "purga_datos_aplicacion" });
         await commit({
           ...state,
           rules: state.rules.map((r) => (r.id === id ? rule : r)),
-          receipts: [...state.receipts, confirmed].slice(-100)
+          receipts: [...scrubbedReceipts, { ...confirmed, detalle: RULE_PURGE_REDACTED }].slice(-100)
         });
         return { rule, receipt: confirmed };
       });

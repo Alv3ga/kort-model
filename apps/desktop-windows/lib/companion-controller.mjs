@@ -13,8 +13,12 @@ export function createCompanionController(options = {}) {
   const kort = options.kortClient ?? null;
   const unifiedBridge = options.unifiedBridge ?? null;
   const flushIntervalMs = options.flushIntervalMs ?? 30_000;
+  const getLanguage = options.getLanguage ?? (() => "es");
+  const onBeforeSend = options.onBeforeSend ?? null;
+  const onAfterSend = options.onAfterSend ?? null;
 
   let lastQueueFlush = -Infinity;
+  let sendInFlight = false;
 
   function pendingNotificationPeek() {
     return companion.notifications.peek();
@@ -150,12 +154,23 @@ export function createCompanionController(options = {}) {
       const result = await unifiedBridge.refreshAndEnqueue(companion);
       return { ok: true, ...result };
     },
+    isSendInFlight() {
+      return sendInFlight;
+    },
     async sendQuickReply(text, meta = {}) {
       const trimmed = String(text ?? "").trim();
       if (!trimmed) return { ok: false, reason: "empty" };
+      if (sendInFlight) return { ok: false, reason: "send_in_flight" };
+      sendInFlight = true;
+      companion.bubbles.dismissActive();
+      onBeforeSend?.();
       companion.onUserAttention();
       const think = companion.beginThinking();
-      if (!think.ok) return { ok: false, reason: "thinking_blocked", think };
+      if (!think.ok) {
+        sendInFlight = false;
+        onAfterSend?.();
+        return { ok: false, reason: "thinking_blocked", think };
+      }
       if (unifiedBridge) {
         const personalTurn = await unifiedBridge.handlePersonalDesktopText(trimmed);
         if (personalTurn) {
@@ -164,6 +179,8 @@ export function createCompanionController(options = {}) {
             companion.snoozeNotifications(snoozeUntil);
           }
           companion.presentReply(personalTurn.texto);
+          sendInFlight = false;
+          onAfterSend?.();
           return { ok: personalTurn.ok, personal: true, ...personalTurn };
         }
       }
@@ -171,21 +188,30 @@ export function createCompanionController(options = {}) {
         const offline =
           "Servicio de conversación local no conectado. Arranca `node scripts/kort.mjs --serve` en este equipo.";
         companion.presentReply(offline);
+        sendInFlight = false;
+        onAfterSend?.();
         return { ok: true, offline: true, texto: offline };
       }
       let turn;
       try {
-        turn = await kort.conversar(trimmed);
+        const lang = getLanguage();
+        turn = await kort.conversar(trimmed, { language: lang, idioma: lang });
       } catch {
         const msg = "No he podido hablar con el núcleo local. Comprueba que el servicio loopback está activo.";
         companion.presentReply(msg);
+        sendInFlight = false;
+        onAfterSend?.();
         return { ok: false, reason: "kort_unreachable", texto: msg };
       }
       if (turn.fallo) {
         companion.presentReply(turn.texto ?? "Consulta local fallida.");
+        sendInFlight = false;
+        onAfterSend?.();
         return { ok: true, fallo: true, turn };
       }
       companion.presentReply(turn.texto);
+      sendInFlight = false;
+      onAfterSend?.();
       return { ok: true, turn };
     },
     ingestHarnessEvent(event, at = now()) {

@@ -89,3 +89,14 @@ test("acciones fuera de READ_ONLY_ALLOWLIST detienen en waiting_human", async ()
   await assert.rejects(engine.complete(job.id), /waiting_human/i);
   engine.close();
 });
+
+test("resume desde waiting_human exige humanAuthAt (fail-closed)", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-jobs-human-resume-"));
+  const engine = await createKortJobsEngine({ dataDir: dir });
+  const job = await engine.createJob("needs-human-resume");
+  await engine.runStep(job.id, { id: "send", action: "gmail.send", payload: {} });
+  await assert.rejects(engine.resume(job.id), /humanAuthAt/i);
+  const resumed = await engine.resume(job.id, { humanAuthAt: "2026-12-18T12:00:00.000Z" });
+  assert.equal(resumed.state, "running");
+  engine.close();
+});

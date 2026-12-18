@@ -79,7 +79,7 @@ export function buildSystemPrompt(memories, founder, options = {}) {
 
 export function guardDraft(draft, lang = "es") {
   const claim =
-    /\b(he guardado|he creado|he enviado|he borrado|he programado|en ejecución|j'ai enregistré|j'ai envoyé|ik he opgeslagen|ik heb verzonden)\b/i;
+    /\b(he guardado|he creado|he enviado|he borrado|he programado|en ejecución|i have saved|i've saved|i sent|j'ai enregistré|j'ai envoyé|ik he opgeslagen|ik heb verzonden)\b/i;
   const risky = draft.split(/(?<=[.!?])\s+/).some(sentence => claim.test(sentence) && !/\b(no|n'|niet)\b/i.test(sentence));
   if (!risky) return draft;
   return draft + "\n\n" + t("guardrail.disclaimer", lang);
@@ -142,6 +142,56 @@ export async function reply(input) {
         : `No he purgado nada. ${result.receipt.detalle}`;
       return speak(session, input.text, text, { receipt: result.receipt });
     }
+    case "rule-learn": {
+      if (!input.proceduralRules?.learnFromCorrection) {
+        return speak(session, input.text, t("rules.saveFailed", lang, { detail: "Reglas no disponibles" }));
+      }
+      const result = await input.proceduralRules.learnFromCorrection({
+        namespace: scope.namespace,
+        lang,
+        trigger: intent.trigger,
+        instruction: intent.instruction
+      });
+      const text =
+        result.receipt.estado === "confirmada"
+          ? t("rules.saved", lang, { id: result.rule.id, trigger: intent.trigger })
+          : t("rules.saveFailed", lang, { detail: result.receipt.detalle });
+      return speak(session, input.text, text, { receipt: result.receipt });
+    }
+    case "rule-list": {
+      if (!input.proceduralRules?.listForDomain) {
+        return speak(session, input.text, t("rules.listEmpty", lang));
+      }
+      const rules = input.proceduralRules.listForDomain(scope.namespace);
+      const text = rules.length
+        ? `${t("rules.listHeader", lang)}\n${rules.map((r) => `${r.id} · ${r.trigger} → ${r.instruction}`).join("\n")}`
+        : t("rules.listEmpty", lang);
+      return speak(session, input.text, text);
+    }
+    case "rule-forget": {
+      if (!input.proceduralRules) {
+        return speak(session, input.text, t("rules.forgetFailed", lang, { detail: "Reglas no disponibles" }));
+      }
+      const byId = input.proceduralRules.listForDomain(scope.namespace).find((r) => r.id === intent.ref || r.trigger === intent.ref);
+      const result = await input.proceduralRules.forgetRule(byId?.id ?? intent.ref);
+      const text =
+        result.receipt.estado === "confirmada"
+          ? t("rules.forgetOk", lang, { id: result.rule.id })
+          : t("rules.forgetFailed", lang, { detail: result.receipt.detalle });
+      return speak(session, input.text, text, { receipt: result.receipt });
+    }
+    case "rule-purge": {
+      if (!input.proceduralRules) {
+        return speak(session, input.text, t("rules.purgeFailed", lang, { detail: "Reglas no disponibles" }));
+      }
+      const byId = input.proceduralRules.listForDomain(scope.namespace).find((r) => r.id === intent.ref || r.trigger === intent.ref);
+      const result = await input.proceduralRules.purgeRuleData(byId?.id ?? intent.ref);
+      const text =
+        result.receipt.estado === "confirmada"
+          ? t("rules.purgeOk", lang, { id: result.rule.id })
+          : t("rules.purgeFailed", lang, { detail: result.receipt.detalle });
+      return speak(session, input.text, text, { receipt: result.receipt });
+    }
     case "correct":
     case "correct-match": {
       const result = intent.kind === "correct"
@@ -161,8 +211,11 @@ export async function reply(input) {
       return speak(session, input.text, "No he accedido a ninguna cuenta ni he enviado o borrado correos.", { receipt });
     }
     case "finance": {
-      const text = input.financeText
-        ? `${input.financeText}\n${t("finance.suffix", lang)}`
+      const financeBlock = typeof input.financeText === "function"
+        ? input.financeText(lang, input.locale)
+        : input.financeText;
+      const text = financeBlock
+        ? `${financeBlock}\n${t("finance.suffix", lang)}`
         : t("finance.missing", lang);
       return speak(session, input.text, text);
     }

@@ -112,7 +112,12 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!payload || typeof payload.texto !== "string" || !payload.texto.trim()) {
           return send(400, denied("Falta el texto."));
         }
-        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto))));
+        const turnOptions = {
+          language: payload.idioma ?? payload.language,
+          locale: payload.locale,
+          idioma: payload.idioma
+        };
+        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto, turnOptions))));
       }
       return send(404, denied("Ruta no disponible."));
     } catch (error) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, cp, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, rm, cp, mkdir, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +26,35 @@ import { createPersonalAssistant } from "../src/personal-assistant/index.mjs";
 import { handlePersonalDesktopText } from "../src/unified-acer-bridge.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+async function collectMjsFiles(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...(await collectMjsFiles(full)));
+    else if (entry.isFile() && entry.name.endsWith(".mjs")) files.push(full);
+  }
+  return files;
+}
+
+test("desktop electron/lib sin imports relativos a ../../../src/", async () => {
+  const roots = [
+    path.join(REPO, "apps/desktop-windows/electron"),
+    path.join(REPO, "apps/desktop-windows/lib"),
+  ];
+  const forbidden = /['"]\.\.\/\.\.\/\.\.\/src\//;
+  for (const root of roots) {
+    const files = await collectMjsFiles(root);
+    for (const file of files) {
+      const source = await readFile(file, "utf8");
+      assert.ok(
+        !forbidden.test(source),
+        `${path.relative(REPO, file)} no debe referenciar ../../../src/ (usar importKort / resolveKortModulePath)`
+      );
+    }
+  }
+});
 
 test("kort-runtime: resuelve módulos fuera del árbol del repositorio", async () => {
   const isolated = await mkdtemp(path.join(tmpdir(), "kort-runtime-isolated-"));

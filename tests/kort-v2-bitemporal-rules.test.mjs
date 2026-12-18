@@ -6,7 +6,7 @@ import path from "node:path";
 import { createKortContext, FOUNDER_UNVERIFIED } from "../src/kort-context.mjs";
 import { createStubProvider } from "../src/model-provider.mjs";
 import { openMemory } from "../src/memory-store.mjs";
-import { openProceduralRules } from "../src/procedural-rules-store.mjs";
+import { openProceduralRules, RULE_PURGE_REDACTED } from "../src/procedural-rules-store.mjs";
 import { openSession } from "../src/session.mjs";
 
 test("vigencia bitemporal oculta recuerdos expirados sin borrar historial", async () => {
@@ -60,4 +60,24 @@ test("reglas procedimentales portables al cambiar de modelo", async () => {
   await rules.close();
   await memory.close();
   await session.close();
+});
+
+test("purga de regla elimina historial y recibos asociados", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "kort-rules-purge-"));
+  const rules = await openProceduralRules(dir);
+  const learned = await rules.learnFromCorrection({
+    namespace: "personal",
+    trigger: "saludo",
+    instruction: "responde con buenos días"
+  });
+  const id = learned.rule.id;
+  await rules.purgeRuleData(id);
+  await rules.close();
+  const reopened = await openProceduralRules(dir);
+  const exported = reopened.exportAll();
+  const purged = exported.rules.find((r) => r.id === id);
+  assert.equal(purged.instruction, RULE_PURGE_REDACTED);
+  assert.ok(purged.historial.every((h) => h.instruction === RULE_PURGE_REDACTED));
+  assert.ok(exported.receipts.filter((r) => r.recuerdoId === id).every((r) => r.detalle === RULE_PURGE_REDACTED));
+  await reopened.close();
 });

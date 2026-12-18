@@ -51,7 +51,20 @@ export function createGoogleTokenClient(options = {}) {
   async function readJson(key) {
     const buf = await store.get(key);
     if (!buf) return null;
-    return JSON.parse(buf.toString("utf8"));
+    const raw = buf.toString("utf8");
+    try {
+      return JSON.parse(raw);
+    } catch {
+      if (key === OAUTH_CREDENTIAL_KEYS.googleClientId) {
+        return raw ? { client_id: raw } : null;
+      }
+      if (key === OAUTH_CREDENTIAL_KEYS.googleRefreshToken) {
+        return raw
+          ? { refresh_token: raw, scope: GOOGLE_OAUTH_SCOPES_MINIMAL.join(" ") }
+          : null;
+      }
+      throw new Error(`Credencial OAuth corrupta para ${key} (fail-closed)`);
+    }
   }
 
   async function writeJson(key, value) {
