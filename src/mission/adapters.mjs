@@ -26,7 +26,8 @@ async function resolveCodexSpawnTarget(binary) {
     const jsEntry = path.join(path.dirname(binary), "node_modules", "@openai", "codex", "bin", "codex.js");
     try {
       await access(jsEntry);
-      return { command: process.execPath, prefixArgs: [jsEntry] };
+      const nodeCmd = process.versions?.electron ? "node" : process.execPath;
+      return { command: nodeCmd, prefixArgs: [jsEntry] };
     } catch {
       // Fall back to original wrapper if JS entrypoint is not adjacent
     }

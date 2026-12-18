@@ -45,6 +45,8 @@ function buildFolEvidenceEnvelope(record, repoName) {
   return {
     schema: "fol-mission-evidence-v1",
     governanceAuthority: "FOL",
+    folRunId: record.fol?.runId ?? null,
+    folAuthorityMode: record.fol?.authorityMode ?? "standalone",
     missionId: record.contract.missionId,
     jobId: record.kortJobId,
     repository: repoName,
@@ -56,7 +58,7 @@ function buildFolEvidenceEnvelope(record, repoName) {
       : null,
     verification: record.verification ?? null,
     incrementalCostEur: record.cost?.incrementalCostEur ?? 0,
-    finalStatus: record.state === MISSION_STATE.COMPLETED ? "PASS" : "FAIL",
+    finalStatus: record.state === MISSION_STATE.COMPLETED || record.verification?.passed ? "PASS" : "FAIL",
     recordedAt: record.updatedAt
   };
 }
@@ -77,6 +79,9 @@ export async function createMissionOrchestrator(options = {}) {
       preferSqlite: Boolean(options.preferSqlite)
     }));
   const adapters = new Map(Object.entries(options.adapters ?? {}));
+  const folAuthority = options.folAuthority ?? null;
+  const requireFolAuthority = options.requireFolAuthority === true;
+  const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
   const nowFn = options.now ?? (() => Date.now());
 
   function addReceipt(record, fromState, toState, detail = {}) {
@@ -159,6 +164,16 @@ export async function createMissionOrchestrator(options = {}) {
       ack: null,
       artifact: null,
       verification: null,
+      fol: {
+        active: Boolean(folAuthority?.info?.available),
+        authorityMode: folAuthority?.info?.mode ?? "standalone",
+        runId: null,
+        phase: null,
+        status: null,
+        ledgerPath: null,
+        briefDir: null,
+        verifiedByFolCli: false
+      },
       folEvidenceEnvelope: null,
       kortReturnSummary: null,
       cost: { incrementalCostEur: 0, tokenUsage: null },
@@ -343,6 +358,49 @@ export async function createMissionOrchestrator(options = {}) {
       adapter.privacyClass ?? provider.privacyClass
     );
 
+    // Real Founder Operator Loop (FOL) governance binding (single authority; fail-closed if required)
+    const useFol = Boolean(folAuthority?.info?.available && execInput.repoRoot);
+    if (requireFolAuthority && !useFol) {
+      const err = new Error(
+        `FOL_AUTHORITY_UNAVAILABLE: ${folAuthority?.info?.reason ?? "FOL no configurado"}`
+      );
+      err.code = "FOL_AUTHORITY_UNAVAILABLE";
+      throw err;
+    }
+
+    let folRunId = null;
+    if (useFol) {
+      const folBegin = await folAuthority.beginRun({
+        repoRoot: execInput.repoRoot,
+        jobId: record.contract.missionId,
+        providerId: provider.id,
+        allowedPaths: record.contract.scope.allowedPaths,
+        targetPaths: execInput.targetPaths ?? [],
+        maxIterations: 1 + record.contract.scope.maxRetries,
+        costBudget: record.contract.scope.maxIncrementalCostEur
+      });
+      folRunId = folBegin.run_id;
+      record.fol = {
+        active: true,
+        authorityMode: folAuthority.info.mode,
+        runId: folRunId,
+        phase: folBegin.phase,
+        status: folBegin.status,
+        baseSha: folBegin.base_sha,
+        branch: folBegin.branch,
+        ledgerPath: folBegin.ledger_path,
+        briefDir: folBegin.brief_dir,
+        verifiedByFolCli: false
+      };
+      addReceipt(record, record.state, record.state, {
+        folEvent: "beginRun",
+        folRunId,
+        folPhase: folBegin.phase
+      });
+      await saveAll(ledger);
+      onProgress?.(record);
+    }
+
     // Persist dispatched checkpoint BEFORE external side-effect (crash-safe anti-duplication)
     const maxAttempts = 1 + record.contract.scope.maxRetries;
     let lastResult = null;
@@ -371,6 +429,7 @@ export async function createMissionOrchestrator(options = {}) {
         executionMode: adapter.executionMode ?? "real"
       });
       await saveAll(ledger);
+      onProgress?.(record);
 
       const res = await adapter.dispatch({
         missionId: record.contract.missionId,
@@ -409,6 +468,7 @@ export async function createMissionOrchestrator(options = {}) {
           exitCode: res.ack.exitCode
         });
         await saveAll(ledger);
+        onProgress?.(record);
       }
 
       if (!res.error) {
@@ -426,8 +486,25 @@ export async function createMissionOrchestrator(options = {}) {
           attempts: attemptNum
         });
         record.folEvidenceEnvelope = buildFolEvidenceEnvelope(record, execInput.repo);
+        if (useFol && folRunId) {
+          try {
+            const evRes = await folAuthority.recordEvidence({
+              repoRoot: execInput.repoRoot,
+              folRunId,
+              evidenceEnvelope: {
+                ...record.folEvidenceEnvelope,
+                failureReason: res.error.message
+              }
+            });
+            record.fol.phase = evRes.phase;
+            record.fol.status = evRes.status;
+          } catch (folErr) {
+            record.fol.error = folErr.message;
+          }
+        }
         record.kortReturnSummary = formatKortMissionReport(record);
         await saveAll(ledger);
+        onProgress?.(record);
         return { deduplicated: false, mission: record };
       }
     }
@@ -464,22 +541,62 @@ export async function createMissionOrchestrator(options = {}) {
         summary: verification.summary
       });
       record.folEvidenceEnvelope = buildFolEvidenceEnvelope(record, execInput.repo);
+      if (useFol && folRunId) {
+        try {
+          const evRes = await folAuthority.recordEvidence({
+            repoRoot: execInput.repoRoot,
+            folRunId,
+            evidenceEnvelope: record.folEvidenceEnvelope
+          });
+          record.fol.phase = evRes.phase;
+          record.fol.status = evRes.status;
+        } catch (folErr) {
+          record.fol.error = folErr.message;
+        }
+      }
       record.kortReturnSummary = formatKortMissionReport(record);
       await saveAll(ledger);
+      onProgress?.(record);
       return { deduplicated: false, mission: record };
     }
 
-    // Complete in both mission ledger and reused kort_jobs engine
+    // Complete through real FOL governance gate when bound, then close kort_jobs
+    record.folEvidenceEnvelope = buildFolEvidenceEnvelope(record, execInput.repo);
+    if (useFol && folRunId) {
+      const evRes = await folAuthority.recordEvidence({
+        repoRoot: execInput.repoRoot,
+        folRunId,
+        evidenceEnvelope: record.folEvidenceEnvelope
+      });
+      record.fol.phase = evRes.phase;
+      record.fol.status = evRes.status;
+      const decRes = await folAuthority.recordDecision({
+        repoRoot: execInput.repoRoot,
+        folRunId,
+        decision: "COMPLETE"
+      });
+      const cliStatus = await folAuthority.readStatus({
+        repoRoot: execInput.repoRoot,
+        folRunId
+      });
+      record.fol.phase = cliStatus.phase ?? decRes.phase;
+      record.fol.status = cliStatus.status ?? decRes.status;
+      record.fol.verifiedByFolCli = cliStatus.status === "COMPLETED";
+    }
+
     record.state = MISSION_STATE.COMPLETED;
     record.updatedAt = new Date(nowFn()).toISOString();
     addReceipt(record, MISSION_STATE.VERIFYING, MISSION_STATE.COMPLETED, {
       artifactSha256: verification.sha256,
-      checksPassed: verification.checks.length
+      checksPassed: verification.checks.length,
+      folRunId: record.fol?.runId ?? null,
+      folStatus: record.fol?.status ?? null
     });
     await jobsEngine.complete(record.kortJobId);
     record.folEvidenceEnvelope = buildFolEvidenceEnvelope(record, execInput.repo);
     record.kortReturnSummary = formatKortMissionReport(record);
     await saveAll(ledger);
+    onProgress?.(record);
 
     return { deduplicated: false, mission: record };
   }
@@ -514,9 +631,13 @@ export function formatKortMissionReport(record) {
   const artLine = record.artifact
     ? `Artefacto: ${record.artifact.path} (SHA-256: ${record.artifact.sha256}, ${record.artifact.bytes} bytes)`
     : "Artefacto: ninguno.";
+  const folLine = record.fol?.runId
+    ? `FOL run_id: ${record.fol.runId} (fase=${record.fol.phase}, estado=${record.fol.status}, verificadoCLI=${record.fol.verifiedByFolCli ? "SI" : "NO"})`
+    : `FOL: ${record.fol?.authorityMode ?? "no-vinculado"}`;
   return [
     `[Kort ← Founder/FOL] Misión ${c.missionId} · Estado: ${record.state.toUpperCase()}`,
     `Objetivo: ${c.scope.objective}`,
+    folLine,
     `Proveedor seleccionado: ${provider} (${record.routing?.explanation ?? ""})`,
     `Modo ejecución: ${record.lastDispatch?.executionMode ?? "no-despachado"} · Coste incremental: ${record.cost?.incrementalCostEur ?? 0} EUR`,
     ackLine,

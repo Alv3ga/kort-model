@@ -37,6 +37,7 @@ let tray = null;
 let controller = null;
 let unifiedBridge = null;
 let personalSyncTimer = null;
+let missionPollTimer = null;
 let config = loadDesktopConfig();
 let clickThroughEnabled = config.clickThroughDefault;
 let returnHomeTimer = null;
@@ -234,6 +235,16 @@ async function initController() {
       /* fixtures sintéticas — sin datos reales */
     }
   }, 60_000);
+  if (missionPollTimer) clearInterval(missionPollTimer);
+  missionPollTimer = setInterval(async () => {
+    try {
+      if (!controller?.hasActiveMission?.()) return;
+      const res = await controller.pollMissionUpdates();
+      if (res?.updated) pushView();
+    } catch {
+      /* reintento en siguiente tick */
+    }
+  }, 2500);
   syncWindowToCompanion();
 }
 
@@ -433,6 +444,20 @@ function registerIpc() {
     pushView();
     return r;
   });
+  ipcMain.handle("kort:approveMission", async (event, missionId) => {
+    assertTrustedIpcSender(event);
+    const r = await controller?.approvePendingMission(missionId ?? null);
+    syncWindowToCompanion();
+    pushView();
+    return r;
+  });
+  ipcMain.handle("kort:cancelMission", async (event, missionId) => {
+    assertTrustedIpcSender(event);
+    const r = await controller?.cancelPendingMission(missionId ?? null);
+    syncWindowToCompanion();
+    pushView();
+    return r;
+  });
   ipcMain.handle("kort:setLanguage", async (event, code) => {
     assertTrustedIpcSender(event);
     await setUiLanguage(code);
@@ -546,6 +571,7 @@ app.whenReady().then(async () => {
 app.on("before-quit", () => {
   appQuitting = true;
   if (personalSyncTimer) clearInterval(personalSyncTimer);
+  if (missionPollTimer) clearInterval(missionPollTimer);
   if (returnHomeTimer) clearInterval(returnHomeTimer);
   if (appearanceTimer) clearInterval(appearanceTimer);
   if (kortServeChild) {

@@ -1,6 +1,9 @@
 const bubbleEl = document.getElementById("bubble");
 const bubbleTextEl = document.getElementById("bubble-text");
 const bubbleExpandEl = document.getElementById("bubble-expand");
+const missionActionsEl = document.getElementById("mission-actions");
+const missionApproveEl = document.getElementById("mission-approve");
+const missionCancelEl = document.getElementById("mission-cancel");
 const formEl = document.getElementById("quick-form");
 const inputEl = document.getElementById("quick-input");
 const stateLabel = document.getElementById("state-label");
@@ -20,6 +23,7 @@ let mediaStream = null;
 let mediaRecorder = null;
 let audioChunks = [];
 let sendInFlight = false;
+let currentPendingMissionId = null;
 
 function applyView(view) {
   if (!view) return;
@@ -55,10 +59,21 @@ function applyView(view) {
     bubbleEl.classList.remove("hidden");
     bubbleEl.classList.toggle("detail-expanded", expanded);
     bubbleExpandEl.classList.toggle("hidden", !compact?.truncated || expanded);
+    const awaiting = Boolean(view.mission?.awaitingApproval && view.mission?.missionId);
+    currentPendingMissionId = awaiting ? view.mission.missionId : null;
+    if (missionActionsEl) {
+      missionActionsEl.hidden = !awaiting;
+      missionActionsEl.classList.toggle("hidden", !awaiting);
+    }
   } else {
     bubbleEl.hidden = true;
     bubbleEl.classList.add("hidden");
     bubbleExpandEl.classList.add("hidden");
+    currentPendingMissionId = null;
+    if (missionActionsEl) {
+      missionActionsEl.hidden = true;
+      missionActionsEl.classList.add("hidden");
+    }
   }
 
   if (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial") {
@@ -164,7 +179,7 @@ avatarEl.addEventListener("dblclick", () => {
   window.kortDesktop?.returnHome();
 });
 
-for (const el of [formEl, inputEl, bubbleEl, bubbleExpandEl, alertChip, pttEl, silentEl, avatarEl]) {
+for (const el of [formEl, inputEl, bubbleEl, bubbleExpandEl, missionApproveEl, missionCancelEl, alertChip, pttEl, silentEl, avatarEl].filter(Boolean)) {
   el.addEventListener("pointerenter", markInteractiveSurface);
   el.addEventListener("pointerdown", markInteractiveSurface);
   el.addEventListener("pointermove", markInteractiveSurface);
@@ -209,6 +224,26 @@ document.addEventListener("pointermove", (e) => {
 
 bubbleExpandEl.addEventListener("click", () => {
   window.kortDesktop?.toggleBubbleDetail();
+});
+
+missionApproveEl?.addEventListener("click", async () => {
+  if (!currentPendingMissionId) return;
+  missionApproveEl.disabled = true;
+  try {
+    await window.kortDesktop?.approveMission(currentPendingMissionId);
+  } finally {
+    missionApproveEl.disabled = false;
+  }
+});
+
+missionCancelEl?.addEventListener("click", async () => {
+  if (!currentPendingMissionId) return;
+  missionCancelEl.disabled = true;
+  try {
+    await window.kortDesktop?.cancelMission(currentPendingMissionId);
+  } finally {
+    missionCancelEl.disabled = false;
+  }
 });
 
 silentEl.addEventListener("click", async () => {

@@ -29,6 +29,15 @@ export {
   createOllamaLocalAdapter
 } from "./adapters.mjs";
 export {
+  createFolAuthority,
+  discoverFolAuthority
+} from "./fol-authority.mjs";
+export {
   createMissionOrchestrator,
   formatKortMissionReport
 } from "./mission-orchestrator.mjs";
+export {
+  createKortMissionRuntime,
+  resolveAuthorizedRepoRoot,
+  summarizeMissionCard
+} from "./kort-mission-runtime.mjs";

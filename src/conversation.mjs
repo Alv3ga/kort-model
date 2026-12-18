@@ -283,6 +283,49 @@ export async function reply(input) {
       const text = formatDelegationDraftText(draft);
       return speak(session, input.text, text, { receipt });
     }
+    case "mission-propose": {
+      if (!input.missionRuntime) {
+        return speak(
+          session,
+          input.text,
+          "El puente operativo de misiones con Founder/FOL no está conectado en este contexto."
+        );
+      }
+      const proposed = await input.missionRuntime.proposeFromChat(intent.objective);
+      return speak(session, input.text, proposed.text, { mission: proposed.mission });
+    }
+    case "mission-approve": {
+      if (!input.missionRuntime) {
+        return speak(
+          session,
+          input.text,
+          "No hay runtime de misiones activo para autorizar un encargo."
+        );
+      }
+      const approved = await input.missionRuntime.approveAndLaunch({
+        missionId: intent.missionId,
+        approvedBy: input.approvedBy ?? "Alberto (Kort)"
+      });
+      return speak(session, input.text, approved.text, { mission: approved.mission });
+    }
+    case "mission-cancel": {
+      if (!input.missionRuntime) {
+        return speak(session, input.text, "No hay runtime de misiones activo.");
+      }
+      const cancelled = await input.missionRuntime.cancelMission({
+        missionId: intent.missionId
+      });
+      return speak(session, input.text, cancelled.text, { mission: cancelled.mission });
+    }
+    case "mission-status": {
+      if (!input.missionRuntime) {
+        return speak(session, input.text, "No hay misiones activas en este contexto.");
+      }
+      const st = await input.missionRuntime.statusFromChat({
+        missionId: intent.missionId
+      });
+      return speak(session, input.text, st.text, { mission: st.mission });
+    }
     case "chat": {
       if (!intent.text) return speak(session, input.text, t("chat.empty", lang));
       const chat = resolveChat(input);

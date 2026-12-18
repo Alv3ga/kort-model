@@ -13,4 +13,5 @@ __pycache__/
 .DS_Store
 apps/desktop-windows/node_modules/
 dist/
+.factory/
 docs/verificacion/out-benchmark-acer/
