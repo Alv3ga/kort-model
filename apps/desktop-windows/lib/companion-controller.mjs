@@ -1,6 +1,8 @@
-import { createDesktopCompanion } from "../../../src/desktop-companion/index.mjs";
-import { isValidTransition } from "../../../src/desktop-companion/transitions.mjs";
+import { importKort } from "./kort-runtime-resolver.mjs";
 import { resolveAlertLevel } from "./progressive-alerts.mjs";
+
+const { createDesktopCompanion } = await importKort("src/desktop-companion/index.mjs");
+const { isValidTransition } = await importKort("src/desktop-companion/transitions.mjs");
 
 /**
  * Puente entre el motor desktop-companion, el cliente loopback de Kort y la UI.

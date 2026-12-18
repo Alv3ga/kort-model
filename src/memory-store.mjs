@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { acquireWriter, writeAtomic } from "./durable-file.mjs";
+import { resolveMemoryReference } from "./memory-reference.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 import { isSealed, openText, sealText } from "./seal.mjs";
 
@@ -164,8 +165,38 @@ export async function openMemory(dir, options = {}) {
     forget(id) {
       return guarded(() => this.forgetNow(id));
     },
+    resolveMemoryRef(ref, options = {}) {
+      return resolveMemoryReference(ref, state.memories, {
+        allowForgotten: false,
+        allowPurged: false,
+        ...options,
+      });
+    },
+    forgetRef(ref) {
+      return guarded(async () => {
+        const resolved = resolveMemoryReference(ref, state.memories, { allowForgotten: false });
+        if (!resolved.id) {
+          const pending = receipt("borrar", "solicitada", null, String(ref));
+          return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: resolved.detalle }) };
+        }
+        return this.forgetNow(resolved.id);
+      });
+    },
     purgeData(id) {
       return guarded(() => this.purgeDataNow(id));
+    },
+    purgeDataRef(ref) {
+      return guarded(async () => {
+        const resolved = resolveMemoryReference(ref, state.memories, {
+          allowForgotten: true,
+          allowPurged: false,
+        });
+        if (!resolved.id) {
+          const pending = receipt("purga_datos_aplicacion", "solicitada", null, MEMORY_PURGE_REDACTED);
+          return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: resolved.detalle }) };
+        }
+        return this.purgeDataNow(resolved.id);
+      });
     },
     async rememberNow(value, origen = "conversacion") {
       const text = value.trim();
@@ -243,6 +274,7 @@ export async function openMemory(dir, options = {}) {
       if (!current) {
         return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: "No existe ese recuerdo" }) };
       }
+      const originalValor = current.valor;
       const memory = {
         ...current,
         valor: MEMORY_PURGE_REDACTED,
@@ -277,7 +309,7 @@ export async function openMemory(dir, options = {}) {
           receipt: transitionReceipt(pending, "fallida", { detalle: error.message }),
         };
       }
-      return { memory, receipt: confirmed };
+      return { memory, receipt: confirmed, purgedContent: originalValor, purgedMemoryId: id };
     },
   };
 }

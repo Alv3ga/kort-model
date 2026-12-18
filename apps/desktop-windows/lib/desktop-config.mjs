@@ -1,4 +1,6 @@
-import { DEFAULT_OLLAMA_ENDPOINT } from "../../../src/model-provider.mjs";
+import { importKort } from "./kort-runtime-resolver.mjs";
+
+const { DEFAULT_OLLAMA_ENDPOINT } = await importKort("src/model-provider.mjs");
 
 const BOOL_TRUE = new Set(["1", "true", "yes", "on"]);
 const BOOL_FALSE = new Set(["0", "false", "no", "off"]);

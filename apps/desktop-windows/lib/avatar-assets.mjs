@@ -1,7 +1,9 @@
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { VISUAL_IDENTITY_PENDING } from "../../../src/desktop-companion/constants.mjs";
+import { importKort } from "./kort-runtime-resolver.mjs";
+
+const { VISUAL_IDENTITY_PENDING } = await importKort("src/desktop-companion/constants.mjs");
 
 const LIB_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const ORIGINAL_ASSETS_DIR = path.resolve(LIB_DIR, "../assets/kort-original");

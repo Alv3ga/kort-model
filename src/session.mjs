@@ -55,6 +55,23 @@ export async function openSession(dir, options = {}) {
         const json = JSON.stringify(messages, null, 2) + "\n";
         await writeAtomic(file, sealed ? sealText(json, key, "sesion") : json);
       });
-    }
+    },
+    /**
+     * Tras purga de datos de aplicación: elimina turnos de sesión que citan el id o el valor purgado.
+     */
+    purgeTurnsForMemory(memoryId, sensitiveText) {
+      const id = String(memoryId ?? "");
+      const needle = String(sensitiveText ?? "");
+      return claim.exclusive(async () => {
+        messages = messages.filter((item) => {
+          const content = item.content ?? "";
+          if (id && content.includes(id)) return false;
+          if (needle && needle.length >= 4 && content.includes(needle)) return false;
+          return true;
+        });
+        const json = JSON.stringify(messages, null, 2) + "\n";
+        await writeAtomic(file, sealed ? sealText(json, key, "sesion") : json);
+      });
+    },
   };
 }

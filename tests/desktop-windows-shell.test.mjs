@@ -18,8 +18,15 @@ test("config: bandeja y barra de tareas configurables por entorno", () => {
   assert.equal(cfg.closeToTray, true);
 });
 
-test("shell Electron: instancia única, bandeja y cierre a bandeja", async () => {
+test("entry Electron: inicializa kort-runtime antes del arranque", async () => {
   const mainPath = path.join(repoRoot, "apps/desktop-windows/electron/main.mjs");
+  const source = await readFile(mainPath, "utf8");
+  assert.match(source, /initKortRuntimeForElectron/);
+  assert.match(source, /main-app\.mjs/);
+});
+
+test("shell Electron: instancia única, bandeja y cierre a bandeja", async () => {
+  const mainPath = path.join(repoRoot, "apps/desktop-windows/electron/main-app.mjs");
   const source = await readFile(mainPath, "utf8");
   assert.match(source, /requestSingleInstanceLock/);
   assert.match(source, /second-instance/);

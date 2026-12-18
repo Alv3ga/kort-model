@@ -14,11 +14,11 @@ export function interpret(input) {
   }
   if (/^exporta(?:r)?(?: la)? memoria$/i.test(text)) return { kind: "export" };
 
-  found = match(text, /^(?:borra|olvida|elimina)\s+(?:el\s+)?recuerdo\s+(\S+)$/i);
-  if (found) return { kind: "forget", id: found[1] };
+  found = match(text, /^(?:borra|olvida|elimina)\s+(?:el\s+)?recuerdo\s+(.+)$/i);
+  if (found) return { kind: "forget", ref: found[1].trim() };
 
-  found = match(text, /^(?:purga|destruye(?: los)? datos de)\s+(?:el\s+)?recuerdo\s+(\S+)$/i);
-  if (found) return { kind: "purge", id: found[1] };
+  found = match(text, /^(?:purga|destruye(?: los)? datos de)\s+(?:el\s+)?recuerdo\s+(.+)$/i);
+  if (found) return { kind: "purge", ref: found[1].trim() };
 
   found = match(text, /^corrige\s+(?:el\s+)?recuerdo\s+(\S+)\s+(?:a|por|:)\s+(.+)$/i);
   if (found) return { kind: "correct", id: found[1], value: found[2].trim() };

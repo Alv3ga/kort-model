@@ -118,11 +118,13 @@ export function enqueuePersonalNotifications(companion, notifications, meta = {}
 
 function untrustedFixtureFromPersonal(refreshed) {
   const sample = refreshed.emailSnap?.items?.[0];
-  const raw = sample?.untrustedBody ?? sample?.body;
-  if (!raw) {
-    return wrapUntrustedData("gmail-fixture", "CONTENIDO SINTÉTICO DEMO — sin datos personales.");
+  if (sample?.untrustedBody) {
+    return sample.untrustedBody;
   }
-  return raw;
+  if (typeof sample?.body === "string" && sample.body.length > 0) {
+    return wrapUntrustedData("gmail", sample.body);
+  }
+  return wrapUntrustedData("gmail-fixture", "CONTENIDO SINTÉTICO DEMO — sin datos personales.");
 }
 
 function handleExternalIntent(resolved, wrappedSample) {
