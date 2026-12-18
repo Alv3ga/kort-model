@@ -7,7 +7,10 @@ export function presentTurn(result) {
     recibo: result.receipt,
     modelo: result.modelUsed,
     fallo: result.failed,
-    ...(result.mission ? { mision: result.mission } : {})
+    ...(result.mission ? { mision: result.mission } : {}),
+    ...(result.director ? { director: result.director } : {}),
+    ...(result.kortia ? { kortia: result.kortia } : {}),
+    ...(result.receiptSha256 ? { reciboFacturaSha256: result.receiptSha256 } : {})
   };
 }
 
@@ -110,6 +113,16 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
         const payload = await readBody(request, 8192);
         return send(200, await exclusive(() => handle.cancelMission(payload)));
+      }
+      if (request.method === "GET" && url.pathname === "/director/estado") {
+        if (!handle.directorStatus) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.directorStatus()));
+      }
+      if (request.method === "POST" && url.pathname === "/kortia/factura") {
+        if (!handle.incorporateKortiaInvoice) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 65536);
+        return send(200, await exclusive(() => handle.incorporateKortiaInvoice(payload)));
       }
       if (request.method === "POST" && url.pathname === "/conversar") {
         if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));

@@ -328,6 +328,23 @@ export async function createKortMissionRuntime(options = {}) {
       };
     },
 
+    async proposeFromContractInput({ contractInput, routingRequest = {} }) {
+      const orch = await ensureOrchestrator();
+      const inventory = options.inventory ?? (await discoverProviderInventory());
+      lastInventory = inventory;
+      const { mission } = await orch.proposeMission({
+        contractInput,
+        inventory,
+        routingRequest
+      });
+      const text = await formatStatusText(mission);
+      return {
+        text,
+        mission: summarizeMissionCard(mission, { displayText: text }),
+        record: mission
+      };
+    },
+
     async proposeFromChat(objectiveText) {
       const orch = await ensureOrchestrator();
       const objective = String(objectiveText ?? "").trim()

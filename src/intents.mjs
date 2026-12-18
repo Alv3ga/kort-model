@@ -70,6 +70,24 @@ export function interpret(input) {
   for (const pattern of FINANCE_PATTERNS) {
     if (pattern.test(text)) return { kind: "finance" };
   }
+  found = match(
+    text,
+    /^incorpora(?:r)?\s+(?:esta\s+)?factura(?:\s+y\s+dime\s+c[oó]mo\s+afecta\s+(?:a\s+)?mis\s+gastos.*)?(?:\s+(.+))?$/i
+  );
+  if (found) {
+    return { kind: "kortia-invoice", payloadRaw: (found[1] ?? "").trim() };
+  }
+  if (
+    /\brevisa\s+c[oó]mo\s+va\b/i.test(text) &&
+    /\bencarga\s+a\s+founder\b/i.test(text)
+  ) {
+    const projectMatch = text.match(/\b(?:va|estado de)\s+([A-Za-z][\w-]*)/i);
+    return {
+      kind: "director-review",
+      project: projectMatch?.[1] ?? "Kortia",
+      raw: text
+    };
+  }
   if (/(?:^|\s)(?:qu[eé] cambi[oó]|novedades|historial de proyectos)(?=\s|$)/iu.test(text)) return { kind: "changes" };
   if (/(?:^|\s)(?:qui[eé]n respondi[oó]|acuses?)(?=\s|$)/iu.test(text)) return { kind: "acks" };
   found = match(
