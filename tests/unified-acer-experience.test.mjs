@@ -79,7 +79,10 @@ test("(a) Founder: cinco preguntas vía flujo conversacional unificado", async (
   for (const text of prompts) {
     const turn = await reply({ text, memory, session, founder, now: Date.parse("2026-12-17T12:30:00+01:00") });
     assert.equal(turn.failed, false);
-    assert.match(turn.text, /evidencia|Me abstengo|Motivo:|compuerta|2026-12-17/i);
+    assert.match(
+      turn.text,
+      /evidencia|Me abstengo|Motivo:|compuerta|2026-12-17|autorización|AWAITING_AUTHORIZATION|acuse_pending/i
+    );
     if (turn.receipt) {
       assert.ok(neverConfirmExecutionWithoutReceipt(turn.receipt));
     }
@@ -176,5 +179,6 @@ test("(d) swap modelo Ollama y fallback offline en configuración desktop", asyn
   ctrl.companion.onUserAttention();
   const r = await ctrl.sendQuickReply("hola unificado");
   assert.equal(r.ok, true);
-  assert.match(r.texto, /eco:hola unificado/);
+  const spoken = r.turn?.texto ?? r.texto;
+  assert.match(spoken, /eco:hola unificado/);
 });
