@@ -40,7 +40,7 @@ Fecha de referencia: 18 dic 2026. Rama objetivo: apilado sobre `cursor/kort-v2-1
 
 - **Build:** `npm run build:win` en `apps/desktop-windows` generó el portable; el instalador NSIS falló después por **falta de Wine** (esperado en Linux).
 - **Artefacto:** `dist/desktop-windows/Kort-Desktop-0.1.1-portable-x64.exe`
-- **SHA-256 (portable generado en VM):** `08c1d106d9d86b117022689dede48d7b5a58d25809aa3ffb14c6fe6d5a38ff26`
+- **SHA-256 (portable generado en VM, post-`i18n-ui` importKort):** `PLACEHOLDER`
 - **`ELECTRON_RUN_AS_NODE=1`:** no ejecutable en Linux sobre el PE Windows; pendiente de revalidación en Acer (ya verificado en contexto PR #31 / build nativo Windows).
 
 ## Reglas inviolables (sin cambios)

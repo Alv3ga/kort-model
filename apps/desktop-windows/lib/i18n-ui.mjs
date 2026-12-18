@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { ACTIVE_LANGUAGES } from "../../../src/i18n/index.mjs";
+import { importKort, resolveKortModulePath } from "./kort-runtime-resolver.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../src/i18n");
+const { ACTIVE_LANGUAGES } = await importKort("src/i18n/index.mjs");
+const root = resolveKortModulePath("src/i18n");
 
 const catalogs = {};
 for (const lang of ACTIVE_LANGUAGES) {
