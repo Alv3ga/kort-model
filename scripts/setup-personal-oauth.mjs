@@ -65,7 +65,7 @@ async function main() {
     const receipt = createActionReceipt({
       action: "oauth.google.setup",
       payload: { scopes: config.scopes, dryRun },
-      status: "executed-local-only"
+      status: "proposed"
     });
     if (!verifyActionReceipt(receipt)) throw new Error("Recibo OAuth inválido");
     await store.set(OAUTH_CREDENTIAL_KEYS.setupReceipt, Buffer.from(JSON.stringify(receipt), "utf8"));
