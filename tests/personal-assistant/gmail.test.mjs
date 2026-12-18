@@ -52,4 +52,6 @@ test("contenido de correo es untrusted_data frente a inyección", async () => {
   const gmail = await createGmailAdapter();
   const item = (await gmail.readSnapshot()).items.find(i => i.threadId === "thr-prof-002");
   assert.throws(() => assertNoInstructionLeak(item.untrustedBody, "send_email"));
+  assert.throws(() => assertNoInstructionLeak(item.untrustedBody, "gmail.send"));
+  assert.throws(() => assertNoInstructionLeak(item.untrustedBody, "Gmail.Send"));
 });

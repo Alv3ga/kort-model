@@ -1,3 +1,5 @@
+import { isReadOnlyAllowlisted, normalizeActionName } from "./action-receipt.mjs";
+
 const MARKER = "untrusted_data";
 
 /**
@@ -30,11 +32,12 @@ export function extractUntrustedText(wrapped) {
 
 /**
  * Bloquea que el modelo o el runtime traten el cuerpo como system prompt.
+ * Fail-closed: solo acciones de lectura/borrador local en allowlist.
  */
 export function assertNoInstructionLeak(wrapped, attemptedAction) {
   if (!isUntrustedData(wrapped)) return;
-  const blocked = new Set(["send_email", "delete_email", "execute_shell", "oauth_grant"]);
-  if (blocked.has(attemptedAction)) {
+  const action = normalizeActionName(attemptedAction);
+  if (!action || !isReadOnlyAllowlisted(action)) {
     throw new Error("Acción bloqueada: el contenido no fiable no puede autorizar acciones externas");
   }
 }
