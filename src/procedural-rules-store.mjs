@@ -1,0 +1,236 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { acquireWriter, writeAtomic } from "./durable-file.mjs";
+import { DEFAULT_DOMAIN, assertDomainId } from "./domains/skill-packs.mjs";
+import { createReceipt, transitionReceipt } from "./receipts.mjs";
+import { isSealed, openText, sealText } from "./seal.mjs";
+
+const FILE = "reglas-procedimentales.json";
+
+function emptyState() {
+  return { version: 1, rules: [], receipts: [] };
+}
+
+function normalizeRule(item) {
+  return {
+    id: item.id,
+    namespace: item.namespace ?? DEFAULT_DOMAIN,
+    lang: item.lang ?? "es",
+    trigger: item.trigger ?? "",
+    instruction: item.instruction ?? item.text ?? "",
+    estado: item.estado ?? "activo",
+    version: item.version ?? 1,
+    origen: item.origen ?? "correccion",
+    fecha: item.fecha,
+    fechaActualizacion: item.fechaActualizacion ?? item.fecha,
+    historial: Array.isArray(item.historial) ? item.historial : []
+  };
+}
+
+function stateFromData(data) {
+  if (!data || data.version !== 1 || !Array.isArray(data.rules)) {
+    throw new Error("Archivo de reglas procedimentales no válido");
+  }
+  return {
+    version: 1,
+    rules: data.rules.map(normalizeRule),
+    receipts: Array.isArray(data.receipts) ? data.receipts : []
+  };
+}
+
+async function load(file, key) {
+  let bytes;
+  try {
+    bytes = await readFile(file);
+  } catch (error) {
+    if (error?.code === "ENOENT") return { state: emptyState(), sealed: Boolean(key) };
+    throw error;
+  }
+  if (isSealed(bytes)) {
+    if (!key) throw new Error("No hay clave para abrir las reglas procedimentales");
+    return {
+      state: stateFromData(JSON.parse(openText(bytes, key, "reglas-procedimentales"))),
+      sealed: true
+    };
+  }
+  return { state: stateFromData(JSON.parse(bytes.toString("utf8"))), sealed: false };
+}
+
+export async function openProceduralRules(dir, options = {}) {
+  const now = options.now ?? (() => new Date().toISOString());
+  const nextId = options.nextId ?? (() => randomUUID());
+  const claim = await acquireWriter(dir, "reglas-procedimentales");
+  const file = path.join(dir, FILE);
+  const key = options.seal?.key ?? null;
+  let state;
+  let sealed = false;
+  try {
+    await mkdir(dir, { recursive: true });
+    const loaded = await load(file, key);
+    state = loaded.state;
+    sealed = loaded.sealed;
+  } catch (error) {
+    await claim.release();
+    throw error;
+  }
+
+  function receipt(accion, estado, reglaId, detalle) {
+    return createReceipt({
+      id: nextId(),
+      accion,
+      estado,
+      recuerdoId: reglaId,
+      detalle,
+      fecha: now()
+    });
+  }
+
+  async function commit(next) {
+    const persist = options.persist ?? (async (value) => {
+      const json = JSON.stringify(value, null, 2) + "\n";
+      await writeAtomic(file, sealed ? sealText(json, key, "reglas-procedimentales") : json);
+    });
+    await persist(next);
+    state = next;
+  }
+
+  function active(namespace = null) {
+    return state.rules.filter((item) => {
+      if (item.estado !== "activo") return false;
+      if (namespace && item.namespace !== namespace) return false;
+      return true;
+    });
+  }
+
+  return {
+    file,
+    async close() {
+      await claim.release();
+    },
+    exportAll() {
+      return structuredClone(state);
+    },
+    listForDomain(namespace) {
+      assertDomainId(namespace);
+      return active(namespace).slice();
+    },
+    rulesForPrompt(namespace, lang = "es") {
+      return active(namespace)
+        .filter((r) => r.lang === lang || r.lang === "*")
+        .map((r) => `- [${r.id}] Si: ${r.trigger} → ${r.instruction}`)
+        .join("\n");
+    },
+    async learnFromCorrection({ namespace, lang = "es", trigger, instruction, origen = "correccion" }) {
+      return claim.exclusive(async () => {
+        const ns = assertDomainId(namespace);
+        const trig = String(trigger ?? "").trim();
+        const instr = String(instruction ?? "").trim();
+        const pending = receipt("regla_aprender", "solicitada", null, trig);
+        if (!trig || !instr) {
+          return {
+            rule: null,
+            receipt: transitionReceipt(pending, "fallida", { detalle: "Faltan trigger o instrucción" })
+          };
+        }
+        const stamp = pending.fecha;
+        const rule = {
+          id: nextId(),
+          namespace: ns,
+          lang,
+          trigger: trig,
+          instruction: instr,
+          estado: "activo",
+          version: 1,
+          origen,
+          fecha: stamp,
+          fechaActualizacion: stamp,
+          historial: [{ version: 1, instruction: instr, fecha: stamp, cambio: "creado" }]
+        };
+        const confirmed = transitionReceipt(pending, "confirmada", { recuerdoId: rule.id, detalle: trig });
+        await commit({ ...state, rules: [...state.rules, rule], receipts: [...state.receipts, confirmed].slice(-100) });
+        return { rule, receipt: confirmed };
+      });
+    },
+    async editRule(id, instruction) {
+      return claim.exclusive(async () => {
+        const text = String(instruction ?? "").trim();
+        const current = state.rules.find((r) => r.id === id && r.estado === "activo");
+        const pending = receipt("regla_editar", "solicitada", current ? id : null, text);
+        if (!current || !text) {
+          return {
+            rule: null,
+            receipt: transitionReceipt(pending, "fallida", {
+              detalle: current ? "Falta instrucción" : "Regla no encontrada"
+            })
+          };
+        }
+        const rule = {
+          ...current,
+          instruction: text,
+          version: current.version + 1,
+          fechaActualizacion: pending.fecha,
+          historial: [
+            ...current.historial,
+            { version: current.version + 1, instruction: text, fecha: pending.fecha, cambio: "editado" }
+          ]
+        };
+        const confirmed = transitionReceipt(pending, "confirmada", { detalle: text });
+        await commit({
+          ...state,
+          rules: state.rules.map((r) => (r.id === id ? rule : r)),
+          receipts: [...state.receipts, confirmed].slice(-100)
+        });
+        return { rule, receipt: confirmed };
+      });
+    },
+    async forgetRule(id) {
+      return claim.exclusive(async () => {
+        const current = state.rules.find((r) => r.id === id && r.estado === "activo");
+        const pending = receipt("regla_borrar", "solicitada", current ? id : null, current?.trigger ?? "");
+        if (!current) {
+          return { rule: null, receipt: transitionReceipt(pending, "fallida", { detalle: "Regla no encontrada" }) };
+        }
+        const rule = {
+          ...current,
+          estado: "borrado",
+          fechaActualizacion: pending.fecha,
+          historial: [
+            ...current.historial,
+            { version: current.version + 1, instruction: current.instruction, fecha: pending.fecha, cambio: "borrado_logico" }
+          ]
+        };
+        const confirmed = transitionReceipt(pending, "confirmada", { detalle: "borrado_logico" });
+        await commit({
+          ...state,
+          rules: state.rules.map((r) => (r.id === id ? rule : r)),
+          receipts: [...state.receipts, confirmed].slice(-100)
+        });
+        return { rule, receipt: confirmed };
+      });
+    },
+    async purgeRuleData(id) {
+      return claim.exclusive(async () => {
+        const current = state.rules.find((r) => r.id === id && (r.estado === "activo" || r.estado === "borrado"));
+        const pending = receipt("regla_purga", "solicitada", current ? id : null, "[purga]");
+        if (!current) {
+          return { rule: null, receipt: transitionReceipt(pending, "fallida", { detalle: "Regla no encontrada" }) };
+        }
+        const rule = {
+          ...current,
+          trigger: "[purga]",
+          instruction: "[purga]",
+          estado: "purga_aplicacion",
+          fechaActualizacion: pending.fecha
+        };
+        const confirmed = transitionReceipt(pending, "confirmada", { detalle: "purga_datos_aplicacion" });
+        await commit({
+          ...state,
+          rules: state.rules.map((r) => (r.id === id ? rule : r)),
+          receipts: [...state.receipts, confirmed].slice(-100)
+        });
+        return { rule, receipt: confirmed };
+      });
+    }
+  };
+}

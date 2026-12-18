@@ -1,0 +1,2 @@
+{"id":"held-namespace-fr","prompt":"montre ce que tu as enregistré","language":"fr","expect":{"contains":"souvenir"}}
+{"id":"held-founder-nl","prompt":"projecten founder","language":"nl","expect":{"contains":"Founder"}}

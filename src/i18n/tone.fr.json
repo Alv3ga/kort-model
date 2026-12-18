@@ -1,0 +1,12 @@
+{
+  "defaultFormality": "tu",
+  "domains": {
+    "personal": { "formality": "tu", "style": "direct et chaleureux" },
+    "kortia": { "formality": "vous", "style": "financier professionnel" },
+    "founder": { "formality": "tu", "style": "opérationnel sobre" },
+    "dev": { "formality": "tu", "style": "technique concis" },
+    "sport": { "formality": "tu", "style": "encourageant sobre" },
+    "learning": { "formality": "tu", "style": "pédagogique" },
+    "workspace": { "formality": "vous", "style": "formel bref" }
+  }
+}

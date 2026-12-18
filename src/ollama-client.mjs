@@ -1,5 +1,15 @@
 const ENDPOINT = "http://127.0.0.1:11434";
 
+/** Normaliza salida del modelo eliminando bloques de pensamiento interno. */
+export function stripThinkingBlocks(text) {
+  if (typeof text !== "string") return "";
+  return text
+    .replace(/<think>[\s\S]*?<\/redacted_thinking>/gi, "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<redacted_reasoning>[\s\S]*?<\/redacted_reasoning>/gi, "")
+    .trim();
+}
+
 export function assertLoopback(endpoint = ENDPOINT) {
   let url;
   try {
@@ -18,7 +28,9 @@ export async function ollamaChat({
   messages,
   endpoint = ENDPOINT,
   fetchImpl = fetch,
-  timeoutMs = 120000
+  timeoutMs = 120000,
+  stream = false,
+  onToken = null
 }) {
   assertLoopback(endpoint);
   const response = await fetchImpl(endpoint + "/api/chat", {
@@ -26,7 +38,7 @@ export async function ollamaChat({
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model,
-      stream: false,
+      stream: Boolean(stream),
       think: false,
       messages,
       options: { temperature: 0.2, num_ctx: 4096, num_predict: 500 }
@@ -34,9 +46,43 @@ export async function ollamaChat({
     signal: AbortSignal.timeout(timeoutMs)
   });
   if (!response.ok) throw new Error("Ollama HTTP " + response.status);
-  const result = await response.json();
-  if (typeof result.message?.content !== "string" || !result.message.content.trim()) {
-    throw new Error("Ollama no devolvió texto");
+  if (!stream) {
+    const result = await response.json();
+    const raw = result.message?.content ?? "";
+  const clean = stripThinkingBlocks(raw);
+    if (!clean) throw new Error("Ollama no devolvió texto");
+    return clean;
   }
-  return result.message.content.trim();
+  if (!response.body?.getReader) {
+    throw new Error("Streaming no soportado en esta respuesta");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let assembled = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let chunk;
+      try {
+        chunk = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const piece = chunk.message?.content ?? "";
+      if (piece) {
+        assembled += piece;
+        if (onToken) onToken(piece);
+      }
+      if (chunk.done) break;
+    }
+  }
+  const clean = stripThinkingBlocks(assembled);
+  if (!clean) throw new Error("Ollama no devolvió texto");
+  return clean;
 }
