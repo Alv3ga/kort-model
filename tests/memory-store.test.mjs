@@ -53,7 +53,7 @@ test("borrar lo oculta de la lista y lo conserva en la exportación", async () =
   const exported = memory.exportAll();
   assert.equal(exported.memories[0].estado, "borrado");
   assert.equal(exported.memories[0].origen, "conversacion");
-  assert.equal(exported.memories[0].historial.at(-1).cambio, "borrado");
+  assert.equal(exported.memories[0].historial.at(-1).cambio, "borrado_logico");
 });
 
 test("una escritura fallida no confirma el recuerdo", async () => {
@@ -92,6 +92,19 @@ test("dos recuerdos simultáneos se conservan al reabrir, con sus recibos", asyn
   const exported = again.exportAll();
   assert.deepEqual(exported.memories.map(item => item.valor).sort(), ["dato ficticio alfa", "dato ficticio beta"]);
   assert.equal(exported.receipts.filter(item => item.estado === "confirmada").length, 2);
+  await again.close();
+});
+
+test("purga de datos de aplicación deja cero restos del valor tras reabrir", async () => {
+  const { dir, memory } = await store();
+  const saved = await memory.remember("secreto ficticio para purga");
+  const purged = await memory.purgeData(saved.memory.id);
+  assert.equal(purged.receipt.accion, "purga_datos_aplicacion");
+  const exported = memory.exportAll();
+  assert.doesNotMatch(JSON.stringify(exported), /secreto ficticio para purga/);
+  await memory.close();
+  const again = await openMemory(dir);
+  assert.doesNotMatch(JSON.stringify(again.exportAll()), /secreto ficticio para purga/);
   await again.close();
 });
 

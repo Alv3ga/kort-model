@@ -64,8 +64,8 @@ node apps/desktop-windows/scripts/prepare-portable.mjs
 
 - `visualIdentityStatus`: **PENDING_HUMAN_APPROVAL** (avatar PLACEHOLDER).
 - Sin merge automático de PR #11–#23; revisión humana antes de integrar a `main`.
-- Empaquetado: manifiesto portable (`dist/kort-desktop-portable-manifest.json`); instalador MSI no generado en CI Linux.
-- Borrado de memoria: baja lógica verificable vía recibos y exportación; no destrucción forense del historial.
+- Empaquetado: `prepare-portable.mjs` solo escribe el **manifiesto** `dist/kort-desktop-portable-manifest.json` y prepara runtime; el **`.exe` portable real** lo genera `apps/desktop-windows/scripts/build-windows.mjs` (`electron-builder`). En CI Linux se puede obtener `Kort-Desktop-*-portable-x64.exe` sin firma Authenticode.
+- Borrado de memoria: **borrado lógico** (`forget`) distinto de **purga de datos de la aplicación** (`purgeData`, rama V1.1); ninguno equivale a destrucción forense SSD/OS.
 - `gmail.compose.draft` es acción **local** en recibos; no scope OAuth.
 
 ## PRs relacionados (abiertos, sin fusionar)

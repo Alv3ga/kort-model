@@ -16,6 +16,7 @@ import {
   windowBoundsInsideWorkArea,
   clampWindowBoundsToWorkArea,
 } from "../apps/desktop-windows/lib/window-geometry.mjs";
+import { bubbleAndQuickFormSeparated } from "../apps/desktop-windows/lib/placeholder-visual.mjs";
 
 const WINDOW = DESKTOP_WINDOW_SIZE;
 const WINDOW_ORIGIN = { x: 0, y: 0, ...WINDOW };
@@ -50,6 +51,10 @@ const WORK_1920_1040 = { x: 0, y: 0, width: 1920, height: 1040 };
 const WORK_1707_960 = { x: 0, y: 0, width: 1707, height: 960 };
 const WORK_1280_720 = { x: 0, y: 0, width: 1280, height: 720 };
 const WORK_SECONDARY = { x: 1920, y: 0, width: 1920, height: 1040 };
+
+test("bubble y quick-form sin solapamiento vertical", () => {
+  assert.equal(bubbleAndQuickFormSeparated(WINDOW_UI_RECTS), true);
+});
 
 test("bottom-right 1920×1040: ventana sin desborde (+116 px corregido)", () => {
   const p = placementForAnchor(WORK_1920_1040, "bottom-right");

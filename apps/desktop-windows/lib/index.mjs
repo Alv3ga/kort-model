@@ -1,5 +1,11 @@
 export { loadDesktopConfig, withModel } from "./desktop-config.mjs";
-export { createPlaceholderVisualSpec, computeInteractiveRegions, pointInRegions } from "./placeholder-visual.mjs";
+export {
+  createPlaceholderVisualSpec,
+  computeInteractiveRegions,
+  pointInRegions,
+  bubbleAndQuickFormSeparated,
+} from "./placeholder-visual.mjs";
+export { resolveKortHome, probeKortSalud, waitForKortLoopbackReady } from "./kort-home.mjs";
 export { resolveAlertLevel, ALERT_LEVELS } from "./progressive-alerts.mjs";
 export { buildOllamaProvider, probeOllamaOrOffline, kortServeArgsForOllama } from "./ollama-runtime.mjs";
 export { createKortLoopbackClient } from "./kort-loopback-client.mjs";

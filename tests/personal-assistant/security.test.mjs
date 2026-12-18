@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
@@ -15,7 +16,11 @@ import {
   normalizeAction,
   normalizeActionName
 } from "../../src/personal-assistant/security/action-receipt.mjs";
-import { createInMemoryCredentialStore } from "../../src/personal-assistant/security/credential-store.mjs";
+import {
+  createInMemoryCredentialStore,
+  createSystemCredentialStore,
+  createWindowsDpapiCredentialStore,
+} from "../../src/personal-assistant/security/credential-store.mjs";
 import {
   decryptSensitiveJson,
   encryptSensitiveJson,
@@ -153,4 +158,22 @@ test("Electron webPreferences endurecidas (sandbox + aislamiento IPC)", async ()
   assert.match(source, /contextIsolation:\s*true/);
   assert.match(source, /nodeIntegration:\s*false/);
   assert.match(source, /sandbox:\s*true/);
+  assert.match(source, /setWindowOpenHandler/);
+  assert.match(source, /will-navigate/);
+  assert.match(source, /writeAtomic/);
+  assert.match(source, /assertTrustedIpcSender/);
+});
+
+test("credential store del sistema: Windows DPAPI+KORT1 o fail-closed fuera de win32", async (t) => {
+  if (process.platform === "win32") {
+    const dir = await mkdtemp(path.join(tmpdir(), "kort-cred-vault-"));
+    const store = await createWindowsDpapiCredentialStore({ dir });
+    await store.set("oauth:test", Buffer.from("token-demo", "utf8"));
+    const value = await store.get("oauth:test");
+    assert.equal(value?.toString("utf8"), "token-demo");
+    return;
+  }
+  await assert.rejects(createWindowsDpapiCredentialStore(), /solo está disponible en Windows/);
+  const stub = await createSystemCredentialStore();
+  await assert.rejects(stub.get("x"), /no enlazado fuera de Windows/);
 });

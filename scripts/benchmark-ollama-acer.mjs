@@ -61,7 +61,8 @@ export function parseBenchmarkArgv(argv = process.argv) {
     return value;
   }
   const endpoint = assertLoopback(argument("--endpoint", "http://127.0.0.1:11434"));
-  const modelsRaw = process.env.KORT_BENCHMARK_MODELS ?? argument("--models", DEFAULT_MODELS);
+  const modelsFromCli = argument("--models", null) ?? argument("--model", null);
+  const modelsRaw = process.env.KORT_BENCHMARK_MODELS ?? modelsFromCli ?? DEFAULT_MODELS;
   const models = modelsRaw
     .split(",")
     .map(s => s.trim())
@@ -163,6 +164,7 @@ export async function streamOllamaChat({ model, messages, endpoint, fetchImpl = 
   let ttftMs = null;
   let content = "";
   let evalCount = 0;
+  let evalDurationNs = 0;
 
   const response = await fetchImpl(endpoint + "/api/chat", {
     method: "POST",
@@ -195,19 +197,25 @@ export async function streamOllamaChat({ model, messages, endpoint, fetchImpl = 
       content += piece;
       if (chunk.done) {
         evalCount = chunk.eval_count ?? evalCount;
+        evalDurationNs = chunk.eval_duration ?? evalDurationNs;
       }
     }
   }
   const totalLatencyMs = Math.round(performance.now() - start);
   const generationMs = Math.max(1, totalLatencyMs - (ttftMs ?? 0));
   const tokenEstimate = Math.max(1, Math.round(content.length / 4));
-  const tokensPerSecond = Number((tokenEstimate / (generationMs / 1000)).toFixed(2));
+  const nativeEvalCount = evalCount || tokenEstimate;
+  let tokensPerSecond = Number((nativeEvalCount / (evalDurationNs / 1e9)).toFixed(2));
+  if (!Number.isFinite(tokensPerSecond) || evalDurationNs <= 0) {
+    tokensPerSecond = Number((tokenEstimate / (generationMs / 1000)).toFixed(2));
+  }
   return {
     content: content.trim(),
     ttftMs: ttftMs ?? totalLatencyMs,
     totalLatencyMs,
     tokensPerSecond,
-    evalCount: evalCount || tokenEstimate
+    evalCount: nativeEvalCount,
+    evalDurationNs
   };
 }
 
@@ -257,7 +265,14 @@ export function vramBudgetRecommendation(modelResults) {
   const marginal = [];
   for (const row of modelResults) {
     const name = row.model.toLowerCase();
-    if (name.includes("7b") || name.includes(":8b") || name.includes("3.5:4b")) fits8Gb.push(row.model);
+    const fitsDaily8Gb =
+      name.includes("3.5:4b")
+      || name.includes("gemma3:4b")
+      || name.includes(":4b")
+      || name.includes("7b")
+      || name.includes(":8b");
+    const clearlyHeavy = name.includes("30b") || name.includes("70b") || name.includes(":32b");
+    if (fitsDaily8Gb && !clearlyHeavy) fits8Gb.push(row.model);
     else marginal.push(row.model);
   }
   return {

@@ -6,6 +6,7 @@ import { createReceipt, transitionReceipt } from "./receipts.mjs";
 import { isSealed, openText, sealText } from "./seal.mjs";
 
 const FILE = "memoria.json";
+export const MEMORY_PURGE_REDACTED = "[purga-datos-aplicacion]";
 
 function emptyState() {
   return { version: 1, memories: [], receipts: [] };
@@ -163,6 +164,9 @@ export async function openMemory(dir, options = {}) {
     forget(id) {
       return guarded(() => this.forgetNow(id));
     },
+    purgeData(id) {
+      return guarded(() => this.purgeDataNow(id));
+    },
     async rememberNow(value, origen = "conversacion") {
       const text = value.trim();
       const pending = receipt("guardar", "solicitada", null, text);
@@ -222,10 +226,58 @@ export async function openMemory(dir, options = {}) {
         estado: "borrado",
         fechaActualizacion: pending.fecha,
         version: current.version + 1,
-        historial: [...current.historial, { version: current.version + 1, valor: current.valor, fecha: pending.fecha, cambio: "borrado" }]
+        historial: [...current.historial, { version: current.version + 1, valor: current.valor, fecha: pending.fecha, cambio: "borrado_logico" }]
       };
-      const confirmed = transitionReceipt(pending, "confirmada", { detalle: current.valor });
+      const confirmed = transitionReceipt(pending, "confirmada", {
+        detalle: "borrado_logico: tombstone; el valor permanece en historial y recibos previos"
+      });
       return save(state.memories.map(item => item.id === id ? memory : item), pending, confirmed);
-    }
+    },
+    /**
+     * Purga de datos de la aplicación: elimina el contenido del recuerdo en memoria, historial y recibos;
+     * no equivale a destrucción forense a nivel de bloques físicos del disco ni del SO.
+     */
+    async purgeDataNow(id) {
+      const current = state.memories.find(item => item.id === id && (item.estado === "activo" || item.estado === "borrado"));
+      const pending = receipt("purga_datos_aplicacion", "solicitada", current ? id : null, MEMORY_PURGE_REDACTED);
+      if (!current) {
+        return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: "No existe ese recuerdo" }) };
+      }
+      const memory = {
+        ...current,
+        valor: MEMORY_PURGE_REDACTED,
+        estado: "purga_aplicacion",
+        fechaActualizacion: pending.fecha,
+        version: current.version + 1,
+        historial: current.historial.map((entry) => ({
+          ...entry,
+          valor: MEMORY_PURGE_REDACTED,
+          cambio: entry.cambio === "purga_aplicacion" ? entry.cambio : `purga_aplicacion:${entry.cambio}`,
+        })),
+      };
+      const scrubbedReceipts = state.receipts.map((item) => {
+        if (item.recuerdoId !== id) return item;
+        return {
+          ...item,
+          detalle: MEMORY_PURGE_REDACTED,
+        };
+      });
+      const confirmed = transitionReceipt(pending, "confirmada", {
+        detalle: "purga_datos_aplicacion: contenido eliminado en almacén local; no destrucción forense SSD/OS",
+      });
+      try {
+        await commit({
+          ...state,
+          memories: state.memories.map((item) => (item.id === id ? memory : item)),
+          receipts: [...scrubbedReceipts, confirmed].slice(-100),
+        });
+      } catch (error) {
+        return {
+          memory: null,
+          receipt: transitionReceipt(pending, "fallida", { detalle: error.message }),
+        };
+      }
+      return { memory, receipt: confirmed };
+    },
   };
 }

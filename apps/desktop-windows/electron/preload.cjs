@@ -26,4 +26,5 @@ contextBridge.exposeInMainWorld("kortDesktop", {
     return () => ipcRenderer.removeListener("kort:passthrough", listener);
   },
   pointerAt: (x, y) => ipcRenderer.send("kort:pointer", { x, y }),
+  markInteractive: () => ipcRenderer.send("kort:interactive"),
 });

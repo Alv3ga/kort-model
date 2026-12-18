@@ -1,7 +1,9 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, readFile } from "node:fs/promises";
+import { writeAtomic } from "../../../src/durable-file.mjs";
+import { defaultObserverPath } from "../../../src/founder-status.mjs";
+import { resolveKortHome } from "../lib/kort-home.mjs";
 import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage } from "electron";
 import { TRAY_ICON_DATA_URL } from "./tray-icon.mjs";
 import { createCompanionController } from "../lib/companion-controller.mjs";
@@ -43,8 +45,17 @@ if (!gotSingleInstanceLock) {
   app.quit();
 }
 
+function assertTrustedIpcSender(event) {
+  if (!mainWindow) throw new Error("Ventana no lista");
+  const frame = event.senderFrame;
+  const mainFrame = mainWindow.webContents.mainFrame;
+  if (!frame || !mainFrame || frame.url !== mainFrame.url) {
+    throw new Error("IPC no autorizado");
+  }
+}
+
 async function readKortCredential() {
-  const home = process.env.KORT_HOME || path.join(os.homedir(), ".kort-local");
+  const home = resolveKortHome();
   const file = path.join(home, "credencial.txt");
   try {
     const token = (await readFile(file, "utf8")).trim();
@@ -122,6 +133,11 @@ function syncWindowToCompanion() {
   });
 }
 
+function ensureWindowInteractive() {
+  if (!mainWindow || !clickThroughEnabled) return;
+  mainWindow.setIgnoreMouseEvents(false, { forward: true });
+}
+
 function updateClickThroughAt(x, y) {
   if (!mainWindow || !clickThroughEnabled) return;
   const regions = computeInteractiveRegions(
@@ -146,10 +162,12 @@ async function initController() {
       }
     },
     write: async (data) => {
-      const { writeFile, mkdir } = await import("node:fs/promises");
       const dir = app.getPath("userData");
       await mkdir(dir, { recursive: true });
-      await writeFile(path.join(dir, "companion-settings.json"), JSON.stringify(data, null, 2), "utf8");
+      await writeAtomic(
+        path.join(dir, "companion-settings.json"),
+        `${JSON.stringify(data, null, 2)}\n`,
+      );
     },
   });
   const homeAnchor = await store.getHomeAnchor(DEFAULT_HOME_ANCHOR);
@@ -158,7 +176,9 @@ async function initController() {
   const kortClient = credential
     ? createKortLoopbackClient({ baseUrl: config.kortBaseUrl, credential })
     : null;
-  unifiedBridge = await createUnifiedAcerBridge();
+  unifiedBridge = await createUnifiedAcerBridge({
+    allowSyntheticFixtureAlerts: config.demoPersonalAlerts,
+  });
   controller = createCompanionController({
     companionOptions: {
       monitors,
@@ -177,6 +197,9 @@ async function initController() {
   });
   controller.startEntryAppearance();
   startAppearanceLoop();
+  if (kortClient) {
+    await deliverFounderObserverToLoopback(kortClient);
+  }
   await controller.refreshPersonalAlerts();
   if (personalSyncTimer) clearInterval(personalSyncTimer);
   personalSyncTimer = setInterval(async () => {
@@ -189,6 +212,19 @@ async function initController() {
     }
   }, 60_000);
   syncWindowToCompanion();
+}
+
+async function deliverFounderObserverToLoopback(client) {
+  const configured = process.env.KORT_OBSERVER?.trim();
+  if (configured && /[\r\n]/.test(configured)) return;
+  const observerPath = configured || defaultObserverPath();
+  try {
+    const { readObserverDatabase } = await import("../../../src/observer-db.mjs");
+    const rows = readObserverDatabase(observerPath);
+    await client.deliverObserver(rows);
+  } catch {
+    /* observador ausente o ilegible — el núcleo usará su propia ruta */
+  }
 }
 
 function startAppearanceLoop() {
@@ -301,72 +337,96 @@ async function createWindow() {
   });
   syncWindowToCompanion();
   mainWindow.setAlwaysOnTop(config.alwaysOnTop, "floating");
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event) => {
+    event.preventDefault();
+  });
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
   ensureTray();
+  showMainWindow();
   pushView();
 }
 
 function registerIpc() {
-  ipcMain.handle("kort:getState", () => controller?.getView() ?? null);
-  ipcMain.handle("kort:dragStart", () => {
+  ipcMain.handle("kort:getState", (event) => {
+    assertTrustedIpcSender(event);
+    return controller?.getView() ?? null;
+  });
+  ipcMain.handle("kort:dragStart", (event) => {
+    assertTrustedIpcSender(event);
     controller?.onDragStart();
     return true;
   });
-  ipcMain.handle("kort:dragDelta", (_e, { dx, dy }) => {
+  ipcMain.handle("kort:dragDelta", (event, { dx, dy }) => {
+    assertTrustedIpcSender(event);
     controller?.onDragDelta(dx, dy);
     syncWindowToCompanion();
     pushView();
     return controller?.companion.position.getPosition();
   });
-  ipcMain.handle("kort:dragEnd", () => {
+  ipcMain.handle("kort:dragEnd", (event) => {
+    assertTrustedIpcSender(event);
     controller?.onDragEnd();
     return true;
   });
-  ipcMain.handle("kort:returnHome", () => {
+  ipcMain.handle("kort:returnHome", (event) => {
+    assertTrustedIpcSender(event);
     const r = controller?.returnHome();
     startReturnHomeLoop();
     pushView();
     return r;
   });
-  ipcMain.handle("kort:sendMessage", async (_e, text) => {
+  ipcMain.handle("kort:sendMessage", async (event, text) => {
+    assertTrustedIpcSender(event);
     const r = await controller?.sendQuickReply(text);
     syncWindowToCompanion();
     pushView();
     return r;
   });
-  ipcMain.handle("kort:dismiss", () => {
+  ipcMain.handle("kort:dismiss", (event) => {
+    assertTrustedIpcSender(event);
     const r = controller?.dismissUi();
     if (controller?.companion.getState() === "regreso") startReturnHomeLoop();
     pushView();
     return r;
   });
-  ipcMain.handle("kort:setAlwaysOnTop", (_e, enabled) => {
+  ipcMain.handle("kort:setAlwaysOnTop", (event, enabled) => {
+    assertTrustedIpcSender(event);
     config = { ...config, alwaysOnTop: Boolean(enabled) };
     mainWindow?.setAlwaysOnTop(config.alwaysOnTop, "floating");
     pushView();
     return config.alwaysOnTop;
   });
-  ipcMain.handle("kort:setClickThrough", (_e, enabled) => {
+  ipcMain.handle("kort:setClickThrough", (event, enabled) => {
+    assertTrustedIpcSender(event);
     clickThroughEnabled = Boolean(enabled);
     if (!clickThroughEnabled) mainWindow?.setIgnoreMouseEvents(false);
     pushView();
     return clickThroughEnabled;
   });
-  ipcMain.on("kort:pointer", (_e, { x, y }) => {
+  ipcMain.on("kort:pointer", (event, { x, y }) => {
+    if (event.senderFrame?.url !== mainWindow?.webContents.mainFrame.url) return;
     updateClickThroughAt(x, y);
   });
-  ipcMain.handle("kort:toggleBubbleDetail", () => {
+  ipcMain.on("kort:interactive", (event) => {
+    if (event.senderFrame?.url !== mainWindow?.webContents.mainFrame.url) return;
+    ensureWindowInteractive();
+  });
+  ipcMain.handle("kort:toggleBubbleDetail", (event) => {
+    assertTrustedIpcSender(event);
     const r = controller?.toggleBubbleDetail();
     pushView();
     return r;
   });
-  ipcMain.handle("kort:setSilentMode", (_e, enabled) => {
+  ipcMain.handle("kort:setSilentMode", (event, enabled) => {
+    assertTrustedIpcSender(event);
     if (enabled) controller?.silenceNotifications(Date.now() + 3600_000);
     else controller?.clearSilentMode();
     pushView();
     return controller?.companion.bubbles.silentMode ?? false;
   });
-  ipcMain.handle("kort:receiveDocument", (_e, meta) => {
+  ipcMain.handle("kort:receiveDocument", (event, meta) => {
+    assertTrustedIpcSender(event);
     const r = controller?.receiveDocument(meta ?? {});
     if (controller?.companion.getState() === "pensamiento") {
       /* usuario puede revisar antes de harness */
@@ -374,7 +434,8 @@ function registerIpc() {
     pushView();
     return r;
   });
-  ipcMain.handle("kort:voicePushStart", () => {
+  ipcMain.handle("kort:voicePushStart", (event) => {
+    assertTrustedIpcSender(event);
     const ok = voiceBridge?.pushToTalkStart() ?? false;
     if (ok) {
       controller?.companion.onUserAttention();
@@ -382,7 +443,8 @@ function registerIpc() {
     }
     return { ok };
   });
-  ipcMain.handle("kort:voicePushEnd", async (_e, payload) => {
+  ipcMain.handle("kort:voicePushEnd", async (event, payload) => {
+    assertTrustedIpcSender(event);
     const bytes = payload?.audio ? new Uint8Array(payload.audio) : new Uint8Array(0);
     const utter = await voiceBridge?.completeUtterance(bytes, { alreadyListening: true });
     if (!utter?.ok) return utter ?? { ok: false };

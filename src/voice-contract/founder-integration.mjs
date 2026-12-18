@@ -9,7 +9,9 @@ export function routeVoiceTranscript(transcript, status, options = {}) {
   const text = transcript.trim();
   const personal = resolvePersonalIntent(text);
   if (personal.intent === "set_mode" && personal.mode) {
-    const engine = createProactivityEngine({ mode: options.defaultMode ?? "available" });
+    const engine =
+      options.engine
+      ?? createProactivityEngine({ mode: options.defaultMode ?? "available" });
     const effect = applyResolvedIntent(engine, personal);
     return {
       kind: "operating_mode",
