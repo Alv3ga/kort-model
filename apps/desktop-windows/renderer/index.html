@@ -9,16 +9,24 @@
   </head>
   <body>
     <div id="app" class="app" data-testid="kort-desktop-root">
-      <div id="bubble" class="bubble hidden" hidden aria-live="polite"></div>
+      <div id="casita" class="casita" aria-hidden="true"></div>
+      <h2 class="sr-only">Kort — compañero de escritorio</h2>
+      <div id="bubble" class="bubble hidden" hidden aria-live="polite">
+        <p id="bubble-text" class="bubble-text"></p>
+        <button type="button" id="bubble-expand" class="bubble-expand hidden" aria-label="Ver detalle">Más</button>
+      </div>
       <form id="quick-form" class="quick-form">
         <input id="quick-input" type="text" placeholder="Escribe a Kort…" autocomplete="off" maxlength="500" />
         <button type="submit" aria-label="Enviar">→</button>
       </form>
+      <button type="button" id="ptt" class="ptt" aria-label="Mantén pulsado para hablar (voz local)">🎤</button>
+      <button type="button" id="silent-toggle" class="silent-toggle" aria-pressed="false" title="Modo silencioso">🔕</button>
       <div id="alert-chip" class="alert-chip discreto" title="Nivel de aviso">●</div>
-      <div id="avatar" class="avatar provisional" role="img" aria-label="Compañero provisional">
+      <div id="avatar" class="avatar provisional" role="img" aria-label="Kort">
+        <img id="avatar-sprite" class="avatar-sprite hidden" alt="" />
         <div class="avatar-body"></div>
         <div class="avatar-face"></div>
-        <span class="avatar-tag">PLACEHOLDER</span>
+        <span id="avatar-tag" class="avatar-tag">PLACEHOLDER</span>
       </div>
       <div class="drag-hint" id="state-label">reposo</div>
     </div>

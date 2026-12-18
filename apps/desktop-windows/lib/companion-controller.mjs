@@ -18,28 +18,56 @@ export function createCompanionController(options = {}) {
     return companion.notifications.peek();
   }
 
-  function buildView() {
+  function buildView(extra = {}) {
     const bubble = companion.bubbles.active();
     const state = companion.getState();
+    const compact = bubble ? companion.bubbles.compactPreview(bubble.text) : null;
     return {
       state,
+      uiStateLabel: state === "regreso" ? "retirada" : state,
       visualIdentityStatus: companion.visualIdentityStatus,
+      appearanceProgress: companion.getAppearanceProgress(),
       position: companion.position.getPosition(),
       homeAnchor: companion.position.getHomeAnchor(),
       atHome: companion.position.isAtHome(),
       bubble,
+      bubbleCompact: compact,
+      bubbleDetailExpanded: companion.bubbles.isDetailExpanded(),
+      silentMode: companion.bubbles.silentMode,
       alertLevel: resolveAlertLevel({
         state,
         pendingNotification: pendingNotificationPeek(),
         bubbleKind: bubble?.kind,
       }),
       notificationQueueSize: companion.notifications.size(),
+      ...extra,
     };
   }
 
+  let viewExtras = {};
+
   return {
     companion,
-    getView: buildView,
+    getView: () => buildView(viewExtras),
+    setViewExtras(extras) {
+      viewExtras = { ...viewExtras, ...extras };
+    },
+    startEntryAppearance() {
+      if (companion.getState() === "reposo" && companion.position.isAtHome()) {
+        companion.beginAppearance();
+      }
+      return companion.getAppearanceProgress();
+    },
+    tickAppearance(delta) {
+      return companion.tickAppearance(delta);
+    },
+    toggleBubbleDetail() {
+      const expanded = companion.bubbles.toggleDetailExpanded();
+      return { expanded };
+    },
+    receiveDocument(meta) {
+      return companion.receiveDocument(meta);
+    },
     exportSnapshot() {
       return { ...companion.exportSnapshot(), alertLevel: buildView().alertLevel };
     },
@@ -120,7 +148,7 @@ export function createCompanionController(options = {}) {
       const result = await unifiedBridge.refreshAndEnqueue(companion);
       return { ok: true, ...result };
     },
-    async sendQuickReply(text) {
+    async sendQuickReply(text, meta = {}) {
       const trimmed = String(text ?? "").trim();
       if (!trimmed) return { ok: false, reason: "empty" };
       companion.onUserAttention();
@@ -172,6 +200,9 @@ export function createCompanionController(options = {}) {
     },
     snoozeNotifications(untilMs) {
       return companion.snoozeNotifications(untilMs ?? now() + 120_000);
+    },
+    clearSilentMode() {
+      return companion.clearSilentMode();
     },
   };
 }

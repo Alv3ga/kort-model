@@ -1,0 +1,36 @@
+appId: com.kort.desktop.windows
+productName: Kort Desktop
+copyright: Copyright © Alv3ga — Kort (experimental)
+directories:
+  output: ../../dist/desktop-windows
+  buildResources: build
+files:
+  - electron/**/*
+  - renderer/**/*
+  - lib/**/*
+  - assets/**/*
+  - package.json
+extraResources:
+  - from: ../../dist/kort-runtime
+    to: kort-runtime
+    filter:
+      - "**/*"
+asar: true
+win:
+  signAndEditExecutable: false
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Kort-Desktop-${version}-${arch}.${ext}
+portable:
+  artifactName: Kort-Desktop-${version}-portable-${arch}.exe
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Kort-Desktop-${version}-setup-${arch}.${ext}
+  shortcutName: Kort Desktop
+  uninstallDisplayName: Kort Desktop

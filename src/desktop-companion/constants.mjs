@@ -1,12 +1,21 @@
 /** Estados obligatorios del compañero flotante (UI-agnóstico). */
 export const COMPANION_STATES = Object.freeze([
+  "aparicion",
   "reposo",
   "escucha",
   "pensamiento",
+  "respuesta",
+  "curiosidad",
+  "recepcion_documento",
   "conversacion",
   "notificacion",
   "regreso",
 ]);
+
+/** Alias de UI: retirada ordenada hacia la casita (mismo motor que `regreso`). */
+export const COMPANION_STATE_UI_ALIAS = Object.freeze({
+  retirada: "regreso",
+});
 
 /** La identidad visual final no está aprobada; el shell no debe cargar assets definitivos. */
 export const VISUAL_IDENTITY_PENDING = "PENDING_HUMAN_APPROVAL";

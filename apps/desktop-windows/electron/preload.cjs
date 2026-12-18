@@ -10,6 +10,11 @@ contextBridge.exposeInMainWorld("kortDesktop", {
   dismiss: () => ipcRenderer.invoke("kort:dismiss"),
   setAlwaysOnTop: (enabled) => ipcRenderer.invoke("kort:setAlwaysOnTop", enabled),
   setClickThrough: (enabled) => ipcRenderer.invoke("kort:setClickThrough", enabled),
+  toggleBubbleDetail: () => ipcRenderer.invoke("kort:toggleBubbleDetail"),
+  setSilentMode: (enabled) => ipcRenderer.invoke("kort:setSilentMode", enabled),
+  receiveDocument: (meta) => ipcRenderer.invoke("kort:receiveDocument", meta),
+  voicePushStart: () => ipcRenderer.invoke("kort:voicePushStart"),
+  voicePushEnd: (audio) => ipcRenderer.invoke("kort:voicePushEnd", { audio: audio ? Array.from(audio) : [] }),
   onViewUpdate: (handler) => {
     const listener = (_event, payload) => handler(payload);
     ipcRenderer.on("kort:view", listener);

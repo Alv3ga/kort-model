@@ -1,0 +1,65 @@
+{
+  "schema": "kort-original-avatar/v1",
+  "description": "Recursos del avatar original de Kort (no rediseñar). Colocar archivos en esta carpeta; el adaptador usa fallback provisional si falta alguno.",
+  "required": [
+    {
+      "id": "sprite_reposo",
+      "path": "sprites/reposo.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110",
+      "notes": "Pose neutra en casita"
+    },
+    {
+      "id": "sprite_escucha",
+      "path": "sprites/escucha.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110"
+    },
+    {
+      "id": "sprite_pensamiento",
+      "path": "sprites/pensamiento.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110"
+    },
+    {
+      "id": "sprite_respuesta",
+      "path": "sprites/respuesta.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110"
+    },
+    {
+      "id": "sprite_curiosidad",
+      "path": "sprites/curiosidad.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110"
+    },
+    {
+      "id": "sprite_documento",
+      "path": "sprites/recepcion_documento.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110"
+    },
+    {
+      "id": "sprite_aparicion_sheet",
+      "path": "sprites/aparicion-sheet.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110 × N frames",
+      "notes": "Progresión salida desde casita; N≥4"
+    },
+    {
+      "id": "sprite_retirada_sheet",
+      "path": "sprites/retirada-sheet.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110 × N frames",
+      "notes": "Equivale a estado motor `regreso`"
+    },
+    {
+      "id": "casita",
+      "path": "environment/casita.png",
+      "format": "PNG RGBA",
+      "pixels": "72×48"
+    }
+  ],
+  "fallbackPolicy": "provisional_css_placeholder",
+  "traceField": "avatarAssetTrace"
+}

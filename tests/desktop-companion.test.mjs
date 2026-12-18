@@ -87,7 +87,22 @@ test("matriz exhaustiva: solo pares en VALID_TRANSITIONS o mismo estado", () => 
 test("flujo conversación: reposo → escucha → pensamiento → conversacion → regreso → reposo", () => {
   const c = companion();
   assert.equal(c.getState(), "reposo");
-  walkStates(c, ["reposo", "escucha", "pensamiento", "conversacion", "regreso", "reposo"]);
+  walkStates(c, ["reposo", "escucha", "pensamiento"]);
+  c.presentReply("respuesta corta");
+  assert.equal(c.getState(), "conversacion");
+  walkStates(c, ["conversacion", "regreso", "reposo"]);
+});
+
+test("aparición progresiva desde casita llega a reposo", () => {
+  const c = companion({ initialState: "aparicion" });
+  assert.equal(c.getAppearanceProgress(), 0);
+  let done = false;
+  for (let i = 0; i < 20 && !done; i += 1) {
+    const step = c.tickAppearance(0.2);
+    done = step.done === true;
+  }
+  assert.equal(c.getState(), "reposo");
+  assert.equal(c.getAppearanceProgress(), 1);
 });
 
 test("avisos desde reposo: notificacion y vuelta a reposo", () => {
@@ -247,15 +262,19 @@ test("dismissConversation encadena regreso y tickReturnHome llega a reposo", () 
 
 test("todos los estados son alcanzables con secuencia válida", () => {
   const sequences = {
+    aparicion: ["aparicion"],
     reposo: ["reposo"],
     escucha: ["reposo", "escucha"],
     pensamiento: ["reposo", "escucha", "pensamiento"],
+    respuesta: ["reposo", "escucha", "pensamiento", "respuesta"],
+    curiosidad: ["reposo", "curiosidad"],
+    recepcion_documento: ["reposo", "escucha", "recepcion_documento"],
     conversacion: ["reposo", "escucha", "pensamiento", "conversacion"],
     notificacion: ["reposo", "notificacion"],
     regreso: ["reposo", "escucha", "regreso"],
   };
   for (const state of COMPANION_STATES) {
-    const c = companion();
+    const c = state === "aparicion" ? companion({ initialState: "aparicion" }) : companion();
     walkStates(c, sequences[state], state);
     assert.equal(c.getState(), state);
   }
