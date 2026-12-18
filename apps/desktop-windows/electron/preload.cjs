@@ -1,0 +1,24 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("kortDesktop", {
+  getState: () => ipcRenderer.invoke("kort:getState"),
+  dragStart: () => ipcRenderer.invoke("kort:dragStart"),
+  dragDelta: (dx, dy) => ipcRenderer.invoke("kort:dragDelta", { dx, dy }),
+  dragEnd: () => ipcRenderer.invoke("kort:dragEnd"),
+  returnHome: () => ipcRenderer.invoke("kort:returnHome"),
+  sendMessage: (text) => ipcRenderer.invoke("kort:sendMessage", text),
+  dismiss: () => ipcRenderer.invoke("kort:dismiss"),
+  setAlwaysOnTop: (enabled) => ipcRenderer.invoke("kort:setAlwaysOnTop", enabled),
+  setClickThrough: (enabled) => ipcRenderer.invoke("kort:setClickThrough", enabled),
+  onViewUpdate: (handler) => {
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on("kort:view", listener);
+    return () => ipcRenderer.removeListener("kort:view", listener);
+  },
+  onPointerPassthrough: (handler) => {
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on("kort:passthrough", listener);
+    return () => ipcRenderer.removeListener("kort:passthrough", listener);
+  },
+  pointerAt: (x, y) => ipcRenderer.send("kort:pointer", { x, y }),
+});
