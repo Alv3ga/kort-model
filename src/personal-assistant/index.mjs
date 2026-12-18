@@ -14,7 +14,10 @@ export async function createPersonalAssistant(options = {}) {
   assertAdapter(gmail);
   assertAdapter(calendar);
   const engine = createProactivityEngine(options.proactivity);
-  const syncContract = createSyncContractSkeleton();
+  const syncNode = options.syncNode ?? null;
+  const syncContract = syncNode?.contract
+    ? { ...createSyncContractSkeleton(), ...syncNode.contract() }
+    : createSyncContractSkeleton();
 
   async function refresh() {
     const emailSnap = await gmail.readSnapshot();
@@ -53,6 +56,7 @@ export async function createPersonalAssistant(options = {}) {
     gmail,
     calendar,
     engine,
+    syncNode,
     syncContract,
     refresh,
     resolveNaturalLanguage(text) {

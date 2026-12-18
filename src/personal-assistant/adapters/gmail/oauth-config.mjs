@@ -1,26 +1,12 @@
 /**
  * Configuración OAuth mínima para Gmail (sin credenciales embebidas).
- * El cliente de escritorio inyectará client_id tras registro en Google Cloud Console.
+ * Reutiliza el módulo oauth/ (Gmail + Calendar readonly).
  */
 
-export const GMAIL_OAUTH_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"];
+import { buildGooglePersonalOAuthConfig } from "../../oauth/build-config.mjs";
+
+export { GOOGLE_OAUTH_SCOPES_MINIMAL as GMAIL_OAUTH_SCOPES } from "../../oauth/google-scopes.mjs";
 
 export function buildGmailOAuthConfig(options = {}) {
-  const clientId = options.clientId ?? process.env.KORT_GMAIL_CLIENT_ID ?? null;
-  if (!clientId && options.requireClientId) {
-    throw new Error("Falta client_id OAuth; configure KORT_GMAIL_CLIENT_ID localmente (no en repo público)");
-  }
-  return {
-    provider: "google",
-    scopes: GMAIL_OAUTH_SCOPES,
-    scopeRationale: {
-      "gmail.readonly": "Leer hilos para clasificación y seguimiento local; borradores solo en disco local"
-    },
-    clientId,
-    redirectUri: options.redirectUri ?? "http://127.0.0.1:8787/oauth/google/callback",
-    authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-    tokenEndpoint: "https://oauth2.googleapis.com/token",
-    sendPolicy: "human-auth-required",
-    autoSend: false
-  };
+  return buildGooglePersonalOAuthConfig(options);
 }
