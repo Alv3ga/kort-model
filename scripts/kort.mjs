@@ -235,6 +235,13 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     const address = server.address();
     console.log(`Conversación local en http://127.0.0.1:${address.port}`);
     console.log("Credencial local preparada en el perfil. El valor no se muestra.");
+    if (!kortiaFinance.wealthOsConfigured) {
+      console.log(
+        "Aviso: KORT_WEALTHOS_URL no configurada — POST /kortia/factura responderá WEALTHOS_UNAVAILABLE (fail-closed)."
+      );
+    } else {
+      console.log(`Puente WealthOs: ${kortiaFinance.wealthOsEndpoint}`);
+    }
     return;
   }
 
