@@ -10,7 +10,8 @@ test("OAuth Gmail usa permisos mínimos sin credenciales embebidas", () => {
   assert.equal(cfg.autoSend, false);
   assert.deepEqual(cfg.scopes, [
     "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/gmail.compose"
+    "https://www.googleapis.com/auth/gmail.compose",
+    "https://www.googleapis.com/auth/calendar.readonly"
   ]);
   assert.equal(cfg.clientId, null);
   assert.throws(() => buildGmailOAuthConfig({ requireClientId: true }));

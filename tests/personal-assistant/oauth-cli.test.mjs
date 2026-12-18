@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  buildGooglePersonalOAuthConfig,
+  validateOAuthCallback,
+  assertOAuthGatedAction,
+  GOOGLE_OAUTH_SCOPES_MINIMAL
+} from "../../src/personal-assistant/oauth/index.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(__dirname, "../../scripts/setup-personal-oauth.mjs");
+
+function runScript(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [script, ...args], { cwd: path.join(__dirname, "../..") });
+    let out = "";
+    let err = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { err += d; });
+    child.on("close", (code) => resolve({ code, out, err }));
+    child.on("error", reject);
+  });
+}
+
+test("config OAuth incluye scopes mínimos y bloquea mutaciones", () => {
+  const cfg = buildGooglePersonalOAuthConfig({ clientId: "fixture" });
+  assert.ok(GOOGLE_OAUTH_SCOPES_MINIMAL.every((s) => cfg.scopes.includes(s)));
+  assert.equal(cfg.autoSend, false);
+  assert.equal(cfg.calendarMutations, false);
+  assert.throws(() => assertOAuthGatedAction("gmail.send"));
+});
+
+test("validación de callback sin exponer tokens", () => {
+  assert.equal(validateOAuthCallback({ state: "a", expectedState: "a", codePresent: true }).ok, true);
+  assert.equal(validateOAuthCallback({ state: "a", expectedState: "b", codePresent: true }).ok, false);
+});
+
+test("CLI setup-personal-oauth dry-run sintético termina en verde", async () => {
+  const { code, out, err } = await runScript(["--synthetic-callback"]);
+  assert.equal(code, 0, err || out);
+  assert.match(out, /dry-run/);
+  assert.match(out, /gmail\.readonly/);
+  assert.doesNotMatch(out, /synthetic-refresh-token/);
+  assert.match(out, /\[REDACTED\]/);
+});
