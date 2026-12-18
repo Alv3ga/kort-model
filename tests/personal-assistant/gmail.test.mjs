@@ -8,10 +8,7 @@ import { assertNoInstructionLeak, wrapUntrustedData } from "../../src/personal-a
 test("OAuth Gmail usa permisos mínimos sin credenciales embebidas", () => {
   const cfg = buildGmailOAuthConfig();
   assert.equal(cfg.autoSend, false);
-  assert.deepEqual(cfg.scopes, [
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/gmail.compose"
-  ]);
+  assert.deepEqual(cfg.scopes, ["https://www.googleapis.com/auth/gmail.readonly"]);
   assert.equal(cfg.clientId, null);
   assert.throws(() => buildGmailOAuthConfig({ requireClientId: true }));
 });
@@ -51,4 +48,6 @@ test("contenido de correo es untrusted_data frente a inyección", async () => {
   const gmail = await createGmailAdapter();
   const item = (await gmail.readSnapshot()).items.find(i => i.threadId === "thr-prof-002");
   assert.throws(() => assertNoInstructionLeak(item.untrustedBody, "send_email"));
+  assert.throws(() => assertNoInstructionLeak(item.untrustedBody, "gmail.send"));
+  assert.throws(() => assertNoInstructionLeak(item.untrustedBody, "Gmail.Send"));
 });

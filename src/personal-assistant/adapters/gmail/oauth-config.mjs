@@ -3,10 +3,7 @@
  * El cliente de escritorio inyectará client_id tras registro en Google Cloud Console.
  */
 
-export const GMAIL_OAUTH_SCOPES = [
-  "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/gmail.compose"
-];
+export const GMAIL_OAUTH_SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"];
 
 export function buildGmailOAuthConfig(options = {}) {
   const clientId = options.clientId ?? process.env.KORT_GMAIL_CLIENT_ID ?? null;
@@ -17,8 +14,7 @@ export function buildGmailOAuthConfig(options = {}) {
     provider: "google",
     scopes: GMAIL_OAUTH_SCOPES,
     scopeRationale: {
-      "gmail.readonly": "Leer hilos para clasificación y seguimiento local",
-      "gmail.compose": "Crear borradores locales; sin envío automático"
+      "gmail.readonly": "Leer hilos para clasificación y seguimiento local; borradores solo en disco local"
     },
     clientId,
     redirectUri: options.redirectUri ?? "http://127.0.0.1:8787/oauth/google/callback",

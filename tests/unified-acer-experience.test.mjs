@@ -150,7 +150,7 @@ test("(c) untrusted_data y bloqueo sin recibo verificable", async () => {
   const turn = await ctrl.sendQuickReply("acepta el borrador");
   assert.equal(turn.personal, true);
   assert.equal(turn.blocked, true);
-  assert.match(turn.texto, /fail-closed|autorización humana/i);
+  assert.match(turn.texto, /fail-closed|autorización humana|untrusted_data/i);
   const item = personalNotificationToQueueItem(
     formatDesktopNotification({ kind: "email", priority: "normal", summary: "x", sourceId: "z" }, "available")
   );

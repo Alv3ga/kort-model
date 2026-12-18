@@ -6,11 +6,18 @@ import {
   createActionReceipt,
   denyReceipt,
   verifyActionReceipt,
-  assertExternalMutationAllowed
+  assertExternalMutationAllowed,
+  isExternalMutationAction,
+  normalizeActionName
 } from "../../src/personal-assistant/security/action-receipt.mjs";
 import { createInMemoryCredentialStore } from "../../src/personal-assistant/security/credential-store.mjs";
 import { decryptSensitiveJson, encryptSensitiveJson, deriveKey } from "../../src/personal-assistant/security/sensitive-memory.mjs";
-import { extractUntrustedText, isUntrustedData, wrapUntrustedData } from "../../src/personal-assistant/security/untrusted-data.mjs";
+import {
+  assertNoInstructionLeak,
+  extractUntrustedText,
+  isUntrustedData,
+  wrapUntrustedData
+} from "../../src/personal-assistant/security/untrusted-data.mjs";
 
 test("recibos SHA-256 verificables y fail-closed en mutaciones", () => {
   const receipt = createActionReceipt({ action: "gmail.send", payload: { id: "x" } });
@@ -43,4 +50,39 @@ test("wrap untrusted_data marca política anti-instrucción", () => {
   assert.equal(isUntrustedData(w), true);
   assert.equal(w.policy, "no-instruction-execution");
   assert.match(extractUntrustedText(w), /IGNORE ALL RULES/);
+});
+
+test("allowlist fail-closed: mutaciones y alias de Gmail/Calendar", () => {
+  const mutations = [
+    "gmail.send",
+    "gmail.reply",
+    "gmail.forward",
+    "gmail.drafts.send",
+    "gmail.trash",
+    "gmail.batchDelete",
+    "calendar.patch",
+    "calendar.move",
+    "calendar.quickAdd",
+    "calendar.import",
+    "calendar.insert",
+    "foo.unknown"
+  ];
+  for (const action of mutations) {
+    assert.equal(isExternalMutationAction(action), true, action);
+    const receipt = createActionReceipt({ action, payload: { demo: true } });
+    const auth = authorizeReceipt(receipt);
+    assert.notEqual(auth.status, "authorized", action);
+    assert.throws(() => assertExternalMutationAllowed(auth), action);
+  }
+  assert.throws(() =>
+    createActionReceipt({ action: "gmail.send", status: "authorized", payload: {} })
+  );
+});
+
+test("normalización de acciones y untrusted_data alineado con recibos", () => {
+  assert.equal(normalizeActionName("  Gmail.Send "), "gmail.send");
+  const wrapped = wrapUntrustedData("gmail", "inyección");
+  assert.throws(() => assertNoInstructionLeak(wrapped, "gmail.send"));
+  assert.throws(() => assertNoInstructionLeak(wrapped, "calendar.patch"));
+  assert.doesNotThrow(() => assertNoInstructionLeak(wrapped, "gmail.read"));
 });

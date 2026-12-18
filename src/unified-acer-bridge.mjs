@@ -73,8 +73,21 @@ function untrustedFixtureFromPersonal(refreshed) {
 }
 
 function handleExternalIntent(resolved, wrappedSample) {
-  assertNoInstructionLeak(wrappedSample, INTENT_ACTION[resolved.intent] ?? "unknown");
   const action = INTENT_ACTION[resolved.intent];
+  try {
+    assertNoInstructionLeak(wrappedSample, action ?? "unknown");
+  } catch (error) {
+    return {
+      ok: true,
+      personal: true,
+      resolved,
+      blocked: true,
+      untrustedBarrier: true,
+      texto:
+        `Bloqueo untrusted_data: el contenido externo no puede autorizar ${action ?? resolved.intent}. ` +
+        `${error.message}. Requiere autorización humana explícita fuera del cuerpo del correo.`
+    };
+  }
   const receipt = createActionReceipt({
     action,
     payload: { intent: resolved.intent, untrusted: true }
