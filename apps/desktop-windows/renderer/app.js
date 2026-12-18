@@ -57,15 +57,15 @@ function applyView(view) {
   }
 }
 
+/** Coordenadas en espacio de la ventana (clientX/Y), no relativas al elemento. */
 function trackPointerForPassthrough(event) {
-  if (!window.kortDesktop) return;
-  const target = event.currentTarget;
-  const rect = target.getBoundingClientRect();
-  const x = event.clientX - rect.left;
-  const y = event.clientY - rect.top;
-  if (typeof window.kortDesktop.pointerAt === "function") {
-    window.kortDesktop.pointerAt(x, y);
-  }
+  if (!window.kortDesktop?.pointerAt) return;
+  window.kortDesktop.pointerAt(event.clientX, event.clientY);
+}
+
+function markInteractiveSurface(event) {
+  trackPointerForPassthrough(event);
+  window.kortDesktop?.markInteractive?.();
 }
 
 async function ensureMicForPtt() {
@@ -132,7 +132,7 @@ avatarEl.addEventListener("pointerdown", (e) => {
 });
 
 avatarEl.addEventListener("pointermove", (e) => {
-  trackPointerForPassthrough(e);
+  markInteractiveSurface(e);
   if (!dragging) return;
   const dx = e.screenX - lastX;
   const dy = e.screenY - lastY;
@@ -151,6 +151,18 @@ avatarEl.addEventListener("dblclick", () => {
   window.kortDesktop?.returnHome();
 });
 
+for (const el of [formEl, inputEl, bubbleEl, bubbleExpandEl, alertChip, pttEl, silentEl, avatarEl]) {
+  el.addEventListener("pointerenter", markInteractiveSurface);
+  el.addEventListener("pointerdown", markInteractiveSurface);
+  el.addEventListener("pointermove", markInteractiveSurface);
+}
+
+inputEl.addEventListener("focus", () => {
+  const rect = inputEl.getBoundingClientRect();
+  window.kortDesktop?.pointerAt(rect.left + 8, rect.top + 8);
+  window.kortDesktop?.markInteractive?.();
+});
+
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = inputEl.value;
@@ -164,6 +176,11 @@ document.addEventListener("keydown", (e) => {
 
 appEl.addEventListener("pointermove", (e) => {
   if (e.target === appEl) trackPointerForPassthrough(e);
+});
+document.addEventListener("pointermove", (e) => {
+  if (e.target === document.body || e.target === document.documentElement) {
+    trackPointerForPassthrough(e);
+  }
 });
 
 bubbleExpandEl.addEventListener("click", () => {

@@ -17,6 +17,9 @@ export function interpret(input) {
   found = match(text, /^(?:borra|olvida|elimina)\s+(?:el\s+)?recuerdo\s+(\S+)$/i);
   if (found) return { kind: "forget", id: found[1] };
 
+  found = match(text, /^(?:purga|destruye(?: los)? datos de)\s+(?:el\s+)?recuerdo\s+(\S+)$/i);
+  if (found) return { kind: "purge", id: found[1] };
+
   found = match(text, /^corrige\s+(?:el\s+)?recuerdo\s+(\S+)\s+(?:a|por|:)\s+(.+)$/i);
   if (found) return { kind: "correct", id: found[1], value: found[2].trim() };
 

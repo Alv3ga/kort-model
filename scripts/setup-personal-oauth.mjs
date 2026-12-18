@@ -4,7 +4,7 @@
  * Modo dry-run por defecto en CI; sin tokens en logs ni en el repositorio.
  */
 import process from "node:process";
-import { createInMemoryCredentialStore, createSystemCredentialStoreInterface } from "../src/personal-assistant/security/credential-store.mjs";
+import { createInMemoryCredentialStore, createSystemCredentialStore } from "../src/personal-assistant/security/credential-store.mjs";
 import { createActionReceipt, verifyActionReceipt } from "../src/personal-assistant/security/action-receipt.mjs";
 import {
   buildGooglePersonalOAuthConfig,
@@ -37,7 +37,7 @@ async function main() {
     requireClientId: !dryRun
   });
 
-  const store = dryRun ? createInMemoryCredentialStore() : createSystemCredentialStoreInterface();
+  const store = dryRun ? createInMemoryCredentialStore() : await createSystemCredentialStore();
   const state = createOAuthState();
   const pkce = createPkcePair();
   const authUrl = buildAuthorizationUrl(config, { state, codeChallenge: pkce.challenge });

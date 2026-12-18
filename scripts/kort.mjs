@@ -61,7 +61,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   if (synthetic && (!homeArgument || path.resolve(homeArgument) === path.resolve(privateHome))) {
     throw new Error("El modo sintético exige un --home distinto del perfil privado.");
   }
-  const home = path.resolve(homeArgument || privateHome);
+  const envHome = process.env.KORT_HOME?.trim();
+  const home = path.resolve(homeArgument || envHome || privateHome);
   const model = argument("--model", "qwen3.5:4b");
   const sample = process.argv.includes("--sample");
   const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");

@@ -35,6 +35,13 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
         .catch(() => ({ ok: false, body: { ok: false } }));
       return ok && body.ok === true;
     },
+    async deliverObserver(filas) {
+      const { ok, status, body } = await request("/observador", {
+        method: "POST",
+        body: JSON.stringify({ filas }),
+      });
+      return { ok, status, body };
+    },
     async conversar(texto) {
       const { ok, status, body } = await request("/conversar", {
         method: "POST",

@@ -26,10 +26,12 @@ export function loadDesktopConfig(env = process.env) {
   const ollamaEndpoint = env.KORT_DESKTOP_OLLAMA_ENDPOINT || DEFAULT_OLLAMA_ENDPOINT;
   const kortPort = envInt("KORT_DESKTOP_KORT_PORT", 8794);
   const kortHost = "127.0.0.1";
-  const alwaysOnTop = envB("KORT_DESKTOP_ALWAYS_ON_TOP", false);
+  const alwaysOnTop = envB("KORT_DESKTOP_ALWAYS_ON_TOP", true);
   const clickThroughDefault = envB("KORT_DESKTOP_CLICK_THROUGH", true);
   const reducedMotion = envB("KORT_DESKTOP_REDUCED_MOTION", false);
-  const skipTaskbar = envB("KORT_DESKTOP_SKIP_TASKBAR", true);
+  const skipTaskbar = envB("KORT_DESKTOP_SKIP_TASKBAR", false);
+  const demoPersonalAlerts = envB("KORT_DESKTOP_DEMO_ALERTS", false)
+    || envB("KORT_PERSONAL_DEMO_FIXTURES", false);
   const trayEnabled = envB("KORT_DESKTOP_TRAY", true);
   const closeToTray = envB("KORT_DESKTOP_CLOSE_TO_TRAY", true);
   return {
@@ -43,6 +45,7 @@ export function loadDesktopConfig(env = process.env) {
     skipTaskbar,
     trayEnabled,
     closeToTray,
+    demoPersonalAlerts,
     visualIdentityStatus: "PENDING_HUMAN_APPROVAL",
   };
 }

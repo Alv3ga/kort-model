@@ -3,6 +3,7 @@ import {
   probeOllamaProvider,
   sanitizeProviderError,
 } from "../../../src/model-provider.mjs";
+import { resolveKortHome } from "./kort-home.mjs";
 
 export async function buildOllamaProvider(config, fetchImpl = fetch) {
   const provider = createOllamaProvider({
@@ -29,8 +30,8 @@ export async function probeOllamaOrOffline(config, fetchImpl = fetch) {
   }
 }
 
-export function kortServeArgsForOllama(config, online) {
-  const args = ["--serve", "--port", String(config.kortPort), "--model", config.model];
+export function kortServeArgsForOllama(config, online, env = process.env) {
+  const args = ["--serve", "--port", String(config.kortPort), "--model", config.model, "--home", resolveKortHome(env)];
   if (!online) args.push("--no-model");
   return args;
 }

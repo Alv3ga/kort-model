@@ -99,8 +99,15 @@ export async function reply(input) {
     case "forget": {
       const result = await input.memory.forget(intent.id);
       const text = result.receipt.estado === "confirmada"
-        ? `He borrado el recuerdo ${intent.id}. El origen y el historial siguen en la exportación.`
+        ? `He aplicado borrado lógico al recuerdo ${intent.id}. El historial conserva tombstones; no es purga de datos ni destrucción forense del disco.`
         : `No he borrado nada. ${result.receipt.detalle}`;
+      return speak(session, input.text, text, { receipt: result.receipt });
+    }
+    case "purge": {
+      const result = await input.memory.purgeData(intent.id);
+      const text = result.receipt.estado === "confirmada"
+        ? `Purga de datos de la aplicación completada para ${intent.id}. El contenido ya no aparece en memoria, historial ni recibos exportados. Esto no borra bloques físicos del SSD ni garantiza destrucción forense a nivel de sistema operativo.`
+        : `No he purgado nada. ${result.receipt.detalle}`;
       return speak(session, input.text, text, { receipt: result.receipt });
     }
     case "correct":
