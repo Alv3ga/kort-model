@@ -3,6 +3,7 @@
  * Asistente local para preparar OAuth Google (Gmail + Calendar readonly).
  * Modo dry-run por defecto en CI; sin tokens en logs ni en el repositorio.
  */
+import { execFile } from "node:child_process";
 import process from "node:process";
 import { createInMemoryCredentialStore, createSystemCredentialStore } from "../src/personal-assistant/security/credential-store.mjs";
 import { createActionReceipt, verifyActionReceipt } from "../src/personal-assistant/security/action-receipt.mjs";
@@ -14,13 +15,34 @@ import {
   validateOAuthCallback,
   redactTokenForLog,
   OAUTH_CREDENTIAL_KEYS,
-  describeMutationPolicy
+  describeMutationPolicy,
+  loadGoogleDesktopClientFile,
+  startGoogleReadonlyLoopbackConnect
 } from "../src/personal-assistant/oauth/index.mjs";
 
+function argValue(argv, name) {
+  const idx = argv.indexOf(name);
+  if (idx < 0) return "";
+  const val = argv[idx + 1];
+  return val && !val.startsWith("--") ? val : "";
+}
+
 function parseArgs(argv) {
-  const dryRun = !argv.includes("--apply");
+  const connect = argv.includes("--connect");
+  const dryRun = !connect && !argv.includes("--apply");
   const synthetic = argv.includes("--synthetic-callback");
-  return { dryRun, synthetic };
+  const openBrowser = argv.includes("--open");
+  const credentialsFile = argValue(argv, "--credentials-file");
+  const vaultDir = argValue(argv, "--vault-dir");
+  const portRaw = argValue(argv, "--port");
+  const port = portRaw ? Number(portRaw) : 8787;
+  return { connect, dryRun, synthetic, openBrowser, credentialsFile, vaultDir, port };
+}
+
+function tryOpenBrowser(url) {
+  if (process.platform === "win32") {
+    execFile("cmd.exe", ["/c", "start", "", url], { windowsHide: true }, () => {});
+  }
 }
 
 function log(step, message) {
@@ -28,9 +50,45 @@ function log(step, message) {
 }
 
 async function main() {
-  const { dryRun, synthetic } = parseArgs(process.argv.slice(2));
+  const { connect, dryRun, synthetic, openBrowser, credentialsFile, vaultDir, port } = parseArgs(
+    process.argv.slice(2)
+  );
   const mutationPolicy = describeMutationPolicy();
   log("política", JSON.stringify(mutationPolicy));
+
+  if (connect) {
+    let clientId = process.env.KORT_GMAIL_CLIENT_ID ?? "";
+    let clientSecret = process.env.KORT_GMAIL_CLIENT_SECRET ?? null;
+    if (credentialsFile) {
+      const loaded = await loadGoogleDesktopClientFile(credentialsFile);
+      clientId = loaded.clientId;
+      clientSecret = loaded.clientSecret;
+    }
+    if (!clientId) {
+      throw new Error(
+        "Falta credencial OAuth Desktop de Google. Pasa --credentials-file <client_secret.json> o define KORT_GMAIL_CLIENT_ID."
+      );
+    }
+    const store = await createSystemCredentialStore({ dir: vaultDir || undefined });
+    const session = await startGoogleReadonlyLoopbackConnect({
+      clientId,
+      clientSecret,
+      credentialStore: store,
+      port
+    });
+    log("redirect", session.redirectUri);
+    log("scopes", session.scopes.join(", "));
+    log("url", session.authorizationUrl);
+    log("espera", "Abre la URL anterior en tu navegador y pulsa «Permitir» (solo lectura).");
+    if (openBrowser) {
+      tryOpenBrowser(session.authorizationUrl);
+    }
+    const result = await session.waitForCompletion();
+    log("conectado", `OK · bóveda=${result.storageKind} · scopes=${result.scopes.join(", ")}`);
+    log("recibo", `${result.receipt.id} sha256=${result.receipt.sha256.slice(0, 12)}…`);
+    log("bloqueo", "gmail.send y mutaciones de calendario siguen bloqueados fail-closed.");
+    return;
+  }
 
   const config = buildGooglePersonalOAuthConfig({
     clientId: dryRun ? "synthetic-client-id-public-fixture" : undefined,

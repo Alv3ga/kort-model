@@ -98,6 +98,18 @@ export function interpret(input) {
   ) {
     return { kind: "jobs-list" };
   }
+  if (/^(?:estado de (?:gmail|calendar|correo|agenda)|conectar (?:gmail|calendar|google))$/i.test(text)) {
+    return { kind: "personal-oauth-status" };
+  }
+  if (/^(?:resumen (?:del d[ií]a|diario)|qu[eé] tengo hoy|daily summary)$/i.test(text)) {
+    return { kind: "personal-daily-summary" };
+  }
+  if (/^(?:mi agenda|agenda de hoy|qu[eé] reuniones tengo|mis citas|my calendar)$/i.test(text)) {
+    return { kind: "personal-calendar" };
+  }
+  if (/^(?:correos pendientes|qu[eé] correos tengo|revisa mi correo|mis correos|pending emails)$/i.test(text)) {
+    return { kind: "personal-emails" };
+  }
   for (const pattern of FINANCE_PATTERNS) {
     if (pattern.test(text)) return { kind: "finance" };
   }

@@ -522,6 +522,38 @@ async function replyTurn(input) {
         return speak(session, input.text, `Bloqueo al incorporar factura: ${error.message}`, { failed: true });
       }
     }
+    case "personal-oauth-status": {
+      if (!input.personalBriefing) {
+        return speak(
+          session,
+          input.text,
+          "El módulo local de Gmail/Calendar (solo lectura) no está inicializado en este contexto."
+        );
+      }
+      const st = await input.personalBriefing.getStatusReport();
+      return speak(session, input.text, st.text);
+    }
+    case "personal-daily-summary": {
+      if (!input.personalBriefing) {
+        return speak(session, input.text, "Gmail y Calendar aún no están conectados en este contexto.");
+      }
+      const res = await input.personalBriefing.getDailyBriefing();
+      return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
+    }
+    case "personal-calendar": {
+      if (!input.personalBriefing) {
+        return speak(session, input.text, "Calendar aún no está conectado en este contexto.");
+      }
+      const res = await input.personalBriefing.getCalendarBriefing();
+      return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
+    }
+    case "personal-emails": {
+      if (!input.personalBriefing) {
+        return speak(session, input.text, "Gmail aún no está conectado en este contexto.");
+      }
+      const res = await input.personalBriefing.getEmailBriefing();
+      return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
+    }
     case "mission-propose": {
       if (!input.missionRuntime) {
         return speak(
