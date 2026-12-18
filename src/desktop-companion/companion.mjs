@@ -12,12 +12,17 @@ export function createDesktopCompanion(options = {}) {
     throw new Error("La identidad visual debe permanecer en PENDING_HUMAN_APPROVAL hasta aprobación humana.");
   }
 
-  let state = "reposo";
+  const initialState = options.initialState ?? "reposo";
+  if (!COMPANION_STATES.includes(initialState)) {
+    throw new Error(`initialState no válido: ${initialState}`);
+  }
+  let state = initialState;
+  let appearanceProgress = initialState === "aparicion" ? 0 : 1;
   const visualIdentityStatus = VISUAL_IDENTITY_PENDING;
   const position = createPositionManager(options);
   const bubbles = createBubblePolicy(options.bubbles);
   const notifications = createProactiveNotificationQueue(options.notifications);
-  const history = [{ state: "reposo", at: Date.now(), event: "init" }];
+  const history = [{ state: initialState, at: Date.now(), event: "init" }];
 
   function record(next, event) {
     history.push({ state: next, at: Date.now(), event });
@@ -69,13 +74,61 @@ export function createDesktopCompanion(options = {}) {
       return { ok: false, reason: "not_applicable", from: state };
     },
     beginThinking() {
+      bubbles.enqueue({
+        id: `think-${Date.now()}`,
+        kind: "pensamiento",
+        text: "…",
+        durationMs: bubbles.prefersReducedMotion ? 4000 : 30_000,
+      });
       return this.transition("pensamiento", { event: "harness_query_start" });
     },
     presentReply(text, bubbleId = `bubble-${Date.now()}`) {
-      const tr = this.transition("conversacion", { event: "harness_reply" });
+      let tr = this.transition("respuesta", { event: "harness_reply_ready" });
+      if (!tr.ok) {
+        tr = this.transition("conversacion", { event: "harness_reply" });
+      }
       if (!tr.ok) return tr;
+      bubbles.dismissActive();
       bubbles.enqueue({ id: bubbleId, kind: "dialogo", text });
+      const conv = this.transition("conversacion", { event: "harness_reply_visible" });
+      return { ...conv, bubbleId, from: tr.from };
+    },
+    showCuriosity(text, bubbleId = `curiosity-${Date.now()}`) {
+      const tr = this.transition("curiosidad", { event: "ambient_curiosity" });
+      if (!tr.ok) return tr;
+      bubbles.enqueue({ id: bubbleId, kind: "curiosidad", text: String(text ?? ""), durationMs: 8000 });
       return { ...tr, bubbleId };
+    },
+    receiveDocument(meta = {}) {
+      const tr = this.transition("recepcion_documento", { event: "document_received" });
+      if (!tr.ok) return tr;
+      const label = meta.label ?? meta.name ?? "documento";
+      bubbles.enqueue({
+        id: `doc-${Date.now()}`,
+        kind: "documento",
+        text: `Recibido (datos no fiables hasta revisión): ${label}`,
+        durationMs: 12_000,
+      });
+      return { ...tr, document: { label, sizeBytes: meta.sizeBytes ?? null, mime: meta.mime ?? null } };
+    },
+    beginAppearance() {
+      appearanceProgress = 0;
+      return this.transition("aparicion", { event: "appearance_start", force: true });
+    },
+    /**
+     * Avanza la aparición desde la casita (0–1). Al completar → reposo.
+     */
+    tickAppearance(delta = 0.12) {
+      if (state !== "aparicion") return { ok: false, reason: "not_in_aparicion", state, progress: appearanceProgress };
+      appearanceProgress = Math.min(1, appearanceProgress + (bubbles.prefersReducedMotion ? 1 : delta));
+      if (appearanceProgress >= 1) {
+        const tr = this.transition("reposo", { event: "appearance_complete" });
+        return { ok: true, progress: 1, done: true, transition: tr };
+      }
+      return { ok: true, progress: appearanceProgress, done: false, transition: null };
+    },
+    getAppearanceProgress() {
+      return appearanceProgress;
     },
     dismissConversation() {
       bubbles.dismissActive();
@@ -121,7 +174,12 @@ export function createDesktopCompanion(options = {}) {
     },
     silenceNotifications(untilMs) {
       notifications.silence(untilMs);
+      bubbles.setSilentMode(true);
       if (state === "notificacion") return this.transition("reposo", { event: "silence" });
+      return { ok: true, from: state };
+    },
+    clearSilentMode() {
+      bubbles.setSilentMode(false);
       return { ok: true, from: state };
     },
     snoozeNotifications(untilMs) {
@@ -133,12 +191,18 @@ export function createDesktopCompanion(options = {}) {
       return this.transition("conversacion", { event: "open_notification" });
     },
     exportSnapshot() {
+      const bubble = bubbles.active();
+      const compact = bubble ? bubbles.compactPreview(bubble.text) : null;
       return {
         state,
         visualIdentityStatus,
+        appearanceProgress,
         position: position.getPosition(),
         homeAnchor: position.getHomeAnchor(),
-        bubble: bubbles.active(),
+        bubble,
+        bubbleCompact: compact,
+        bubbleDetailExpanded: bubbles.isDetailExpanded(),
+        silentMode: bubbles.silentMode,
         notificationQueueSize: notifications.size(),
         prefersReducedMotion: bubbles.prefersReducedMotion,
       };

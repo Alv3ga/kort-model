@@ -1,11 +1,14 @@
 /** Política de bocadillos no intrusivos (sin assets visuales finales). */
 
-export const BUBBLE_KINDS = Object.freeze(["dialogo", "pensamiento", "aviso"]);
+export const BUBBLE_KINDS = Object.freeze(["dialogo", "pensamiento", "aviso", "curiosidad", "documento"]);
 
 export function createBubblePolicy(options = {}) {
   const maxVisible = options.maxVisible ?? 1;
   const defaultDurationMs = options.defaultDurationMs ?? 12_000;
+  const compactMaxChars = options.compactMaxChars ?? 120;
   let prefersReducedMotion = Boolean(options.prefersReducedMotion);
+  let silentMode = Boolean(options.silentMode);
+  let detailExpanded = false;
   /** @type {{ id: string, kind: string, text: string, createdAt: number, durationMs: number }[]} */
   let queue = [];
   let activeId = null;
@@ -17,6 +20,25 @@ export function createBubblePolicy(options = {}) {
     setPrefersReducedMotion(value) {
       prefersReducedMotion = Boolean(value);
       return prefersReducedMotion;
+    },
+    get silentMode() {
+      return silentMode;
+    },
+    setSilentMode(value) {
+      silentMode = Boolean(value);
+      return silentMode;
+    },
+    toggleDetailExpanded() {
+      detailExpanded = !detailExpanded;
+      return detailExpanded;
+    },
+    isDetailExpanded() {
+      return detailExpanded;
+    },
+    compactPreview(text) {
+      const s = String(text ?? "");
+      if (s.length <= compactMaxChars) return { preview: s, truncated: false };
+      return { preview: `${s.slice(0, compactMaxChars - 1)}…`, truncated: true };
     },
     enqueue({ id, kind = "dialogo", text, durationMs }) {
       if (!BUBBLE_KINDS.includes(kind)) throw new Error(`Tipo de bocadillo no válido: ${kind}`);

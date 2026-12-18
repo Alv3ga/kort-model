@@ -12,6 +12,8 @@ import { computeInteractiveRegions, pointInRegions } from "../lib/placeholder-vi
 import { DEFAULT_HOME_ANCHOR } from "../../../src/desktop-companion/constants.mjs";
 import { resolveMonitorWorkArea } from "../../../src/desktop-companion/position.mjs";
 import { createUnifiedAcerBridge } from "../../../src/unified-acer-bridge.mjs";
+import { resolveAvatarAssetBundle, spriteIdForCompanionState } from "../lib/avatar-assets.mjs";
+import { createVoiceDesktopBridge } from "../lib/voice-desktop-bridge.mjs";
 import {
   computeWindowPlacement,
   DESKTOP_WINDOW_SIZE,
@@ -32,6 +34,8 @@ let personalSyncTimer = null;
 let config = loadDesktopConfig();
 let clickThroughEnabled = config.clickThroughDefault;
 let returnHomeTimer = null;
+let appearanceTimer = null;
+let voiceBridge = null;
 let appQuitting = false;
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -84,6 +88,10 @@ function computePlacementFromController() {
 
 function pushView() {
   if (!mainWindow || !controller) return;
+  controller.setViewExtras({
+    avatarSpriteId: spriteIdForCompanionState(controller.companion.getState()),
+    appearanceProgress: controller.companion.getAppearanceProgress(),
+  });
   const view = controller.getView();
   const placement = computePlacementFromController();
   lastLayoutOffset = placement.layoutOffset;
@@ -161,6 +169,14 @@ async function initController() {
     unifiedBridge,
   });
   controller.companion.position.snapToHome();
+  voiceBridge = createVoiceDesktopBridge({ useMocks: true });
+  const avatarBundle = await resolveAvatarAssetBundle();
+  controller.setViewExtras({
+    avatar: avatarBundle,
+    avatarSpriteId: spriteIdForCompanionState(controller.companion.getState()),
+  });
+  controller.startEntryAppearance();
+  startAppearanceLoop();
   await controller.refreshPersonalAlerts();
   if (personalSyncTimer) clearInterval(personalSyncTimer);
   personalSyncTimer = setInterval(async () => {
@@ -173,6 +189,28 @@ async function initController() {
     }
   }, 60_000);
   syncWindowToCompanion();
+}
+
+function startAppearanceLoop() {
+  if (appearanceTimer) return;
+  appearanceTimer = setInterval(() => {
+    if (!controller) return;
+    if (controller.companion.getState() === "aparicion") {
+      controller.tickAppearance(0.14);
+      controller.setViewExtras({
+        avatarSpriteId: spriteIdForCompanionState("aparicion"),
+        appearanceProgress: controller.companion.getAppearanceProgress(),
+      });
+      pushView();
+      if (controller.companion.getState() !== "aparicion") {
+        clearInterval(appearanceTimer);
+        appearanceTimer = null;
+      }
+    } else {
+      clearInterval(appearanceTimer);
+      appearanceTimer = null;
+    }
+  }, 48);
 }
 
 function startReturnHomeLoop() {
@@ -317,6 +355,46 @@ function registerIpc() {
   ipcMain.on("kort:pointer", (_e, { x, y }) => {
     updateClickThroughAt(x, y);
   });
+  ipcMain.handle("kort:toggleBubbleDetail", () => {
+    const r = controller?.toggleBubbleDetail();
+    pushView();
+    return r;
+  });
+  ipcMain.handle("kort:setSilentMode", (_e, enabled) => {
+    if (enabled) controller?.silenceNotifications(Date.now() + 3600_000);
+    else controller?.clearSilentMode();
+    pushView();
+    return controller?.companion.bubbles.silentMode ?? false;
+  });
+  ipcMain.handle("kort:receiveDocument", (_e, meta) => {
+    const r = controller?.receiveDocument(meta ?? {});
+    if (controller?.companion.getState() === "pensamiento") {
+      /* usuario puede revisar antes de harness */
+    }
+    pushView();
+    return r;
+  });
+  ipcMain.handle("kort:voicePushStart", () => {
+    const ok = voiceBridge?.pushToTalkStart() ?? false;
+    if (ok) {
+      controller?.companion.onUserAttention();
+      pushView();
+    }
+    return { ok };
+  });
+  ipcMain.handle("kort:voicePushEnd", async (_e, payload) => {
+    const bytes = payload?.audio ? new Uint8Array(payload.audio) : new Uint8Array(0);
+    const utter = await voiceBridge?.completeUtterance(bytes, { alreadyListening: true });
+    if (!utter?.ok) return utter ?? { ok: false };
+    if (utter.routed?.kind === "operating_mode") {
+      controller?.companion.presentReply(utter.routed.text ?? utter.text);
+      pushView();
+      return utter;
+    }
+    await controller?.sendQuickReply(utter.text, { via: "voice" });
+    pushView();
+    return utter;
+  });
 }
 
 function onDisplayMetricsChanged() {
@@ -344,6 +422,10 @@ app.whenReady().then(async () => {
 
 app.on("before-quit", () => {
   appQuitting = true;
+  if (personalSyncTimer) clearInterval(personalSyncTimer);
+  if (returnHomeTimer) clearInterval(returnHomeTimer);
+  if (appearanceTimer) clearInterval(appearanceTimer);
+  voiceBridge = null;
 });
 
 app.on("window-all-closed", () => {
