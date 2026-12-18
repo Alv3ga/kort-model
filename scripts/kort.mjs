@@ -20,6 +20,8 @@ import { resolveLanguage, resolveLocale } from "../src/i18n/index.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
 import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
+import { createKortDirectorBridge } from "../src/mission/director-bridge.mjs";
+import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
 import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -99,11 +101,20 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
   const proceduralRules = await openProceduralRules(home, { seal });
+  const missionRepoRoot = process.env.KORT_MISSION_REPO || ROOT;
   const missionRuntime = await createKortMissionRuntime({
     dataDir: path.join(home, "missions"),
-    repoRoot: process.env.KORT_MISSION_REPO || undefined,
+    repoRoot: missionRepoRoot,
     memory,
     session
+  });
+  const directorBridge = createKortDirectorBridge({
+    dataDir: path.join(home, "director"),
+    repoRoot: missionRepoRoot,
+    repoName: "Alv3ga/kort-model"
+  });
+  const kortiaFinance = await createKortiaFinanceBridge({
+    dataDir: path.join(home, "kortia-finance")
   });
   let deliveredObserver = null;
   const loadFounder = () => {
@@ -139,7 +150,9 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       chat,
       language,
       locale,
-      missionRuntime
+      missionRuntime,
+      directorBridge,
+      kortiaFinance
     });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
@@ -176,6 +189,27 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           });
           return { ok: res.ok, texto: res.text, mision: res.mission };
         },
+        directorStatus: async () => {
+          const context = await directorBridge.gatherDirectorContext({
+            loadFounder,
+            missionRuntime,
+            memory
+          });
+          const pending = directorBridge.identifyPendingDirectorTask(context, {
+            project: "Kortia"
+          });
+          return { contexto: context, pendiente: pending };
+        },
+        incorporateKortiaInvoice: async (payload = {}) => {
+          const invoice = payload.factura ?? payload.invoice ?? payload;
+          const incorporated = await kortiaFinance.incorporateInvoice(invoice);
+          return {
+            ok: true,
+            texto: incorporated.explanation,
+            kortia: incorporated.kortiaPayload,
+            reciboFacturaSha256: incorporated.receipt.receiptSha256
+          };
+        },
         turn: async (text, options = {}) => {
           const language = resolveLanguage(options.language ?? options.idioma ?? "es");
           const locale = resolveLocale(options.locale, language);
@@ -190,7 +224,9 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             chat,
             language,
             locale,
-            missionRuntime
+            missionRuntime,
+            directorBridge,
+            kortiaFinance
           });
         }
       }

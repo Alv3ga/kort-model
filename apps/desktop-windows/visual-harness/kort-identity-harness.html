@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kort — harness identidad MISIÓN 02</title>
+    <link rel="stylesheet" href="../renderer/kort-identity/kort-motion.css" />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 1.1rem;
+        font-weight: 600;
+      }
+      .toolbar {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(120px, 1fr));
+        gap: 16px;
+      }
+      .cell {
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-radius: 12px;
+        padding: 12px;
+        text-align: center;
+        background: rgba(15, 23, 42, 0.6);
+      }
+      .cell h2 {
+        font-size: 0.75rem;
+        margin: 0 0 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+      }
+      .cell kort-avatar {
+        margin: 0 auto;
+        display: block;
+      }
+      .meta {
+        margin-top: 8px;
+        font-size: 10px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>MISIÓN 02 — 6 estados × 3 superficies</h1>
+    <div class="toolbar">
+      <label>
+        <input type="checkbox" id="toggle-reduced" />
+        Forzar <code>data-reduced-motion="true"</code>
+      </label>
+      <span id="system-rm" class="meta"></span>
+    </div>
+    <div id="grid" class="grid"></div>
+    <script type="module">
+      import { registerKortAvatarElement } from "../renderer/kort-identity/kort-avatar-element.mjs";
+      import { CANONICAL_PRESENCE_STATES } from "../renderer/kort-identity/states.mjs";
+      import { MOTION_SURFACES } from "../renderer/kort-identity/motion-tokens.mjs";
+
+      registerKortAvatarElement("kort-avatar");
+
+      const grid = document.getElementById("grid");
+      const toggle = document.getElementById("toggle-reduced");
+      const systemRm = document.getElementById("system-rm");
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      systemRm.textContent = `prefers-reduced-motion: ${mq.matches ? "reduce" : "no-preference"}`;
+
+      const cells = [];
+      for (const surface of MOTION_SURFACES) {
+        for (const state of CANONICAL_PRESENCE_STATES) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.surface = surface;
+          cell.dataset.state = state;
+          const title = document.createElement("h2");
+          title.textContent = `${state} · ${surface}`;
+          const av = document.createElement("kort-avatar");
+          av.setAttribute("state", state);
+          av.setAttribute("surface", surface);
+          av.setAttribute("visual-identity-status", "PENDING_HUMAN_APPROVAL");
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          meta.textContent = "fallback provisional";
+          cell.append(title, av, meta);
+          grid.appendChild(cell);
+          cells.push(av);
+        }
+      }
+
+      function applyReduced() {
+        const forced = toggle.checked;
+        for (const av of cells) {
+          if (forced) av.setAttribute("reduced-motion", "true");
+          else av.removeAttribute("reduced-motion");
+        }
+      }
+      toggle.addEventListener("change", applyReduced);
+      mq.addEventListener("change", () => {
+        systemRm.textContent = `prefers-reduced-motion: ${mq.matches ? "reduce" : "no-preference"}`;
+      });
+    </script>
+  </body>
+</html>

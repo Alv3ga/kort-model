@@ -17,6 +17,7 @@ import { DEFAULT_DOMAIN } from "./domains/skill-packs.mjs";
 import { interpret } from "./intents.mjs";
 import { t, toneForDomain } from "./i18n/index.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
+import { parseInvoiceFromUserText } from "./mission/kortia-finance-bridge.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 
 function resolveChat(input) {
@@ -282,6 +283,53 @@ export async function reply(input) {
       const receipt = refusedReceipt("delegar", "Borrador de delegación; requiere aprobación humana en Founder.");
       const text = formatDelegationDraftText(draft);
       return speak(session, input.text, text, { receipt });
+    }
+    case "director-review": {
+      if (!input.directorBridge) {
+        return speak(
+          session,
+          input.text,
+          "El puente de director Kort→Founder no está conectado en este contexto."
+        );
+      }
+      const assessed = await input.directorBridge.assessAndPropose({
+        userRequest: intent.raw ?? input.text,
+        project: intent.project ?? "Kortia",
+        loadFounder: input.loadFounder,
+        missionRuntime: input.missionRuntime,
+        memory: input.memory
+      });
+      return speak(session, input.text, assessed.text, {
+        mission: assessed.mission,
+        director: {
+          pendingTask: assessed.pendingTask,
+          scopeHash: assessed.encargo.scopeHash,
+          steps: assessed.steps.map((s) => s.step)
+        }
+      });
+    }
+    case "kortia-invoice": {
+      if (!input.kortiaFinance) {
+        return speak(session, input.text, "El puente económico Kortia no está conectado en este contexto.");
+      }
+      let invoice;
+      try {
+        invoice =
+          intent.payloadRaw && intent.payloadRaw.startsWith("{")
+            ? parseInvoiceFromUserText(intent.payloadRaw)
+            : parseInvoiceFromUserText(input.text);
+      } catch (error) {
+        return speak(session, input.text, `No he incorporado la factura. ${error.message}`, { failed: true });
+      }
+      try {
+        const incorporated = await input.kortiaFinance.incorporateInvoice(invoice);
+        return speak(session, input.text, incorporated.explanation, {
+          kortia: incorporated.kortiaPayload,
+          receiptSha256: incorporated.receipt.receiptSha256
+        });
+      } catch (error) {
+        return speak(session, input.text, `Bloqueo al incorporar factura: ${error.message}`, { failed: true });
+      }
     }
     case "mission-propose": {
       if (!input.missionRuntime) {
