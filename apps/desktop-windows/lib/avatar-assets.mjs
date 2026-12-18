@@ -83,6 +83,8 @@ export function spriteIdForCompanionState(state) {
       return "sprite_escucha";
     case "pensamiento":
       return "sprite_pensamiento";
+    case "ejecucion":
+      return "sprite_ejecucion";
     case "respuesta":
       return "sprite_respuesta";
     case "curiosidad":

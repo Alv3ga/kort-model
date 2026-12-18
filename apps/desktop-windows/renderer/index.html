@@ -2,7 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' kort-asset: data:" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kort Desktop</title>
     <link rel="stylesheet" href="styles.css" />
@@ -23,7 +23,14 @@
       <button type="button" id="silent-toggle" class="silent-toggle" aria-pressed="false" title="Modo silencioso">🔕</button>
       <div id="alert-chip" class="alert-chip discreto" title="Nivel de aviso">●</div>
       <div id="avatar" class="avatar provisional" role="img" aria-label="Kort">
-        <img id="avatar-sprite" class="avatar-sprite hidden" alt="" />
+        <kort-avatar
+          id="kort-avatar"
+          class="kort-avatar-embed"
+          state="reposo"
+          surface="windows"
+          visual-identity-status="PENDING_HUMAN_APPROVAL"
+        ></kort-avatar>
+        <img id="avatar-sprite" class="avatar-sprite hidden" alt="" aria-hidden="true" />
         <div class="avatar-body"></div>
         <div class="avatar-face"></div>
         <span id="avatar-tag" class="avatar-tag">PLACEHOLDER</span>

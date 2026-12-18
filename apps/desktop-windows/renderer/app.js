@@ -5,8 +5,14 @@ const formEl = document.getElementById("quick-form");
 const inputEl = document.getElementById("quick-input");
 const stateLabel = document.getElementById("state-label");
 const alertChip = document.getElementById("alert-chip");
+import { registerKortAvatarElement } from "./kort-identity/kort-avatar-element.mjs";
+import { normalizeToCanonical } from "./kort-identity/states.mjs";
+
+registerKortAvatarElement("kort-avatar");
+
 const avatarEl = document.getElementById("avatar");
 const avatarSpriteEl = document.getElementById("avatar-sprite");
+const kortAvatarEl = document.getElementById("kort-avatar");
 const avatarTagEl = document.getElementById("avatar-tag");
 const appEl = document.getElementById("app");
 const pttEl = document.getElementById("ptt");
@@ -59,6 +65,33 @@ function applyView(view) {
     bubbleEl.hidden = true;
     bubbleEl.classList.add("hidden");
     bubbleExpandEl.classList.add("hidden");
+  }
+
+  const canon = normalizeToCanonical(view.state, "windows");
+  if (kortAvatarEl) {
+    kortAvatarEl.setState(canon);
+    kortAvatarEl.setAttribute("surface", "windows");
+    kortAvatarEl.setAttribute("visual-identity-status", view.visualIdentityStatus ?? "PENDING_HUMAN_APPROVAL");
+    kortAvatarEl.setAttribute("appearance", String(view.appearanceProgress ?? 1));
+    if (view.config?.reducedMotion) {
+      kortAvatarEl.setAttribute("reduced-motion", "true");
+    }
+    const spriteId = view.avatarSpriteId;
+    const sprite = spriteId && view.avatar?.sprites?.[spriteId];
+    const spriteUrl = sprite?.fileUrl ?? null;
+    if (spriteUrl) {
+      kortAvatarEl.setAttribute("sprite-src", spriteUrl);
+      if (avatarSpriteEl) {
+        avatarSpriteEl.src = spriteUrl;
+        avatarSpriteEl.classList.remove("hidden");
+      }
+    } else {
+      kortAvatarEl.removeAttribute("sprite-src");
+      if (avatarSpriteEl) {
+        avatarSpriteEl.removeAttribute("src");
+        avatarSpriteEl.classList.add("hidden");
+      }
+    }
   }
 
   if (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial") {

@@ -172,8 +172,34 @@ body {
   text-transform: lowercase;
 }
 
+.kort-avatar-embed {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.state-reposo .avatar-body {
+  animation: kort-shell-reposo 3.2s ease-in-out infinite;
+}
+
+.state-escucha .avatar-body {
+  animation: kort-shell-escucha 1.8s ease-in-out infinite;
+}
+
 .state-pensamiento .avatar-body {
   box-shadow: 0 0 12px rgba(94, 234, 212, 0.55);
+  animation: kort-shell-pensamiento 2.4s ease-in-out infinite;
+}
+
+.state-ejecucion .avatar-body {
+  animation: kort-shell-ejecucion 0.9s ease-in-out infinite;
+  border-style: solid;
+}
+
+.state-respuesta .avatar-body {
+  animation: kort-shell-respuesta 1.4s ease-in-out infinite;
 }
 
 .state-notificacion .avatar-body {
@@ -233,6 +259,10 @@ body {
 .avatar.original-active .avatar-face,
 .avatar.original-active .avatar-tag {
   opacity: 0;
+}
+
+.avatar.original-active .kort-avatar-embed {
+  opacity: 1;
 }
 
 .ptt,
@@ -303,6 +333,80 @@ body {
 
 .state-recepcion_documento .avatar-body {
   border-color: #93c5fd;
+  animation: kort-shell-recepcion 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state-reposo .avatar-body,
+  .state-escucha .avatar-body,
+  .state-pensamiento .avatar-body,
+  .state-ejecucion .avatar-body,
+  .state-respuesta .avatar-body,
+  .state-recepcion_documento .avatar-body,
+  .state-curiosidad .avatar-body,
+  .alert-chip.requiere_atencion {
+    animation: none !important;
+  }
+}
+
+@keyframes kort-shell-reposo {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes kort-shell-escucha {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes kort-shell-pensamiento {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.1);
+  }
+}
+
+@keyframes kort-shell-ejecucion {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes kort-shell-respuesta {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.04);
+  }
+}
+
+@keyframes kort-shell-recepcion {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
 }
 
 @keyframes wiggle {
