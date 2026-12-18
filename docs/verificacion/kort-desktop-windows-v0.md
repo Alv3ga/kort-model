@@ -9,21 +9,24 @@ Repositorio público: sin datos personales, sin secretos en git. Memoria y crede
 - (Opcional) [Ollama](https://ollama.com/) en `http://127.0.0.1:11434` con el modelo que elijas
 - Stack del shell: **Electron 33** (Chromium embebido; capa Win32 transparente + click-through). El motor de estados sigue en `src/desktop-companion/` (agnóstico del shell).
 
-## Un solo comando (PowerShell)
+## Arranque unificado (recomendado)
 
 Desde la raíz del repositorio clonado:
+
+```powershell
+cd apps\desktop-windows; npm install; cd ..\..
+node scripts/start-kort-desktop-windows.mjs
+```
+
+Servicio loopback + ventana Electron en un flujo; bandeja del sistema; instancia única de UI.
+
+### Arranque manual (dos terminales)
 
 ```powershell
 cd apps\desktop-windows; npm install; cd ..\..; node apps/desktop-windows/scripts/launch-kort-serve.mjs
 ```
 
-En una **segunda** ventana de PowerShell (servidor loopback ya activo):
-
-```powershell
-cd apps\desktop-windows; npm start
-```
-
-> El primer bloque instala dependencias del shell, arranca `scripts/kort.mjs --serve` con modelo configurable y degradación `--no-model` si Ollama no responde. El segundo bloque abre la ventana flotante.
+En otra ventana: `cd apps\desktop-windows; npm start`
 
 ### Variables útiles (opcional)
 

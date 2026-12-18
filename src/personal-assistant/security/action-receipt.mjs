@@ -19,6 +19,17 @@ export const READ_ONLY_ALLOWLIST = new Set([
 /** Alias documentado para tests y consumidores del puente. */
 export const ALLOWLIST_SAFE_ACTIONS = READ_ONLY_ALLOWLIST;
 
+/** Mutaciones OAuth bloqueadas hasta autorización humana y recibo verificable. */
+export const BLOCKED_BY_DEFAULT = Object.freeze([
+  "gmail.send",
+  "gmail.delete",
+  "gmail.modify",
+  "gmail.compose",
+  "calendar.insert",
+  "calendar.update",
+  "calendar.delete",
+]);
+
 /**
  * Normaliza identificadores de acción (mayúsculas, espacios, prefijos decorativos).
  * @param {unknown} action

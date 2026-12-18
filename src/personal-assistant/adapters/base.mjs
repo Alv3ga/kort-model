@@ -31,15 +31,20 @@ export function assertAdapter(adapter) {
   return adapter;
 }
 
-/** Esqueleto de sincronización privada cifrada Acer ↔ Pixel (sin nube pública). */
-export function createSyncContractSkeleton() {
+/** Contrato documental de sincronización privada cifrada Acer ↔ Pixel (implementación en sync/). */
+export function createSyncContractSkeleton(overrides = {}) {
   return {
     version: 1,
     transport: "local-pairing-only",
-    encryption: "aes-256-gcm-chunked",
+    encryption: "aes-256-gcm-e2e-plus-at-rest",
+    integrity: "aes-gcm-auth-tag",
+    antiReplay: "monotonic-seq-and-nonce",
     publicCloudPayload: "prohibido",
     states: ["disconnected", "pairing", "syncing", "paused"],
-    merge: "last-write-wins-with-audit-log",
-    note: "Solo dispositivos emparejados; ningún texto personal en repositorio público ni CDN."
+    merge: "vector-clock-lww-tombstone",
+    pairing: "ephemeral-shared-secret-local-only",
+    module: "src/personal-assistant/sync/",
+    note: "Solo dispositivos emparejados; ningún texto personal en repositorio público ni CDN.",
+    ...overrides
   };
 }

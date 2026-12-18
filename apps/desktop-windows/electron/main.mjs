@@ -2,7 +2,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
-import { app, BrowserWindow, ipcMain, screen } from "electron";
+import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage } from "electron";
+import { TRAY_ICON_DATA_URL } from "./tray-icon.mjs";
 import { createCompanionController } from "../lib/companion-controller.mjs";
 import { loadDesktopConfig } from "../lib/desktop-config.mjs";
 import { createKortLoopbackClient } from "../lib/kort-loopback-client.mjs";
@@ -24,12 +25,19 @@ const WINDOW_H = DESKTOP_WINDOW_SIZE.height;
 let lastLayoutOffset = { x: 0, y: 0 };
 
 let mainWindow = null;
+let tray = null;
 let controller = null;
 let unifiedBridge = null;
 let personalSyncTimer = null;
 let config = loadDesktopConfig();
 let clickThroughEnabled = config.clickThroughDefault;
 let returnHomeTimer = null;
+let appQuitting = false;
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
 
 async function readKortCredential() {
   const home = process.env.KORT_HOME || path.join(os.homedir(), ".kort-local");
@@ -186,6 +194,49 @@ function startReturnHomeLoop() {
   }, 16);
 }
 
+function showMainWindow() {
+  if (!mainWindow) return;
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function hideMainWindow() {
+  mainWindow?.hide();
+}
+
+function userReturnHomeFromShell() {
+  const r = controller?.returnHome();
+  if (controller?.companion.getState() === "regreso") startReturnHomeLoop();
+  syncWindowToCompanion();
+  pushView();
+  return r;
+}
+
+function buildTrayMenu() {
+  return Menu.buildFromTemplate([
+    { label: "Mostrar Kort", click: () => showMainWindow() },
+    { label: "Ocultar", click: () => hideMainWindow() },
+    { label: "Regresar a casa", click: () => userReturnHomeFromShell() },
+    { type: "separator" },
+    {
+      label: "Salir",
+      click: () => {
+        appQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+}
+
+function ensureTray() {
+  if (!config.trayEnabled || tray) return;
+  const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+  tray = new Tray(icon);
+  tray.setToolTip("Kort (PLACEHOLDER — v0)");
+  tray.setContextMenu(buildTrayMenu());
+  tray.on("double-click", () => showMainWindow());
+}
+
 async function createWindow() {
   await initController();
   mainWindow = new BrowserWindow({
@@ -196,7 +247,7 @@ async function createWindow() {
     resizable: false,
     hasShadow: false,
     alwaysOnTop: config.alwaysOnTop,
-    skipTaskbar: true,
+    skipTaskbar: config.skipTaskbar,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
@@ -204,9 +255,16 @@ async function createWindow() {
       sandbox: true,
     },
   });
+  mainWindow.on("close", (event) => {
+    if (config.closeToTray && !appQuitting) {
+      event.preventDefault();
+      hideMainWindow();
+    }
+  });
   syncWindowToCompanion();
   mainWindow.setAlwaysOnTop(config.alwaysOnTop, "floating");
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
+  ensureTray();
   pushView();
 }
 
@@ -269,17 +327,27 @@ function onDisplayMetricsChanged() {
   pushView();
 }
 
+app.on("second-instance", () => {
+  showMainWindow();
+});
+
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   registerIpc();
   await createWindow();
   screen.on("display-metrics-changed", onDisplayMetricsChanged);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    else showMainWindow();
   });
 });
 
+app.on("before-quit", () => {
+  appQuitting = true;
+});
+
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (process.platform !== "darwin" && !config.closeToTray) app.quit();
 });
 
 export { ROOT };

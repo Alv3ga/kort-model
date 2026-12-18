@@ -14,6 +14,8 @@ jobs:
       - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
       - run: node --check scripts/start-kort-acer-unificado.mjs
+      - run: node --check scripts/start-kort-desktop-windows.mjs
+      - run: node apps/desktop-windows/scripts/prepare-portable.mjs
       - run: node scripts/demo-finance.mjs
       - run: node --check scripts/kort.mjs
       - run: node --check scripts/run_eval.mjs
