@@ -1,24 +1,25 @@
 /**
- * Representación visual PROVISIONAL — desacoplada del personaje final.
- * visualIdentityStatus permanece PENDING_HUMAN_APPROVAL; no sprites ni paleta definitiva.
+ * Capa visual interina (companion-v1 SVG) — desacoplada del personaje final aprobado.
+ * visualIdentityStatus permanece PENDING_HUMAN_APPROVAL.
  */
 
 import { DESKTOP_WINDOW_SIZE, WINDOW_UI_RECTS } from "./window-geometry.mjs";
+import { COMPANION_V1_RENDERER_PATHS } from "./avatar-assets.mjs";
 
-export const PLACEHOLDER_VISUAL_ID = "provisional-geometry-v0";
+export const PLACEHOLDER_VISUAL_ID = "kort-companion-visual-v1";
 
-/** Slots de geometría neutra (solo layout; sin asset final). */
+/** Especificación de layout + enlaces a SVG interinos en `assets/companion-v1/`. */
 export function createPlaceholderVisualSpec(options = {}) {
-  const width = options.width ?? 72;
-  const height = options.height ?? 88;
+  const width = options.width ?? 96;
+  const height = options.height ?? 110;
   return Object.freeze({
     id: PLACEHOLDER_VISUAL_ID,
     provisional: true,
     pendingHumanApproval: true,
-    body: { shape: "rounded-rect", width, height, borderRadius: 18 },
-    face: { shape: "ellipse", width: 40, height: 28, offsetY: -8 },
-    anchor: { foot: "bottom-center", offsetXPx: 0, offsetYPx: 0 },
-    label: "PLACEHOLDER — identidad visual pendiente de aprobación humana",
+    avatarSlot: { width, height, foot: "bottom-center" },
+    casita: { rendererPath: COMPANION_V1_RENDERER_PATHS.casita, width: 72, height: 48 },
+    defaultSprite: COMPANION_V1_RENDERER_PATHS.sprite_reposo,
+    label: "COMPANION V1 PLACEHOLDER — identidad visual pendiente de aprobación humana",
   });
 }
 

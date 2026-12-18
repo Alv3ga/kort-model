@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kort — catálogo visual companion v1</title>
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      body.preview-host {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at 20% 0%, #1e293b, #020617 55%);
+        color: #e2e8f0;
+        overflow: auto;
+        user-select: auto;
+      }
+      .preview-layout {
+        display: grid;
+        grid-template-columns: minmax(380px, 420px) 1fr;
+        gap: 24px;
+        padding: 24px;
+        align-items: start;
+      }
+      .stage {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 16px;
+        padding: 16px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+      }
+      .stage .app {
+        margin: 0 auto;
+        background: repeating-linear-gradient(
+          135deg,
+          rgba(148, 163, 184, 0.06),
+          rgba(148, 163, 184, 0.06) 12px,
+          transparent 12px,
+          transparent 24px
+        );
+        border-radius: 12px;
+        pointer-events: auto;
+      }
+      .controls {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .controls section {
+        background: rgba(15, 23, 42, 0.55);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .controls h1 {
+        margin: 0 0 8px;
+        font-size: 1.25rem;
+      }
+      .controls h2 {
+        margin: 0 0 8px;
+        font-size: 0.95rem;
+        color: #94a3b8;
+      }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .btn-row button,
+      .controls label.toggle {
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: rgba(30, 41, 59, 0.9);
+        color: #f8fafc;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .btn-row button[aria-pressed="true"] {
+        border-color: #5eead4;
+        box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.35);
+      }
+      .hint {
+        font-size: 12px;
+        color: #94a3b8;
+        line-height: 1.45;
+        margin: 0;
+      }
+      input[type="range"] {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body class="preview-host">
+    <div class="preview-layout">
+      <div class="stage" aria-label="Ventana 360×320">
+        <div id="preview-mount"></div>
+      </div>
+      <div class="controls">
+        <section>
+          <h1>Companion &amp; motion v1</h1>
+          <p class="hint">
+            Abre este archivo directamente en el navegador (sin Electron). Los 17 <code>id</code> del shell se conservan; arrastra el avatar en el escenario.
+          </p>
+        </section>
+        <section>
+          <h2>Estados del motor</h2>
+          <div class="btn-row" id="state-buttons"></div>
+          <label class="toggle" style="display: block; margin-top: 10px">
+            Aparición — progreso
+            <input id="appearance-range" type="range" min="0" max="1" step="0.02" value="1" />
+          </label>
+        </section>
+        <section>
+          <h2>Alertas progresivas</h2>
+          <div class="btn-row" id="alert-buttons"></div>
+        </section>
+        <section>
+          <h2>Burbuja &amp; misión</h2>
+          <div class="btn-row" id="bubble-scenarios"></div>
+        </section>
+        <section>
+          <h2>Movimiento</h2>
+          <label class="toggle">
+            <input id="reduce-motion-toggle" type="checkbox" />
+            Modo movimiento reducido (manual)
+          </label>
+        </section>
+      </div>
+    </div>
+    <template id="shell-template">
+      <div id="app" class="app" data-testid="kort-desktop-root">
+        <div id="casita" class="casita" aria-hidden="true">
+          <img class="casita-art" src="../assets/companion-v1/casita.svg" alt="" decoding="async" />
+        </div>
+        <h2 class="sr-only">Kort — compañero de escritorio</h2>
+        <div id="bubble" class="bubble hidden" hidden aria-live="polite">
+          <div class="mission-progress" role="status" aria-live="polite" aria-hidden="true"></div>
+          <p id="bubble-text" class="bubble-text"></p>
+          <div id="mission-actions" class="mission-actions hidden" hidden>
+            <button type="button" id="mission-approve" class="mission-btn approve">Autorizar misión</button>
+            <button type="button" id="mission-cancel" class="mission-btn cancel">Cancelar</button>
+          </div>
+          <button type="button" id="bubble-expand" class="bubble-expand hidden" aria-label="Ver detalle">Más</button>
+        </div>
+        <form id="quick-form" class="quick-form">
+          <input id="quick-input" type="text" placeholder="Escribe a Kort…" autocomplete="off" maxlength="500" />
+          <button type="submit" aria-label="Enviar">→</button>
+        </form>
+        <button type="button" id="ptt" class="ptt" aria-label="Mantén pulsado para hablar (voz local)">🎤</button>
+        <button type="button" id="silent-toggle" class="silent-toggle" aria-pressed="false" title="Modo silencioso">🔕</button>
+        <div id="alert-chip" class="alert-chip discreto" title="Nivel de aviso">●</div>
+        <div id="avatar" class="avatar provisional" role="img" aria-label="Kort">
+          <div class="avatar-glow" aria-hidden="true"></div>
+          <div class="avatar-listen-ring" aria-hidden="true"></div>
+          <img id="avatar-sprite" class="avatar-sprite" src="../assets/companion-v1/avatar-reposo.svg" alt="" decoding="async" />
+          <p id="avatar-tag" class="avatar-tag">COMPANION V1</p>
+        </div>
+        <div class="drag-hint" id="state-label">reposo</div>
+      </div>
+    </template>
+    <script type="module">
+      import { applyView, bindDesktopShell, FALLBACK_SPRITE_PATHS } from "./app.js";
+
+      const STATES = [
+        "aparicion",
+        "reposo",
+        "escucha",
+        "pensamiento",
+        "conversacion",
+        "notificacion",
+        "regreso",
+      ];
+      const ALERTS = ["discreto", "aviso", "requiere_atencion"];
+      const SPRITE_BY_STATE = {
+        aparicion: "sprite_aparicion_sheet",
+        reposo: "sprite_reposo",
+        escucha: "sprite_escucha",
+        pensamiento: "sprite_pensamiento",
+        conversacion: "sprite_conversacion",
+        notificacion: "sprite_notificacion",
+        regreso: "sprite_retirada_sheet",
+      };
+
+      const mount = document.getElementById("preview-mount");
+      const frag = document.getElementById("shell-template").content.cloneNode(true);
+      mount.appendChild(frag);
+      bindDesktopShell();
+
+      const appearanceRange = document.getElementById("appearance-range");
+      const reduceMotionToggle = document.getElementById("reduce-motion-toggle");
+
+      const previewState = {
+        state: "reposo",
+        uiStateLabel: "reposo",
+        appearanceProgress: 1,
+        alertLevel: "discreto",
+        atHome: true,
+        silentMode: false,
+        bubble: null,
+        bubbleCompact: null,
+        bubbleDetailExpanded: false,
+        mission: null,
+        avatar: { companionV1: { sprites: Object.fromEntries(Object.keys(FALLBACK_SPRITE_PATHS).map((k) => [k, { rendererPath: FALLBACK_SPRITE_PATHS[k] }])) } },
+        avatarSpriteId: "sprite_reposo",
+        windowLayout: { layoutOffset: { x: 0, y: 0 } },
+        config: { uiLabels: { more: "Más" }, language: "es" },
+      };
+
+      function pushPreview() {
+        previewState.avatarSpriteId = SPRITE_BY_STATE[previewState.state] ?? "sprite_reposo";
+        previewState.atHome = previewState.state === "reposo" || previewState.state === "aparicion" || previewState.state === "regreso";
+        applyView(previewState);
+      }
+
+      function makeButton(label, onClick, group) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.addEventListener("click", onClick);
+        group.appendChild(btn);
+        return btn;
+      }
+
+      const stateButtons = document.getElementById("state-buttons");
+      const stateBtnMap = new Map();
+      for (const st of STATES) {
+        const btn = makeButton(st, () => {
+          previewState.state = st;
+          for (const [key, el] of stateBtnMap) el.setAttribute("aria-pressed", key === st ? "true" : "false");
+          pushPreview();
+        }, stateButtons);
+        stateBtnMap.set(st, btn);
+      }
+      stateBtnMap.get("reposo")?.setAttribute("aria-pressed", "true");
+
+      const alertButtons = document.getElementById("alert-buttons");
+      for (const level of ALERTS) {
+        makeButton(level, () => {
+          previewState.alertLevel = level;
+          pushPreview();
+        }, alertButtons);
+      }
+
+      const longText =
+        "Resumen Founder: tres bloqueos en autorización. Gmail: 2 hilos con acción pendiente. Calendar: reunión de seguimiento mañana 10:00. " +
+        "Este párrafo es deliberadamente largo para validar scroll suave y el control «Más» en el catálogo visual.";
+
+      const bubbleScenarios = document.getElementById("bubble-scenarios");
+      makeButton("Sin burbuja", () => {
+        previewState.bubble = null;
+        previewState.mission = null;
+        pushPreview();
+      }, bubbleScenarios);
+      makeButton("Texto largo + Más", () => {
+        previewState.bubble = { text: longText };
+        previewState.bubbleCompact = { truncated: true, preview: `${longText.slice(0, 96)}…` };
+        previewState.bubbleDetailExpanded = false;
+        previewState.mission = null;
+        pushPreview();
+      }, bubbleScenarios);
+      makeButton("Misión pendiente", () => {
+        previewState.bubble = { text: "Propongo ejecutar un diagnóstico del repositorio con revisión humana." };
+        previewState.bubbleCompact = null;
+        previewState.mission = { missionId: "demo-mission", awaitingApproval: true, inProgress: false };
+        pushPreview();
+      }, bubbleScenarios);
+      makeButton("Misión en curso", () => {
+        previewState.bubble = { text: "Estoy recopilando evidencia FOL y preparando el informe…" };
+        previewState.mission = { missionId: "demo-mission", inProgress: true, awaitingApproval: false };
+        pushPreview();
+      }, bubbleScenarios);
+
+      appearanceRange.addEventListener("input", () => {
+        previewState.appearanceProgress = Number(appearanceRange.value);
+        if (previewState.state !== "aparicion") previewState.state = "aparicion";
+        for (const [key, el] of stateBtnMap) el.setAttribute("aria-pressed", key === "aparicion" ? "true" : "false");
+        pushPreview();
+      });
+
+      reduceMotionToggle.addEventListener("change", () => {
+        document.documentElement.classList.toggle("reduce-motion-manual", reduceMotionToggle.checked);
+      });
+
+      document.getElementById("bubble-expand")?.addEventListener("click", () => {
+        previewState.bubbleDetailExpanded = !previewState.bubbleDetailExpanded;
+        pushPreview();
+      });
+
+      const avatarEl = document.getElementById("avatar");
+      let dragging = false;
+      let lastX = 0;
+      let lastY = 0;
+      let offsetX = 0;
+      let offsetY = 0;
+      avatarEl.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        avatarEl.classList.add("is-dragging");
+        lastX = e.clientX;
+        lastY = e.clientY;
+        avatarEl.setPointerCapture(e.pointerId);
+      });
+      avatarEl.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        offsetX += e.clientX - lastX;
+        offsetY += e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        const clampedX = Math.max(-40, Math.min(40, offsetX));
+        const clampedY = Math.max(-24, Math.min(18, offsetY));
+        previewState.windowLayout = { layoutOffset: { x: clampedX, y: clampedY } };
+        pushPreview();
+      });
+      avatarEl.addEventListener("pointerup", () => {
+        dragging = false;
+        avatarEl.classList.remove("is-dragging");
+        previewState.windowLayout = { layoutOffset: { x: 0, y: 0 } };
+        offsetX = 0;
+        offsetY = 0;
+        pushPreview();
+      });
+
+      document.getElementById("ptt")?.addEventListener("pointerdown", () => {
+        previewState.state = "escucha";
+        avatarEl.classList.add("ptt-live");
+        document.getElementById("ptt")?.classList.add("recording");
+        pushPreview();
+      });
+      document.getElementById("ptt")?.addEventListener("pointerup", () => {
+        avatarEl.classList.remove("ptt-live");
+        document.getElementById("ptt")?.classList.remove("recording");
+      });
+
+      pushPreview();
+    </script>
+  </body>
+</html>

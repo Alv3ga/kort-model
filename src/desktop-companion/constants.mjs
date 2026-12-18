@@ -4,6 +4,7 @@ export const COMPANION_STATES = Object.freeze([
   "reposo",
   "escucha",
   "pensamiento",
+  "ejecucion",
   "respuesta",
   "curiosidad",
   "recepcion_documento",
