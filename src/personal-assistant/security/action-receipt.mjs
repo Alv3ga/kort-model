@@ -6,21 +6,55 @@ import { createHash, randomUUID } from "node:crypto";
  */
 export const READ_ONLY_ALLOWLIST = new Set([
   "gmail.read",
+  "gmail.read.snapshot",
   "gmail.compose.draft",
   "calendar.read",
+  "calendar.read.snapshot",
   "personal.set_mode",
   "personal.snooze",
-  "personal.remind.local"
+  "personal.remind.local",
+  "personal.local.notify"
 ]);
 
-/** @deprecated Usar isExternalMutationAction; se mantiene por compatibilidad de imports. */
-export const BLOCKED_BY_DEFAULT = new Set([
-  "gmail.send",
-  "gmail.delete",
-  "calendar.insert",
-  "calendar.update",
-  "calendar.delete"
-]);
+/** Alias documentado para tests y consumidores del puente. */
+export const ALLOWLIST_SAFE_ACTIONS = READ_ONLY_ALLOWLIST;
+
+/**
+ * Normaliza identificadores de acción (mayúsculas, espacios, prefijos decorativos).
+ * @param {unknown} action
+ * @returns {string}
+ */
+export function normalizeActionName(action) {
+  let s = String(action ?? "").trim().toLowerCase();
+  s = s.replace(/^(action|kort):/, "");
+  s = s.replace(/\s+/g, ".");
+  s = s.replace(/\.+/g, ".");
+  s = s.replace(/^\.+|\.+$/g, "");
+  return s;
+}
+
+export function normalizeAction(action) {
+  return normalizeActionName(action);
+}
+
+export function isReadOnlyAllowlisted(action) {
+  return READ_ONLY_ALLOWLIST.has(normalizeActionName(action));
+}
+
+export function isAllowlistedSafeAction(action) {
+  return isReadOnlyAllowlisted(action);
+}
+
+/** Fail-closed: mutación externa si no está en allowlist de solo lectura. */
+export function isExternalMutationAction(action) {
+  const norm = normalizeActionName(action);
+  if (!norm) return true;
+  return !READ_ONLY_ALLOWLIST.has(norm);
+}
+
+export function actionRequiresHumanAuthorization(action) {
+  return isExternalMutationAction(action);
+}
 
 /**
  * @typedef {Object} ActionReceipt
@@ -30,28 +64,9 @@ export const BLOCKED_BY_DEFAULT = new Set([
  * @property {string} sha256
  * @property {string} createdAt
  * @property {Record<string, unknown>} payload
+ * @property {boolean} requiresHumanAuthorization
  * @property {string} [humanAuthAt]
  */
-
-export function normalizeActionName(action) {
-  return String(action ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ".")
-    .replace(/\.+/g, ".")
-    .replace(/^\.+|\.+$/g, "");
-}
-
-export function isReadOnlyAllowlisted(action) {
-  return READ_ONLY_ALLOWLIST.has(normalizeActionName(action));
-}
-
-/** Fail-closed: mutación externa si no está en allowlist de solo lectura. */
-export function isExternalMutationAction(action) {
-  const norm = normalizeActionName(action);
-  if (!norm) return true;
-  return !READ_ONLY_ALLOWLIST.has(norm);
-}
 
 function digest(payload) {
   return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
@@ -67,20 +82,35 @@ export function createActionReceipt({
   payload = {},
   status = "proposed",
   id = randomUUID(),
-  createdAt = new Date().toISOString()
+  createdAt = new Date().toISOString(),
+  humanAuthAt
 }) {
   const normalized = normalizeActionName(action);
-  if (!normalized) throw new Error("Acción vacía");
+  if (!normalized) throw new Error("Acción inválida: fail-closed");
+  const requiresHumanAuthorization = isExternalMutationAction(normalized);
+
   if (status === "authorized") {
     if (!isReadOnlyAllowlisted(normalized)) {
       throw new Error("Autorización prohibida: acción no está en allowlist de solo lectura");
+    }
+    if (!humanAuthAt) {
+      throw new Error("Autorización humana verificable requerida (fail-closed)");
     }
   }
   if (status === "executed-local-only" && isExternalMutationAction(normalized)) {
     throw new Error("Mutación real bloqueada por política fail-closed");
   }
-  const body = { id, action: normalized, status, payload, createdAt };
-  return { ...body, sha256: digest(body) };
+
+  const body = {
+    id,
+    action: normalized,
+    status,
+    payload,
+    createdAt,
+    requiresHumanAuthorization,
+    ...(humanAuthAt ? { humanAuthAt } : {})
+  };
+  return rehash(body);
 }
 
 export function verifyActionReceipt(receipt) {
@@ -92,15 +122,27 @@ export function authorizeReceipt(receipt, humanAuthAt = new Date().toISOString()
   if (!verifyActionReceipt(receipt)) throw new Error("Recibo corrupto");
   if (receipt.status === "denied") throw new Error("Recibo denegado");
   if (!humanAuthAt) throw new Error("Falta prueba de consentimiento humano (humanAuthAt)");
+
   const norm = normalizeActionName(receipt.action);
   if (isExternalMutationAction(norm)) {
-    const next = rehash({ ...receipt, status: "executed-local-only", humanAuthAt });
-    return next;
+    return rehash({
+      ...receipt,
+      action: norm,
+      status: "executed-local-only",
+      requiresHumanAuthorization: true,
+      humanAuthAt
+    });
   }
   if (!isReadOnlyAllowlisted(norm)) {
     throw new Error(`Acción no permitida por allowlist fail-closed: ${norm}`);
   }
-  return rehash({ ...receipt, status: "authorized", humanAuthAt });
+  return rehash({
+    ...receipt,
+    action: norm,
+    status: "authorized",
+    requiresHumanAuthorization: false,
+    humanAuthAt
+  });
 }
 
 export function denyReceipt(receipt) {
@@ -114,6 +156,9 @@ export function assertExternalMutationAllowed(receipt) {
   }
   if (!isReadOnlyAllowlisted(norm)) {
     throw new Error(`Acción no permitida: ${norm}`);
+  }
+  if (receipt.requiresHumanAuthorization === true) {
+    throw new Error("Se requiere autorización humana explícita");
   }
   if (receipt.status !== "authorized") {
     throw new Error("Se requiere autorización humana explícita");
