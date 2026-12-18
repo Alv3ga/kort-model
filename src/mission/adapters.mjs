@@ -271,6 +271,19 @@ export function createCodexCliAdapter(options = {}) {
   };
 }
 
+async function resolveCursorAgentSpawnTarget(binary) {
+  if (process.platform === "win32" && /\.cmd$/i.test(binary)) {
+    const ps1Entry = path.join(path.dirname(binary), "cursor-agent.ps1");
+    try {
+      await access(ps1Entry);
+      return ps1Entry;
+    } catch {
+      // Fall back to agent.cmd
+    }
+  }
+  return binary;
+}
+
 /**
  * Real Cursor Agent CLI / Grok Build adapter (aligned with founder_real_agent_bridge/cursor_cli.py).
  */
@@ -286,6 +299,10 @@ export function createCursorAgentAdapter(options = {}) {
     executionMode: "real",
     async dispatch({ repoRoot, prompt, artifactPath }) {
       await mkdir(path.dirname(artifactPath), { recursive: true });
+      const singleLinePrompt = String(prompt ?? "")
+        .replace(/\r?\n+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
       const args = [
         "-p",
         "--output-format",
@@ -295,11 +312,12 @@ export function createCursorAgentAdapter(options = {}) {
         "ask",
         "--workspace",
         repoRoot,
-        prompt
+        singleLinePrompt
       ];
 
+      const command = await resolveCursorAgentSpawnTarget(binary);
       const run = await runSubprocess({
-        command: binary,
+        command,
         args,
         cwd: repoRoot,
         timeoutMs
@@ -318,7 +336,12 @@ export function createCursorAgentAdapter(options = {}) {
         }
       }
 
-      const ackId = parsed?.session_id ?? parsed?.request_id ?? parsed?.id ?? null;
+      const ackId =
+        parsed?.session_id ??
+        parsed?.request_id ??
+        parsed?.chatId ??
+        parsed?.id ??
+        null;
       const ack = {
         received: Boolean(ackId),
         providerId: "cursor-agent",
@@ -333,7 +356,14 @@ export function createCursorAgentAdapter(options = {}) {
         stdoutSha256: sha256Text(run.stdout)
       };
 
-      const textResult = typeof parsed?.result === "string" ? parsed.result : null;
+      const textResult =
+        typeof parsed?.result === "string"
+          ? parsed.result
+          : typeof parsed?.text === "string"
+            ? parsed.text
+            : typeof parsed?.message === "string"
+              ? parsed.message
+              : null;
       let artifact = null;
       if (run.exitCode === 0 && textResult && textResult.trim()) {
         await writeFile(artifactPath, textResult, "utf8");
@@ -345,17 +375,25 @@ export function createCursorAgentAdapter(options = {}) {
         };
       }
 
+      const combinedErr = `${run.stderr} ${parsed?.error ?? ""}`.trim();
+      const quotaExhausted = /rate limit|quota|usage limit|429/i.test(combinedErr);
+
       return {
         executionMode: "real",
         ack,
         artifact,
         cost: { incrementalCostEur: 0, tokenUsage: parsed?.usage ?? null },
-        error:
-          run.exitCode === 0
+        error: run.timedOut
+          ? {
+              code: "ADAPTER_TIMEOUT",
+              message: `Cursor Agent CLI timeout tras ${timeoutMs}ms`,
+              retryable: true
+            }
+          : run.exitCode === 0 && parsed?.is_error !== true
             ? null
             : {
-                code: "CURSOR_AGENT_ERROR",
-                message: (run.stderr || run.stdout || `exitCode=${run.exitCode}`).slice(0, 600),
+                code: quotaExhausted ? "PROVIDER_QUOTA_EXHAUSTED" : "CURSOR_AGENT_ERROR",
+                message: (combinedErr || run.stdout || `exitCode=${run.exitCode}`).slice(0, 600),
                 retryable: false
               }
       };

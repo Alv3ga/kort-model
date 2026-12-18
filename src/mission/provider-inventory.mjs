@@ -166,7 +166,14 @@ async function probeCodex(deps, nowIso) {
       qualityScore: 95,
       reliabilityScore: 92,
       latencyScore: 78,
-      capabilities: ["repo_diagnostic", "coding_agent", "code_review", "structured_summary"],
+      capabilities: [
+        "repo_diagnostic",
+        "coding_agent",
+        "code_review",
+        "security_audit",
+        "architecture_diagnostic",
+        "structured_summary"
+      ],
       compatibility: "CLI non-interactive (`codex exec --sandbox read-only --json`)",
       verifiedAt: nowIso,
       evidence: { binary: null, authStatus: "unknown", reason: "codex binary not found" }
@@ -258,27 +265,57 @@ async function probeCursorAgent(deps, nowIso) {
   }
 
   const versionRes = await deps.exec(binary, ["--version"], { timeout: 6000 });
+  const statusRes = await deps.exec(binary, ["status"], { timeout: 6000 });
+  const combinedStatus = `${statusRes.stdout}\n${statusRes.stderr}`.trim();
+
+  let availability = AVAILABILITY.UNKNOWN;
+  let authState = "unknown";
+  let quotaStatus = "unknown";
+
+  if (/logged in/i.test(combinedStatus)) {
+    availability = AVAILABILITY.AVAILABLE;
+    // Never store user email/account identity in public inventory evidence.
+    authState = "logged_in_cursor_plan";
+    quotaStatus = "included_plan_quota_unverified";
+  } else if (/not logged in|unauthenticated|login required|run .*login/i.test(combinedStatus)) {
+    availability = AVAILABILITY.UNAVAILABLE;
+    authState = "not_logged_in";
+  } else if (/acceso denegado|access is denied|eperm/i.test(combinedStatus)) {
+    availability = AVAILABILITY.UNKNOWN;
+    authState = "unverified_in_sandbox";
+  } else if (!versionRes.ok) {
+    availability = AVAILABILITY.UNAVAILABLE;
+    authState = "version_probe_failed";
+  }
+
   return {
     id: "cursor-agent",
     label: "Cursor Agent CLI / Grok Build",
     kind: "coding_agent_cli",
     interface: "cli",
-    // Version probe alone does not prove active auth or remaining quota without a live call.
-    availability: versionRes.ok ? AVAILABILITY.UNKNOWN : AVAILABILITY.UNAVAILABLE,
+    availability,
     privacyClass: PRIVACY_CLASS.EXTERNAL_AUTHORIZED,
     incrementalCostEur: 0,
-    quotaStatus: "unknown",
+    quotaStatus,
     qualityTier: "frontier_coding",
-    qualityScore: 90,
-    reliabilityScore: 86,
-    latencyScore: 80,
-    capabilities: ["repo_diagnostic", "coding_agent", "code_review", "structured_summary"],
+    qualityScore: 92,
+    reliabilityScore: 88,
+    latencyScore: 82,
+    capabilities: [
+      "repo_diagnostic",
+      "coding_agent",
+      "code_review",
+      "ui_build",
+      "workspace_planning",
+      "structured_summary"
+    ],
     compatibility: "Headless CLI (`agent -p --output-format json --mode ask`)",
     verifiedAt: nowIso,
     evidence: {
       binary,
       version: versionRes.ok ? versionRes.stdout.trim() : "unknown",
-      authState: "unknown_not_probed_without_network"
+      authState,
+      exitCode: statusRes.exitCode
     }
   };
 }

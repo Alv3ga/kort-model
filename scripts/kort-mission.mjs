@@ -10,8 +10,10 @@ import {
   SENSITIVITY,
   createCodexCliAdapter,
   createCursorAgentAdapter,
+  createFolAuthority,
   createMissionOrchestrator,
   createOllamaLocalAdapter,
+  discoverFolAuthority,
   discoverProviderInventory,
   formatKortMissionReport
 } from "../src/mission/index.mjs";
@@ -81,10 +83,15 @@ async function main() {
 
     const codexProvider = inventory.providers.find((p) => p.id === "codex-cli");
     const cursorProvider = inventory.providers.find((p) => p.id === "cursor-agent");
+    const folInfo = await discoverFolAuthority();
+    const folAuthority = folInfo.available
+      ? await createFolAuthority({ discovered: folInfo, dataDir })
+      : { info: folInfo };
 
     const orchestrator = await createMissionOrchestrator({
       dataDir,
       preferSqlite: true,
+      folAuthority,
       adapters: {
         "codex-cli": createCodexCliAdapter({
           binary: codexProvider?.evidence?.binary ?? undefined,

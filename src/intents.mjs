@@ -130,15 +130,20 @@ export function interpret(input) {
   }
   found = match(
     text,
-    /^(?:(?:encarga(?:r)?|pide|delegar?|lanza(?:r)?)\s+(?:a\s+|en\s+)?(?:founder|un agente)\s+(?:que\s+)?(.+)|(?:nueva\s+)?misi[oó]n\s*:\s*(.+)|mission\s*:\s*(.+)|diagnostica(?:r)?\s+el\s+puente\s+kort[\s/-]founder(?:\s+(.*))?)$/i
+    /^(?:(?:encarga(?:r)?|pide|delegar?|lanza(?:r)?)\s+(?:a\s+|en\s+)?(?:founder|un agente|cursor(?:\s+build)?|grok\s+build|codex|ollama)\s+(?:que\s+)?(.+)|(?:nueva\s+)?misi[oó]n\s*:\s*(.+)|mission\s*:\s*(.+)|diagnostica(?:r)?\s+el\s+puente\s+kort[\s/-]founder(?:\s+(.*))?)$/i
   );
   if (found) {
-    const objective = (
+    const rawTarget = text.match(/\b(cursor(?:\s+build)?|grok\s+build|codex|ollama)\b/i)?.[1] ?? "";
+    const baseObjective = (
       found[1] ??
       found[2] ??
       found[3] ??
       `Diagnóstico read-only del puente Kort/Founder ${found[4] ?? "en Alv3ga/kort-model"}`
     ).trim();
+    const objective =
+      rawTarget && !baseObjective.toLowerCase().includes(rawTarget.toLowerCase())
+        ? `${baseObjective} (${rawTarget})`
+        : baseObjective;
     return { kind: "mission-propose", objective };
   }
   if (/\bfounder\b|\btrabajo autorizado\b/i.test(text)) return { kind: "founder" };

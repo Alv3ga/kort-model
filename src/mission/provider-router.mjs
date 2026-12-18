@@ -34,6 +34,9 @@ export function selectMissionProvider(inventory, request = {}) {
   const requiredCapabilities = Array.isArray(request.requiredCapabilities)
     ? request.requiredCapabilities
     : [];
+  const preferredCapabilities = Array.isArray(request.preferredCapabilities)
+    ? request.preferredCapabilities
+    : [];
   const preferredProviderId = request.preferredProviderId ?? null;
   const requireLocalOnly = LOCAL_ONLY_SENSITIVITIES.has(sensitivity) || request.localOnly === true;
 
@@ -116,13 +119,22 @@ export function selectMissionProvider(inventory, request = {}) {
     };
   }
 
+  function specializationScore(provider) {
+    if (!preferredCapabilities.length) return 0;
+    const caps = new Set(Array.isArray(provider.capabilities) ? provider.capabilities : []);
+    return preferredCapabilities.filter((c) => caps.has(c)).length;
+  }
+
   eligible.sort((a, b) => {
     // Explicit preference only among already-eligible providers
     if (preferredProviderId) {
       if (a.id === preferredProviderId && b.id !== preferredProviderId) return -1;
       if (b.id === preferredProviderId && a.id !== preferredProviderId) return 1;
     }
-    // Quality & specialization first, then reliability, then lower cost, then latency
+    // Need-based specialization match first among eligible providers
+    const specDiff = specializationScore(b) - specializationScore(a);
+    if (specDiff !== 0) return specDiff;
+    // Quality & reliability next, then lower cost, then latency
     if ((b.qualityScore ?? 0) !== (a.qualityScore ?? 0)) {
       return (b.qualityScore ?? 0) - (a.qualityScore ?? 0);
     }
@@ -136,15 +148,27 @@ export function selectMissionProvider(inventory, request = {}) {
   });
 
   const winner = eligible[0];
+  const matchedSpec = preferredCapabilities.filter((c) =>
+    (winner.capabilities ?? []).includes(c)
+  );
+  const specNote = matchedSpec.length ? `, especialidad=${matchedSpec.join("+")}` : "";
   return {
     decision: "select",
     selected: winner,
-    reason: "highest_ranked_eligible_provider",
+    reason: matchedSpec.length
+      ? "need_specialized_eligible_provider"
+      : "highest_ranked_eligible_provider",
     explanation:
-      `Seleccionado '${winner.id}' (${winner.privacyClass}, coste incremental ${winner.incrementalCostEur} EUR, ` +
-      `calidad=${winner.qualityScore}, fiabilidad=${winner.reliabilityScore}) entre ${eligible.length} elegible(s) ` +
+      `Seleccionado '${winner.id}' (${winner.privacyClass}, coste incremental ${winner.incrementalCostEur} EUR` +
+      `${specNote}, calidad=${winner.qualityScore}, fiabilidad=${winner.reliabilityScore}) entre ${eligible.length} elegible(s) ` +
       `de ${providers.length} evaluados.`,
-    policy: { sensitivity, requireLocalOnly, maxIncrementalCostEur, requiredCapabilities },
+    policy: {
+      sensitivity,
+      requireLocalOnly,
+      maxIncrementalCostEur,
+      requiredCapabilities,
+      preferredCapabilities
+    },
     evaluated
   };
 }

@@ -37,6 +37,7 @@ export {
   formatKortMissionReport
 } from "./mission-orchestrator.mjs";
 export {
+  classifyMissionNeed,
   createKortMissionRuntime,
   resolveAuthorizedRepoRoot,
   summarizeMissionCard

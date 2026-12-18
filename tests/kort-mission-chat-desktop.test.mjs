@@ -14,7 +14,10 @@ import {
   AVAILABILITY,
   MISSION_STATE,
   PRIVACY_CLASS,
+  classifyMissionNeed,
   createKortMissionRuntime,
+  discoverProviderInventory,
+  selectMissionProvider,
   sha256Text
 } from "../src/mission/index.mjs";
 import { createKortLoopbackClient } from "../apps/desktop-windows/lib/kort-loopback-client.mjs";
@@ -255,4 +258,87 @@ test("[UNIT/MOCK] requireFolAuthority=true bloquea fail-closed si FOL no está d
   } finally {
     runtime.close();
   }
+});
+
+test("[UNIT/MOCK] Kort elige automáticamente según necesidad y hace fallback si un agente está agotado", async () => {
+  // 1. Probe cursor-agent parses Logged in without leaking email
+  const probed = await discoverProviderInventory({
+    which: async (bin) => (bin === "agent" ? "C:\\cursor-agent\\agent.cmd" : null),
+    pathExists: async (p) => p === "C:\\cursor-agent\\agent.cmd",
+    exec: async (_cmd, args) => {
+      if (args[0] === "--version") return { ok: true, exitCode: 0, stdout: "2026.12.15", stderr: "" };
+      if (args[0] === "status") {
+        return { ok: true, exitCode: 0, stdout: "✓ Logged in as private@example.com\n", stderr: "" };
+      }
+      return { ok: false, exitCode: 1, stdout: "", stderr: "" };
+    }
+  });
+  const cursorProv = probed.providers.find((p) => p.id === "cursor-agent");
+  assert.equal(cursorProv.availability, AVAILABILITY.AVAILABLE);
+  assert.equal(cursorProv.evidence.authState, "logged_in_cursor_plan");
+  assert.equal(JSON.stringify(cursorProv).includes("private@example.com"), false);
+
+  // 2. Pool with all 3 real verified providers
+  const pool = {
+    providers: [
+      {
+        id: "ollama-local",
+        privacyClass: PRIVACY_CLASS.LOCAL_ONLY,
+        availability: AVAILABILITY.AVAILABLE,
+        incrementalCostEur: 0,
+        quotaStatus: "local_hardware",
+        qualityScore: 68,
+        reliabilityScore: 90,
+        latencyScore: 85,
+        capabilities: ["local_chat", "private_analysis", "repo_diagnostic"]
+      },
+      {
+        id: "codex-cli",
+        privacyClass: PRIVACY_CLASS.EXTERNAL_AUTHORIZED,
+        availability: AVAILABILITY.AVAILABLE,
+        incrementalCostEur: 0,
+        quotaStatus: "included_plan",
+        qualityScore: 95,
+        reliabilityScore: 92,
+        latencyScore: 78,
+        capabilities: ["repo_diagnostic", "coding_agent", "security_audit", "architecture_diagnostic"]
+      },
+      {
+        id: "cursor-agent",
+        privacyClass: PRIVACY_CLASS.EXTERNAL_AUTHORIZED,
+        availability: AVAILABILITY.AVAILABLE,
+        incrementalCostEur: 0,
+        quotaStatus: "included_plan",
+        qualityScore: 92,
+        reliabilityScore: 88,
+        latencyScore: 82,
+        capabilities: ["repo_diagnostic", "coding_agent", "ui_build", "workspace_planning"]
+      }
+    ]
+  };
+
+  // Private/fiscal need -> always ollama-local
+  const privNeed = classifyMissionNeed("revisa mis facturas fiscales de este trimestre");
+  const privPick = selectMissionProvider(pool, privNeed);
+  assert.equal(privPick.selected.id, "ollama-local");
+
+  // UI/desktop need -> Kort picks cursor-agent automatically
+  const uiNeed = classifyMissionNeed("revisa la interfaz visual de la ventana de escritorio");
+  const uiPick = selectMissionProvider(pool, uiNeed);
+  assert.equal(uiPick.selected.id, "cursor-agent");
+
+  // Bridge/architecture diagnostic -> Kort picks codex-cli automatically
+  const archNeed = classifyMissionNeed("diagnostica el puente Kort/Founder en Alv3ga/kort-model");
+  const archPick = selectMissionProvider(pool, archNeed);
+  assert.equal(archPick.selected.id, "codex-cli");
+
+  // Fallback: if codex-cli is exhausted, Kort automatically picks cursor-agent!
+  const fallbackPool = {
+    providers: pool.providers.map((p) =>
+      p.id === "codex-cli" ? { ...p, availability: AVAILABILITY.EXHAUSTED, quotaStatus: "exhausted" } : p
+    )
+  };
+  const fallbackPick = selectMissionProvider(fallbackPool, archNeed);
+  assert.equal(fallbackPick.decision, "select");
+  assert.equal(fallbackPick.selected.id, "cursor-agent");
 });

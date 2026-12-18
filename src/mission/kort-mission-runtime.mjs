@@ -55,6 +55,14 @@ function buildMissionPrompt(objective) {
   ].join("\n");
 }
 
+function trimAtWordBoundary(text, maxLen = 260) {
+  const clean = String(text ?? "").trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(" ");
+  return `${(lastSpace > 80 ? slice.slice(0, lastSpace) : slice).trim()}…`;
+}
+
 async function extractExecutiveExcerpt(artifactPath) {
   if (!artifactPath) return "";
   try {
@@ -63,10 +71,70 @@ async function extractExecutiveExcerpt(artifactPath) {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l && !l.startsWith("#"));
-    return lines.slice(0, 2).join(" ").slice(0, 260);
+    return trimAtWordBoundary(lines.slice(0, 2).join(" "), 260);
   } catch {
     return "";
   }
+}
+
+/**
+ * Classifies mission privacy and specialization needs from natural user request
+ * so Kort selects the right provider automatically without forcing the user to pick CLIs.
+ */
+export function classifyMissionNeed(objective) {
+  const text = String(objective ?? "");
+  const isPrivate =
+    /\b(privad[oa]s?|personal(?:es)?|fiscal(?:es)?|patrimoni\w*|facturas?|irpf|iva|bancos?|bancari[oa]s?|iban|wealthos|renta|n[oó]minas?|correos?|gmail)\b/i.test(
+      text
+    );
+  if (isPrivate) {
+    return {
+      sensitivity: SENSITIVITY.PRIVATE_LOCAL,
+      externalAuthorized: false,
+      requiredCapabilities: ["private_analysis"],
+      preferredCapabilities: ["private_analysis"],
+      preferredProviderId: null,
+      needLabel: "privado_local"
+    };
+  }
+
+  let preferredProviderId = null;
+  if (/\b(cursor(?:\s+build)?|grok\s+build)\b/i.test(text)) {
+    preferredProviderId = "cursor-agent";
+  } else if (/\bcodex\b/i.test(text)) {
+    preferredProviderId = "codex-cli";
+  } else if (/\b(ollama|en local|solo local)\b/i.test(text)) {
+    preferredProviderId = "ollama-local";
+  }
+
+  const isUiOrPlan =
+    /\b(ui|ux|interfaz|ventana|escritorio|desktop|visual|animaci[oó]n|componente|dise[ñn]o|planifica)\b/i.test(
+      text
+    );
+  const isAuditOrBridge =
+    /\b(puente|founder|fol|auditor[ií]a|seguridad|arquitectura|fail-closed|contrato|diagn[oó]stic)\b/i.test(
+      text
+    );
+
+  if (isUiOrPlan && !isAuditOrBridge) {
+    return {
+      sensitivity: SENSITIVITY.PUBLIC_AUTHORIZED,
+      externalAuthorized: true,
+      requiredCapabilities: ["repo_diagnostic"],
+      preferredCapabilities: ["ui_build", "workspace_planning"],
+      preferredProviderId,
+      needLabel: "ui_escritorio"
+    };
+  }
+
+  return {
+    sensitivity: SENSITIVITY.PUBLIC_AUTHORIZED,
+    externalAuthorized: true,
+    requiredCapabilities: ["repo_diagnostic"],
+    preferredCapabilities: ["architecture_diagnostic", "security_audit"],
+    preferredProviderId,
+    needLabel: "diagnostico_arquitectura"
+  };
 }
 
 export function summarizeMissionCard(record, extra = {}) {
@@ -264,6 +332,7 @@ export async function createKortMissionRuntime(options = {}) {
       const orch = await ensureOrchestrator();
       const objective = String(objectiveText ?? "").trim()
         || "Diagnóstico read-only del puente Kort/Founder en Alv3ga/kort-model";
+      const need = classifyMissionNeed(objective);
       const inventory = options.inventory ?? (await discoverProviderInventory());
       lastInventory = inventory;
       const expiresAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
@@ -271,7 +340,7 @@ export async function createKortMissionRuntime(options = {}) {
       const { mission } = await orch.proposeMission({
         contractInput: {
           objective,
-          sensitivity: SENSITIVITY.PUBLIC_AUTHORIZED,
+          sensitivity: need.sensitivity,
           allowedTools: [
             "codex-cli:read-only-diagnostic",
             "cursor-agent:read-only-diagnostic",
@@ -298,9 +367,10 @@ export async function createKortMissionRuntime(options = {}) {
         },
         inventory,
         routingRequest: {
-          requiredCapabilities: ["repo_diagnostic"],
-          externalAuthorized: true,
-          preferredProviderId: options.preferredProviderId ?? null
+          requiredCapabilities: need.requiredCapabilities,
+          preferredCapabilities: need.preferredCapabilities,
+          externalAuthorized: need.externalAuthorized,
+          preferredProviderId: options.preferredProviderId ?? need.preferredProviderId ?? null
         }
       });
 
