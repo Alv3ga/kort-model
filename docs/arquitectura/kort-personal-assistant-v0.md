@@ -12,7 +12,7 @@ Módulo aislado en `src/personal-assistant/` que **reutiliza** el núcleo existe
 
 | Pieza | Descripción |
 |-------|-------------|
-| `oauth-config.mjs` | Scopes mínimos `gmail.readonly` + `gmail.compose`; `client_id` vía `KORT_GMAIL_CLIENT_ID` local; `autoSend: false` |
+| `oauth-config.mjs` | Scope mínimo `gmail.readonly`; `client_id` vía `KORT_GMAIL_CLIENT_ID` local; `autoSend: false` |
 | `classify.mjs` | Clasificación determinista personal/profesional, prioridad, categoría, importantes y respuestas pendientes |
 | `drafts.mjs` | Borradores **locales**; `blockRealSend()` bloquea envío |
 | `gmail-adapter.mjs` | Lectura desde `data/personal-assistant/gmail-fixtures.json` |

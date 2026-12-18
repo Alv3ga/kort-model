@@ -64,11 +64,28 @@ function monitorFixture() {
   ];
 }
 
-test("(a) Founder: cinco preguntas vía flujo conversacional unificado", async () => {
+test("(a) Founder: cinco preguntas vía controlador + puente unificado", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "kort-unified-founder-"));
   const memory = await openMemory(dir);
   const session = await openSession(dir);
   const founder = freshStatus();
+  const bridge = await createUnifiedAcerBridge();
+  const ctrl = createCompanionController({
+    companionOptions: { monitors: monitorFixture() },
+    unifiedBridge: bridge,
+    kortClient: {
+      async conversar(texto) {
+        const turn = await reply({
+          text: texto,
+          memory,
+          session,
+          founder,
+          now: Date.parse("2026-12-17T12:30:00+01:00")
+        });
+        return { fallo: turn.failed, texto: turn.text, receipt: turn.receipt };
+      }
+    }
+  });
   const prompts = [
     "¿Cómo van mis proyectos?",
     "¿Qué está bloqueado?",
@@ -77,16 +94,28 @@ test("(a) Founder: cinco preguntas vía flujo conversacional unificado", async (
     "¿Qué me recomiendas hacer ahora?"
   ];
   for (const text of prompts) {
-    const turn = await reply({ text, memory, session, founder, now: Date.parse("2026-12-17T12:30:00+01:00") });
-    assert.equal(turn.failed, false);
+    const r = await ctrl.sendQuickReply(text);
+    assert.equal(r.ok, true);
+    assert.equal(r.personal, undefined);
+    assert.equal(ctrl.companion.getState(), "conversacion");
+    const spoken = r.turn?.texto ?? r.texto;
     assert.match(
-      turn.text,
+      spoken,
       /evidencia|Me abstengo|Motivo:|compuerta|2026-12-17|autorización|AWAITING_AUTHORIZATION|acuse_pending/i
     );
-    if (turn.receipt) {
-      assert.ok(neverConfirmExecutionWithoutReceipt(turn.receipt));
+    if (r.turn?.receipt) {
+      assert.ok(neverConfirmExecutionWithoutReceipt(r.turn.receipt));
     }
+    ctrl.companion.dismissConversation();
+    while (ctrl.companion.getState() === "regreso") {
+      ctrl.tickMotion(80);
+    }
+    assert.equal(ctrl.companion.getState(), "reposo");
   }
+  const personalProbe = await ctrl.sendQuickReply("modo concentración");
+  assert.equal(personalProbe.personal, true);
+  assert.equal(personalProbe.resolved.intent, "set_mode");
+  assert.equal(bridge.personal.engine.getMode(), "focus");
   const projects = answerExperienceQuestion(EXPERIENCE_QUESTION.PROJECTS, founder, {
     now: Date.parse("2026-12-17T20:00:00+01:00")
   });
@@ -98,7 +127,12 @@ test("(a) Founder: cinco preguntas vía flujo conversacional unificado", async (
 
 test("(b) alertas personal → bocadillo respetando focus/rest/available", async () => {
   const bridge = await createUnifiedAcerBridge();
-  const companion = createDesktopCompanion({ monitors: monitorFixture() });
+  const ctrl = createCompanionController({
+    companionOptions: { monitors: monitorFixture(), notifications: { minIntervalMs: 0 } },
+    unifiedBridge: bridge,
+    flushIntervalMs: 0
+  });
+  const companion = ctrl.companion;
 
   const alert = { kind: "email", priority: "high", summary: "Demo fixture", sourceId: "t-1", progressive: true };
   const availN = formatDesktopNotification(alert, "available");
@@ -107,8 +141,8 @@ test("(b) alertas personal → bocadillo respetando focus/rest/available", async
   bridge.personal.engine.setMode("focus");
   const focusSnap = await bridge.personal.refresh();
   const focusFiltered = filterNotificationsForMode(focusSnap.notifications, "focus");
-  enqueuePersonalNotifications(companion, focusFiltered);
-  assert.ok(companion.notifications.size() >= 0);
+  const focusEnqueue = enqueuePersonalNotifications(companion, focusFiltered, { policy: bridge.enqueuePolicy });
+  assert.ok(focusEnqueue.enqueued >= 0);
 
   bridge.personal.engine.setMode("rest");
   const restItems = [
@@ -119,20 +153,35 @@ test("(b) alertas personal → bocadillo respetando focus/rest/available", async
   assert.equal(restOnly.length, 1);
   assert.equal(restOnly[0].alert.priority, "urgent");
 
-  const ctrl = createCompanionController({
-    companionOptions: { monitors: monitorFixture() },
-    unifiedBridge: bridge,
-    flushIntervalMs: 0
-  });
-  await ctrl.refreshPersonalAlerts();
+  assert.equal(companion.getState(), "reposo");
+  const refreshFocus = await ctrl.refreshPersonalAlerts();
+  assert.equal(refreshFocus.ok, true);
+  assert.equal(refreshFocus.mode, "rest");
+  const sizeAfterFirst = companion.notifications.size();
+
   bridge.personal.engine.setMode("available");
-  await ctrl.refreshPersonalAlerts();
-  const shown = ctrl.tryDisplayNextNotification(Date.now() + 60_000);
+  const refreshAvail = await ctrl.refreshPersonalAlerts();
+  assert.equal(refreshAvail.ok, true);
+  assert.equal(refreshAvail.mode, "available");
+  assert.ok(companion.notifications.size() >= sizeAfterFirst);
+  assert.ok(companion.notifications.size() <= 8);
+
+  const at = Date.now() + 60_000;
+  const shown = ctrl.tryDisplayNextNotification(at);
+  assert.ok(shown.displayed === true || shown.reason === "empty" || shown.display?.suppressed === true);
   if (shown.displayed) {
-    assert.equal(ctrl.companion.getState(), "notificacion");
-    const bubble = ctrl.companion.bubbles.active();
+    assert.equal(companion.getState(), "notificacion");
+    const bubble = companion.bubbles.active();
     assert.ok(bubble?.text);
+    assert.match(bubble.text, /Asistente personal|Conflicto|Demo fixture/i);
   }
+
+  const blocked = await ctrl.sendQuickReply("acepta el borrador");
+  assert.equal(blocked.personal, true);
+  assert.equal(blocked.blocked, true);
+  assert.equal(verifyActionReceipt(blocked.receipt), true);
+  assert.throws(() => assertExternalMutationAllowed(blocked.receipt));
+  assert.match(blocked.texto, /fail-closed|autorización humana/i);
 });
 
 test("(c) untrusted_data y bloqueo sin recibo verificable", async () => {
