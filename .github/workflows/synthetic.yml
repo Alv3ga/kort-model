@@ -11,8 +11,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node --test tests/*.test.mjs
+      - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
+      - run: node --check scripts/start-kort-acer-unificado.mjs
       - run: node scripts/demo-finance.mjs
       - run: node --check scripts/kort.mjs
       - run: node --check scripts/run_eval.mjs

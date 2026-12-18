@@ -9,6 +9,7 @@ export function createCompanionController(options = {}) {
   const now = options.now ?? (() => Date.now());
   const companion = options.companion ?? createDesktopCompanion(options.companionOptions ?? {});
   const kort = options.kortClient ?? null;
+  const unifiedBridge = options.unifiedBridge ?? null;
   const flushIntervalMs = options.flushIntervalMs ?? 30_000;
 
   let lastQueueFlush = -Infinity;
@@ -114,12 +115,24 @@ export function createCompanionController(options = {}) {
       if (shown.displayed) lastQueueFlush = at;
       return { flushed: shown.displayed, ...shown };
     },
+    async refreshPersonalAlerts() {
+      if (!unifiedBridge) return { ok: false, reason: "no_unified_bridge" };
+      const result = await unifiedBridge.refreshAndEnqueue(companion);
+      return { ok: true, ...result };
+    },
     async sendQuickReply(text) {
       const trimmed = String(text ?? "").trim();
       if (!trimmed) return { ok: false, reason: "empty" };
       companion.onUserAttention();
       const think = companion.beginThinking();
       if (!think.ok) return { ok: false, reason: "thinking_blocked", think };
+      if (unifiedBridge) {
+        const personalTurn = await unifiedBridge.handlePersonalDesktopText(trimmed);
+        if (personalTurn) {
+          companion.presentReply(personalTurn.texto);
+          return { ok: personalTurn.ok, personal: true, ...personalTurn };
+        }
+      }
       if (!kort) {
         const offline =
           "Servicio de conversación local no conectado. Arranca `node scripts/kort.mjs --serve` en este equipo.";

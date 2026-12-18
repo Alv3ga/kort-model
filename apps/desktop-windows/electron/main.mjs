@@ -9,6 +9,7 @@ import { createKortLoopbackClient } from "../lib/kort-loopback-client.mjs";
 import { createSettingsStore } from "../lib/persist-settings.mjs";
 import { computeInteractiveRegions, pointInRegions } from "../lib/placeholder-visual.mjs";
 import { DEFAULT_HOME_ANCHOR } from "../../../src/desktop-companion/constants.mjs";
+import { createUnifiedAcerBridge } from "../../../src/unified-acer-bridge.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../..");
@@ -17,6 +18,8 @@ const WINDOW_H = 320;
 
 let mainWindow = null;
 let controller = null;
+let unifiedBridge = null;
+let personalSyncTimer = null;
 let config = loadDesktopConfig();
 let clickThroughEnabled = config.clickThroughDefault;
 let returnHomeTimer = null;
@@ -104,6 +107,7 @@ async function initController() {
   const kortClient = credential
     ? createKortLoopbackClient({ baseUrl: config.kortBaseUrl, credential })
     : null;
+  unifiedBridge = await createUnifiedAcerBridge();
   controller = createCompanionController({
     companionOptions: {
       monitors,
@@ -111,8 +115,20 @@ async function initController() {
       bubbles: { prefersReducedMotion: config.reducedMotion },
     },
     kortClient,
+    unifiedBridge,
   });
   controller.companion.position.snapToHome();
+  await controller.refreshPersonalAlerts();
+  if (personalSyncTimer) clearInterval(personalSyncTimer);
+  personalSyncTimer = setInterval(async () => {
+    try {
+      await controller?.refreshPersonalAlerts();
+      controller?.tickProactiveQueue();
+      pushView();
+    } catch {
+      /* fixtures sintéticas — sin datos reales */
+    }
+  }, 60_000);
   syncWindowToCompanion();
 }
 
