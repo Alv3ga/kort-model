@@ -7,7 +7,8 @@ import {
   ensureKortServeSupervised,
   stopKortServeSupervisor,
 } from "../lib/kort-serve-supervisor.mjs";
-import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage } from "electron";
+import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net } from "electron";
+import { kortAssetRequestToFileUrl } from "../lib/kort-asset-protocol.mjs";
 import { TRAY_ICON_DATA_URL } from "./tray-icon.mjs";
 import { createCompanionController } from "../lib/companion-controller.mjs";
 import { loadDesktopConfig } from "../lib/desktop-config.mjs";
@@ -125,6 +126,7 @@ function pushView() {
       model: config.model,
       alwaysOnTop: config.alwaysOnTop,
       clickThrough: clickThroughEnabled,
+      reducedMotion: config.reducedMotion,
       language: uiLanguage,
       uiLabels: {
         placeholder: desktopUiString("desktop.ui.placeholder", uiLanguage),
@@ -551,8 +553,20 @@ app.on("second-instance", () => {
   showMainWindow();
 });
 
+function registerKortAssetProtocol() {
+  protocol.handle("kort-asset", async (request) => {
+    try {
+      const fileUrl = await kortAssetRequestToFileUrl(request.url);
+      return net.fetch(fileUrl);
+    } catch {
+      return new Response("Not Found", { status: 404, statusText: "Not Found" });
+    }
+  });
+}
+
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
+  registerKortAssetProtocol();
   registerIpc();
   if (app.isPackaged) {
     const supervised = await ensureKortServeSupervised(config, { execPath: process.execPath });

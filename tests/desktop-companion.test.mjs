@@ -266,6 +266,7 @@ test("todos los estados son alcanzables con secuencia válida", () => {
     reposo: ["reposo"],
     escucha: ["reposo", "escucha"],
     pensamiento: ["reposo", "escucha", "pensamiento"],
+    ejecucion: ["reposo", "escucha", "pensamiento", "ejecucion"],
     respuesta: ["reposo", "escucha", "pensamiento", "respuesta"],
     curiosidad: ["reposo", "curiosidad"],
     recepcion_documento: ["reposo", "escucha", "recepcion_documento"],

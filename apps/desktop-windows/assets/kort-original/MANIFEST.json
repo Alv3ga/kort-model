@@ -22,6 +22,13 @@
       "pixels": "96×110"
     },
     {
+      "id": "sprite_ejecucion",
+      "path": "sprites/ejecucion.png",
+      "format": "PNG RGBA",
+      "pixels": "96×110",
+      "notes": "Cadencia activa de trabajo; pendiente asset original hasta aprobación humana"
+    },
+    {
       "id": "sprite_respuesta",
       "path": "sprites/respuesta.png",
       "format": "PNG RGBA",

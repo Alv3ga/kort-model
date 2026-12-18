@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 48" fill="none" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="wall" x1="36" y1="8" x2="36" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#334155" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#0f172a" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="36" y1="0" x2="36" y2="22" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#64748b"/>
+      <stop offset="1" stop-color="#475569"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 18 -24 0 36 38)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5eead4" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M8 22L36 4l28 18v2H8v-2z" fill="url(#roof)" stroke="#94a3b8" stroke-width="1.2" stroke-linejoin="round"/>
+  <rect x="8" y="22" width="56" height="24" rx="4" fill="url(#wall)" stroke="#64748b" stroke-width="1.2"/>
+  <ellipse cx="36" cy="40" rx="22" ry="8" fill="url(#glow)"/>
+  <rect x="30" y="30" width="12" height="16" rx="2" fill="#1e293b" stroke="#5eead4" stroke-width="1" stroke-opacity="0.5"/>
+  <circle cx="40" cy="38" r="1.2" fill="#fbbf24" opacity="0.9"/>
+</svg>
