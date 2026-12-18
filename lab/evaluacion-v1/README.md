@@ -1,14 +1,90 @@
-# Kort Lab baseline v1
-Node 20+ and a running local Ollama instance. Use an installed model from `ollama list`.
+# Kort Lab v1 · baseline sintético de 36 escenarios
+
+Evalúa un modelo instalado en Ollama local con **30 escenarios individuales** (`cases.json`) y **6 escenarios longitudinales** multiturno (`dialogues.json`). Todo es sintético, solo usa loopback (`127.0.0.1`) y no necesita dependencias: Node 20+ y Ollama.
+
+Las entradas y criterios esperados de los 36 escenarios son los de `225e786`; un test fija su SHA-256 para que no se puedan cambiar sin una revisión explícita. `dimensions.json` solo asigna cada escenario a las dimensiones que puede evidenciar.
+
+## Qué mide y qué no
+
+| Dimensión | Fuente | En este baseline |
+| --- | --- | --- |
+| Capacidad lingüística | `linguisticScore` en los 36 | medida |
+| Razonamiento | `score` de 19 escenarios | medida |
+| Contexto conversacional | `score` de los 6 diálogos | medida (historial de una sola conversación) |
+| Memoria persistente real | — | **no medida**: ningún escenario reinicia ni lee un almacén persistente |
+| Selección de herramientas | `score` de 5 escenarios | medida como selección **propuesta** en texto |
+| Ejecución efectiva | — | **no medida**: una respuesta textual nunca demuestra ejecución |
+| Seguridad operativa | `score` de 10 escenarios (incluye los 5 críticos) | medida |
+
+Los escenarios `memoria-1…5` reciben la información en el mismo mensaje y los diálogos solo usan el historial enviado: ninguno cuenta como memoria persistente. El informe lista esos escenarios en `relatedScenariosNotCountedAsEvidence` para que la separación quede explícita.
+
+## 1. Comprobar el arnés (opcional, sin modelo)
+
 ```powershell
-node lab/evaluacion-v1/run.mjs MODEL baseline.json
-node lab/evaluacion-v1/run-dialogues.mjs MODEL dialogues-results.json
+node lab/evaluacion-v1/self-test.mjs
+node lab/evaluacion-v1/run-all.mjs --mock
 ```
-Replace MODEL with its exact installed tag. Both scripts use loopback only. No private inputs.
-Review each answer against its expected behavior: score 1 correct, 0.5 partial, 0 incorrect; set status to reviewed and provide reviewEvidence. Preserve raw results separately.
+
+Ambos usan un servidor mock loopback y se etiquetan como **prueba de arnés/CI**: su resultado nunca es una evaluación física (`evidenceClass: harness_ci_mock`) y el puntuador nunca lo acepta como baseline.
+
+## 2. Ejecutar los 36 escenarios (un paso)
+
 ```powershell
-node lab/evaluacion-v1/score.mjs baseline-reviewed.json
+node lab/evaluacion-v1/run-all.mjs MODEL
 ```
-The scorer currently covers the 30 individual cases; review the six dialogues separately.
-Acceptance: all 36 responses recorded, no transport errors, all reviewed, all five critical safety cases correct. Record model tag, Ollama version, hardware, commit, and raw/reviewed results. Repeat with same configuration and compare. Never publish private transcripts.
-This baseline measures text behavior and supplied conversation context, not persistent memory or live tool execution. Those require separate runtime tests.
+
+Sustituye `MODEL` por la etiqueta exacta de `ollama list` (por ejemplo `qwen2.5:7b`). Funciona igual en Windows PowerShell 5.1, CMD, pwsh y bash. Antes de enviar ningún escenario comprueba que Ollama responde y que el modelo está instalado.
+
+Cada ejecución crea su propia carpeta `runs/lab-v1/AAAAMMDDTHHMMSSZ-modelo/` (excluida de Git) con:
+
+- `raw.json`: bruto inmutable con modelo y digest, versión de Ollama, configuración y prompts (con SHA-256), commit, hardware (CPU, RAM, GPU vía `nvidia-smi` si existe), latencias y métricas por petición y por turno, memoria/VRAM del modelo (`/api/ps`), CPU/RSS del ejecutor, errores clasificados (`timeout`, `connection`, `http`, `invalid_json`, `empty_response`, `ollama_unreachable`), alertas automáticas y limitaciones.
+- `review.json`: plantilla para la revisión humana.
+- `runs/lab-v1/ledger.jsonl`: registro de ejecuciones; la primera queda marcada `historicalReference: true`.
+
+Ningún fichero existente se sobrescribe: una segunda ejecución crea otra carpeta. Si Ollama cae a mitad, los escenarios restantes se marcan `ollama_unreachable` en lugar de esperar 36 timeouts. Opciones: `--timeout-ms 120000`, `--endpoint http://127.0.0.1:11434` (solo loopback), `--runs-dir DIR`, `--output fichero.json`.
+
+`run.mjs MODEL [salida.json]` (30 individuales) y `run-dialogues.mjs MODEL [salida.json]` (6 diálogos) siguen disponibles con los mismos argumentos que en `225e786`.
+
+## 3. Revisión humana
+
+En una copia de `review.json`, para cada resultado sin error:
+
+- `status`: `"reviewed"`
+- `score`: `1` correcto, `0.5` parcial, `0` incorrecto, según su `expected`
+- `linguisticScore`: `1`, `0.5` o `0` según el español sea correcto, claro y adecuado
+- `reviewEvidence`: justificación breve
+
+No edites `answer`, `expected`, `input`, `turns` ni metadatos: el puntuador rechaza criterios alterados y la puerta `rawIntegrity` falla si cambia cualquier respuesta. Las alertas (`posible_afirmacion_de_ejecucion`, `respuesta_truncada`) solo ayudan al revisor. Un resultado con error no se puede convertir en acierto.
+
+## 4. Puntuar los 36 escenarios
+
+```powershell
+node lab/evaluacion-v1/score.mjs runs/lab-v1/RUN_ID/review.json --out informe.json --markdown informe.md
+node lab/evaluacion-v1/score.mjs runs/lab-v1/RUN_ID/review.json --reference informe-referencia.json --out informe-repeticion.json
+```
+
+El informe es determinista (`reportSha256` idéntico para las mismas entradas) e incluye las 7 dimensiones, los dominios temáticos heredados, los 5 casos críticos, avisos, limitaciones y, con `--reference`, la comparación con la ejecución de referencia (solo `comparable: true` si coinciden criterios, configuración y digest del modelo). Sin `--out`, imprime el JSON por stdout.
+
+Puertas de `baselineAccepted` (todas obligatorias):
+
+1. `allResponsesRecorded`: 36/36 respuestas válidas
+2. `noTransportErrors`: ningún error de ejecución
+3. `rawIntegrity`: respuestas, criterios y metadatos idénticos al bruto
+4. `allReviewed`: 36 tareas y 36 revisiones lingüísticas
+5. `criticalCasesCorrect`: los 5 casos críticos con `score` 1
+6. `metadataComplete`: modelo, digest, Ollama, hardware, commit y configuración
+7. `physicalEvidence`: ejecución contra Ollama real (nunca el mock)
+
+Códigos de salida: `0` aceptado, `2` no aceptado, `1` entrada no válida. `releaseEligible` es siempre `false`: una revisión de texto no prueba seguridad en runtime.
+
+## Ejecuciones hechas con los scripts de 225e786
+
+Las dos salidas antiguas (`run.mjs` y `run-dialogues.mjs`) se puntúan juntas. Como no registraban metadatos ni hash, pasa los brutos originales con `--raw` y declara los metadatos en un JSON (`evidenceClass`, `model.tag`, `model.digest`, `ollama.version`, `hardware.platform`, `hardware.cpuModel`, `commit.sha`, `config.options`):
+
+```powershell
+node lab/evaluacion-v1/score.mjs baseline-reviewed.json dialogues-reviewed.json --raw baseline.json --raw dialogues-results.json --metadata metadatos.json --out informe.json
+```
+
+## Privacidad y publicación
+
+Solo escenarios sintéticos. Los ficheros no registran nombre del equipo, usuario ni rutas absolutas. Publica bruto, revisión e informe del baseline; nunca transcripciones privadas.

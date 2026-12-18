@@ -25,3 +25,20 @@ jobs:
       - run: node scripts/harness.mjs
       - run: node scripts/eval-provider-contract.mjs
       - run: node scripts/benchmark-ollama-acer.mjs --mock --no-write
+      - name: Kort Lab v1 · 36 escenarios contra mock loopback (arnés, no evaluación física)
+        run: node lab/evaluacion-v1/run-all.mjs --mock --runs-dir ${{ runner.temp }}/kort-lab-mock
+
+  lab-windows:
+    name: Kort Lab v1 · Windows (arnés mock)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Pruebas del laboratorio en Windows PowerShell 5.1
+        shell: powershell
+        run: node lab/evaluacion-v1/self-test.mjs
+      - name: 36 escenarios contra mock loopback en CMD
+        shell: cmd
+        run: node lab/evaluacion-v1/run-all.mjs qwen2.5:7b --mock --runs-dir runs/ci-mock
