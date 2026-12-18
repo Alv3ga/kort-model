@@ -115,3 +115,48 @@ export async function createCalendarAdapter(options = {}) {
 
   return adapter;
 }
+
+/**
+ * @param {object} options
+ * @param {'fixture'|'live'} [options.mode]
+ */
+export async function createCalendarAdapterFromConfig(options = {}) {
+  if (options.mode === "live") {
+    const { createCalendarHttpReadonlyClient } = await import("./calendar-http-readonly.mjs");
+    const http = createCalendarHttpReadonlyClient(options);
+    return {
+      kind: "calendar",
+      mode: "live",
+      events: [],
+      timezone: "UTC",
+      async readSnapshot() {
+        return http.listUpcomingEvents(options.list ?? {});
+      },
+      filterByContext() {
+        return [];
+      },
+      getConflicts() {
+        return [];
+      },
+      getAvailability() {
+        return [];
+      },
+      proposeEvent(proposal) {
+        return adapterProposeLocalOnly(proposal);
+      },
+      proposeWorkBlock(block) {
+        return adapterProposeLocalOnly({ ...block, kind: "work_block", context: "professional" });
+      }
+    };
+  }
+  return createCalendarAdapter(options);
+}
+
+function adapterProposeLocalOnly(proposal) {
+  const receipt = createActionReceipt({
+    action: "calendar.insert",
+    payload: { proposal },
+    status: "proposed"
+  });
+  return { proposal: { ...proposal, id: randomUUID(), status: "local-proposal-only" }, receipt };
+}
