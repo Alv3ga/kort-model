@@ -221,7 +221,11 @@ test("[UNIT/MOCK] flujo conversacional completo Desktop -> Loopback -> Kort -> F
     );
 
     // 4. Verified summary persisted in Kort memory under namespace 'founder'
-    const memories = memory.list({ namespace: "founder" });
+    let memories = memory.list({ namespace: "founder" });
+    for (let i = 0; i < 20 && memories.length === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      memories = memory.list({ namespace: "founder" });
+    }
     assert.equal(memories.length, 1);
     assert.match(memories[0].valor, /thread_chat_e2e_01/);
   } finally {

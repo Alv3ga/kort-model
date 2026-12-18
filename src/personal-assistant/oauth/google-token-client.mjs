@@ -87,8 +87,9 @@ export function createGoogleTokenClient(options = {}) {
     if (!refresh?.refresh_token) {
       throw new Error("Sin refresh_token almacenado (fail-closed)");
     }
-    const id =
-      clientId ?? (await readJson(OAUTH_CREDENTIAL_KEYS.googleClientId))?.client_id ?? null;
+    const clientRecord = await readJson(OAUTH_CREDENTIAL_KEYS.googleClientId);
+    const id = clientId ?? clientRecord?.client_id ?? null;
+    const secret = clientSecret ?? clientRecord?.client_secret ?? null;
     if (!id) throw new Error("client_id ausente para refresh (fail-closed)");
     assertReadonlyGoogleScopes(refresh.scope ?? GOOGLE_OAUTH_SCOPES_MINIMAL.join(" "));
     if (!fetchImpl) throw new Error("fetch no disponible (fail-closed)");
@@ -98,7 +99,7 @@ export function createGoogleTokenClient(options = {}) {
       refresh_token: refresh.refresh_token,
       grant_type: "refresh_token"
     });
-    if (clientSecret) body.set("client_secret", clientSecret);
+    if (secret) body.set("client_secret", secret);
 
     let res;
     try {
