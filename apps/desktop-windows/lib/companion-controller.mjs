@@ -1,0 +1,177 @@
+import { createDesktopCompanion } from "../../../src/desktop-companion/index.mjs";
+import { isValidTransition } from "../../../src/desktop-companion/transitions.mjs";
+import { resolveAlertLevel } from "./progressive-alerts.mjs";
+
+/**
+ * Puente entre el motor desktop-companion, el cliente loopback de Kort y la UI.
+ */
+export function createCompanionController(options = {}) {
+  const now = options.now ?? (() => Date.now());
+  const companion = options.companion ?? createDesktopCompanion(options.companionOptions ?? {});
+  const kort = options.kortClient ?? null;
+  const unifiedBridge = options.unifiedBridge ?? null;
+  const flushIntervalMs = options.flushIntervalMs ?? 30_000;
+
+  let lastQueueFlush = -Infinity;
+
+  function pendingNotificationPeek() {
+    return companion.notifications.peek();
+  }
+
+  function buildView() {
+    const bubble = companion.bubbles.active();
+    const state = companion.getState();
+    return {
+      state,
+      visualIdentityStatus: companion.visualIdentityStatus,
+      position: companion.position.getPosition(),
+      homeAnchor: companion.position.getHomeAnchor(),
+      atHome: companion.position.isAtHome(),
+      bubble,
+      alertLevel: resolveAlertLevel({
+        state,
+        pendingNotification: pendingNotificationPeek(),
+        bubbleKind: bubble?.kind,
+      }),
+      notificationQueueSize: companion.notifications.size(),
+    };
+  }
+
+  return {
+    companion,
+    getView: buildView,
+    exportSnapshot() {
+      return { ...companion.exportSnapshot(), alertLevel: buildView().alertLevel };
+    },
+    onDragStart() {
+      companion.position.setDragging(true);
+      return { ok: true };
+    },
+    onDragDelta(dx, dy) {
+      if (!companion.position.isDragging()) return { ok: false, reason: "not_dragging" };
+      const pos = companion.position.moveBy(dx, dy);
+      return { ok: true, position: pos };
+    },
+    onDragEnd() {
+      companion.position.setDragging(false);
+      return { ok: true, position: companion.position.getPosition() };
+    },
+    returnHome() {
+      if (companion.position.isAtHome() && companion.getState() === "reposo") {
+        return { ok: true, already: true };
+      }
+      const state = companion.getState();
+      if (state === "conversacion" || state === "notificacion") {
+        companion.dismissConversation();
+      } else if (!isValidTransition(companion.getState(), "regreso")) {
+        companion.transition("escucha", { event: "return_home_prep" });
+        companion.transition("regreso", { event: "user_return_home" });
+      } else {
+        companion.transition("regreso", { event: "user_return_home" });
+      }
+      const tr = companion.getState() === "regreso" ? { ok: true } : { ok: false, reason: "regreso_failed" };
+      return { ok: tr.ok, transition: tr };
+    },
+    tickMotion(stepPx = 24) {
+      if (companion.getState() === "regreso") {
+        return companion.tickReturnHome({ stepPx });
+      }
+      if (companion.getState() === "reposo" && !companion.position.isAtHome()) {
+        const step = companion.position.stepReturnHome({
+          stepPx,
+          reducedMotion: companion.bubbles.prefersReducedMotion,
+        });
+        if (step.done) return { ok: true, ...step, transition: null };
+        return { ok: true, ...step, transition: null };
+      }
+      return { ok: false, reason: "not_in_regreso" };
+    },
+    tryDisplayNextNotification(at = now()) {
+      if (companion.getState() === "pensamiento") {
+        return { displayed: false, reason: "thinking_interrupt_blocked" };
+      }
+      const display = companion.notifications.popForDisplay(at);
+      if (!display) return { displayed: false, reason: "empty" };
+      if (display.suppressed) return { displayed: false, display };
+      const tr = companion.transition("notificacion", { event: `proactive:${display.item.id}` });
+      if (!tr.ok) return { displayed: false, transition: tr };
+      companion.bubbles.enqueue({
+        id: `notify-${display.item.id}`,
+        kind: "aviso",
+        text: display.item.title ? `${display.item.title}: ${display.item.body}` : display.item.body,
+        durationMs: companion.bubbles.prefersReducedMotion ? 5000 : 10_000,
+      });
+      return { displayed: true, item: display.item, transition: tr };
+    },
+    /** Procesa cola de avisos ya encolados (rate limit / anti-spam del motor). */
+    tickProactiveQueue(at = now()) {
+      if (companion.getState() === "pensamiento") {
+        return { flushed: false, reason: "thinking_interrupt_blocked" };
+      }
+      if (at - lastQueueFlush < flushIntervalMs && companion.getState() !== "reposo") {
+        return { flushed: false, reason: "interval" };
+      }
+      const shown = this.tryDisplayNextNotification(at);
+      if (shown.displayed) lastQueueFlush = at;
+      return { flushed: shown.displayed, ...shown };
+    },
+    async refreshPersonalAlerts() {
+      if (!unifiedBridge) return { ok: false, reason: "no_unified_bridge" };
+      const result = await unifiedBridge.refreshAndEnqueue(companion);
+      return { ok: true, ...result };
+    },
+    async sendQuickReply(text) {
+      const trimmed = String(text ?? "").trim();
+      if (!trimmed) return { ok: false, reason: "empty" };
+      companion.onUserAttention();
+      const think = companion.beginThinking();
+      if (!think.ok) return { ok: false, reason: "thinking_blocked", think };
+      if (unifiedBridge) {
+        const personalTurn = await unifiedBridge.handlePersonalDesktopText(trimmed);
+        if (personalTurn) {
+          const snoozeUntil = personalTurn.effect?.snoozeUntil;
+          if (typeof snoozeUntil === "number" && snoozeUntil > 0) {
+            companion.snoozeNotifications(snoozeUntil);
+          }
+          companion.presentReply(personalTurn.texto);
+          return { ok: personalTurn.ok, personal: true, ...personalTurn };
+        }
+      }
+      if (!kort) {
+        const offline =
+          "Servicio de conversación local no conectado. Arranca `node scripts/kort.mjs --serve` en este equipo.";
+        companion.presentReply(offline);
+        return { ok: true, offline: true, texto: offline };
+      }
+      let turn;
+      try {
+        turn = await kort.conversar(trimmed);
+      } catch {
+        const msg = "No he podido hablar con el núcleo local. Comprueba que el servicio loopback está activo.";
+        companion.presentReply(msg);
+        return { ok: false, reason: "kort_unreachable", texto: msg };
+      }
+      if (turn.fallo) {
+        companion.presentReply(turn.texto ?? "Consulta local fallida.");
+        return { ok: true, fallo: true, turn };
+      }
+      companion.presentReply(turn.texto);
+      return { ok: true, turn };
+    },
+    ingestHarnessEvent(event, at = now()) {
+      return companion.ingestHarnessEvent(event, at);
+    },
+    dismissUi() {
+      const state = companion.getState();
+      if (state === "conversacion") return companion.dismissConversation();
+      if (state === "notificacion") return companion.silenceNotifications(now() + 9_999_999);
+      return { ok: false, reason: "not_applicable", from: state };
+    },
+    silenceNotifications(untilMs) {
+      return companion.silenceNotifications(untilMs ?? now() + 60_000);
+    },
+    snoozeNotifications(untilMs) {
+      return companion.snoozeNotifications(untilMs ?? now() + 120_000);
+    },
+  };
+}

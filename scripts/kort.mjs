@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+import readline from "node:readline/promises";
+import { stdin, stdout } from "node:process";
+import os from "node:os";
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { createFinanceBrief, formatFinanceBrief } from "../src/finance-brief.mjs";
+import { loadFounderStatus, observationFreshness, readingFromRows } from "../src/founder-status.mjs";
+import { openMemory } from "../src/memory-store.mjs";
+import { createOllamaProvider, providerChat } from "../src/model-provider.mjs";
+import { openSession } from "../src/session.mjs";
+import { reply } from "../src/conversation.mjs";
+import { ensureCredential } from "../src/durable-file.mjs";
+import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
+import { presentTurn, startConversationServer } from "../src/local-server.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function argument(name, fallback) {
+  const index = process.argv.indexOf(name);
+  if (index < 0) return fallback;
+  const value = process.argv[index + 1];
+  if (!value || value.startsWith("--")) throw new Error(`Falta valor para ${name}`);
+  return value;
+}
+
+async function financeText() {
+  try {
+    const fixture = JSON.parse(await readFile(path.join(ROOT, "data/demo/finance-synthetic.json"), "utf8"));
+    return formatFinanceBrief(createFinanceBrief(fixture));
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
+  if (process.argv.includes("--help")) {
+    console.log(`Kort local
+
+node scripts/kort.mjs
+node scripts/kort.mjs --say "recuerda que prefiero entrenar los martes"
+node scripts/kort.mjs --say "estado de Founder"
+node scripts/kort.mjs --sample --no-model
+node scripts/kort.mjs --serve
+
+La memoria queda en el directorio --home (por defecto el perfil del usuario).
+Ollama solo se consulta en 127.0.0.1:11434.
+Founder se lee en solo lectura desde --founder-observer o KORT_OBSERVER, sin copiar el archivo.
+Si falta, está obsoleto o no se puede leer, la respuesta lo dice y no afirma ejecución.
+Sin almacén seguro no se crea un perfil nuevo en texto claro. Un perfil ya existente no se migra.
+--sintetico exige un --home distinto del perfil privado y no usa la clave del sistema.
+--serve escucha solo en 127.0.0.1, crea una credencial local que no se imprime y no abre otra interfaz.
+Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el navegador no detiene el servicio.`);
+    return;
+  }
+
+  const privateHome = path.join(os.homedir(), ".kort-local");
+  const homeArgument = argument("--home", "");
+  const synthetic = process.argv.includes("--sintetico");
+  if (synthetic && (!homeArgument || path.resolve(homeArgument) === path.resolve(privateHome))) {
+    throw new Error("El modo sintético exige un --home distinto del perfil privado.");
+  }
+  const home = path.resolve(homeArgument || privateHome);
+  const model = argument("--model", "qwen3.5:4b");
+  const sample = process.argv.includes("--sample");
+  const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");
+  const configuredObserver = process.env.KORT_OBSERVER || "";
+  if (/[\r\n]/.test(configuredObserver)) throw new Error("La ruta del observador no es válida");
+  const observer = argument("--founder-observer", configuredObserver);
+  const say = argument("--say", "");
+  const port = Number(argument("--port", "8794"));
+  const json = process.argv.includes("--json");
+  const modelProvider = process.argv.includes("--no-model") ? null : createOllamaProvider({ model });
+  const chat = providerChat(modelProvider);
+  const seal = synthetic ? await prepareSyntheticProfile(home) : await prepareProfile(home);
+  const memory = await openMemory(home, { seal });
+  const session = await openSession(home, { seal });
+  const finances = await financeText();
+  let deliveredObserver = null;
+  const loadFounder = () => {
+    if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
+    if (deliveredObserver) {
+      return Promise.resolve({
+        ...deliveredObserver,
+        freshness: observationFreshness(deliveredObserver.observedAt, Date.now())
+      });
+    }
+    return loadFounderStatus({ observerPath: observer || undefined });
+  };
+  function acceptObserver(rows) {
+    deliveredObserver = readingFromRows(rows);
+    return {
+      ok: true,
+      fuente: deliveredObserver.source,
+      frescura: observationFreshness(deliveredObserver.observedAt, Date.now())
+    };
+  }
+
+  async function turn(text) {
+    const result = await reply({ text, memory, session, loadFounder, financeText: finances, chat });
+    if (json) console.log(JSON.stringify(presentTurn(result)));
+    else {
+      console.log(result.text);
+      if (result.receipt) console.log(`Recibo: ${result.receipt.estado} · ${result.receipt.accion}`);
+    }
+    return result;
+  }
+
+  if (process.argv.includes("--serve")) {
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Puerto no válido");
+    const credential = await ensureCredential(home);
+    const server = await startConversationServer({
+      port,
+      credential,
+      handle: {
+        exportMemory: async () => memory.exportAll(),
+        recentSession: async () => ({
+          mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
+        }),
+        acceptObserver,
+        turn: (text) => reply({ text, memory, session, loadFounder, financeText: finances, chat })
+      }
+    });
+    const address = server.address();
+    console.log(`Conversación local en http://127.0.0.1:${address.port}`);
+    console.log("Credencial local preparada en el perfil. El valor no se muestra.");
+    return;
+  }
+
+  if (say) {
+    const result = await turn(say);
+    if (result.failed) process.exitCode = 1;
+    return;
+  }
+
+  console.log(`Kort local · ${model} · memoria en ${home}`);
+  console.log("El modelo no ejecuta acciones. Escribe salir para terminar.");
+  const rl = readline.createInterface({ input: stdin, output: stdout });
+  try {
+    while (true) {
+      const text = (await rl.question("> ")).trim();
+      if (!text) continue;
+      if (/^(?:salir|exit|quit)$/i.test(text)) break;
+      await turn(text);
+    }
+  } finally {
+    rl.close();
+  }
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

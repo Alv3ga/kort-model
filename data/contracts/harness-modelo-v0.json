@@ -1,0 +1,21 @@
+{
+  "proveedor": {
+    "descripcion": "Interfaz sustituible entre el núcleo de Kort y un modelo local (Ollama/Qwen u otro adaptador).",
+    "metodos": ["complete(messages) -> string"],
+    "propiedades": ["id", "kind", "endpoint"],
+    "restricciones": [
+      "Solo destinos loopback HTTP en 127.0.0.1:11434 para Ollama.",
+      "Los errores de red no confirman recibos ni mutan memoria.",
+      "La identidad de Kort vive en conversation.mjs y memoria-store.mjs, no en el proveedor."
+    ]
+  },
+  "nucleo": {
+    "memoria": "memoria.json fuera del repositorio, recibos solicitada|confirmada|fallida",
+    "founder": "solo lectura; abstención explícita si source unavailable/ausente/ilegible",
+    "recibos": "transitionReceipt impide confirmar avisar|correo|proponer"
+  },
+  "evaluacion": {
+    "determinista": "data/eval/harness-v0.jsonl + node scripts/harness.mjs",
+    "live_opcional": "data/eval/kort-contract-live-v0.jsonl + node scripts/eval-provider-contract.mjs --live"
+  }
+}

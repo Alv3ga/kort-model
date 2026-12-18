@@ -11,6 +11,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node --test tests/finance-brief.test.mjs
+      - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
+      - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
+      - run: node --check scripts/start-kort-acer-unificado.mjs
+      - run: node --check scripts/start-kort-desktop-windows.mjs
+      - run: node apps/desktop-windows/scripts/prepare-portable.mjs
       - run: node scripts/demo-finance.mjs
+      - run: node --check scripts/kort.mjs
       - run: node --check scripts/run_eval.mjs
+      - run: node --check scripts/harness.mjs
+      - run: node --check scripts/eval-provider-contract.mjs
+      - run: node --check scripts/benchmark-ollama-acer.mjs
+      - run: node scripts/harness.mjs
+      - run: node scripts/eval-provider-contract.mjs
+      - run: node scripts/benchmark-ollama-acer.mjs --mock --no-write

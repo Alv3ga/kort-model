@@ -1,0 +1,46 @@
+{
+  "puente": {
+    "descripcion": "Capa bidireccional desacoplada: Kort lee Founder en solo lectura y prepara borradores; Founder ejecuta.",
+    "lectura": ["consultProjects", "blockersFromStatus", "recommendPriorities"],
+    "escritura": [],
+    "borradores": {
+      "schema": "founder-delegation-draft-v0",
+      "dispatch": false,
+      "requiresHumanApproval": true
+    }
+  },
+  "estadosProyecto": [
+    "ausente",
+    "desactualizado",
+    "sin_trabajo_autorizado",
+    "esperando_autorizacion",
+    "en_curso",
+    "terminado"
+  ],
+  "codigosRegistro": [
+    "UNKNOWN",
+    "NO_AUTHORIZED_WORK",
+    "AWAITING_AUTHORIZATION",
+    "AUTHORIZED_ACTIVE",
+    "WORK_COMPLETED",
+    "BLOCKED",
+    "CHECKS_FAILED",
+    "CORRUPT"
+  ],
+  "estadosAcuse": ["UNKNOWN", "NONE", "PENDING", "CONFIRMED", "EXPIRED"],
+  "bloqueos": [
+    "datos_ausentes",
+    "datos_desactualizados",
+    "estado_corrupto",
+    "compuerta_humana",
+    "acuse_pendiente",
+    "acuse_expirado",
+    "checks_fallidos",
+    "tarea_bloqueada"
+  ],
+  "fuentes": {
+    "observador": "SQLite local en solo lectura (founder-status.mjs)",
+    "snapshot": "JSON local opcional",
+    "sample": "Muestra sintética del repositorio"
+  }
+}

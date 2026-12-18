@@ -25,6 +25,18 @@ node scripts/demo-finance.mjs --model qwen3.5:4b
 
 The demo uses only `data/demo/finance-synthetic.json`. It computes integer cents and shows each amount's source. The optional model calls local Ollama at `127.0.0.1`; its text is a draft. A conservative gate hides drafts with figures absent from the verified brief. **This gate does not validate causality, natural language, OS privacy or every number format. It is not a basis for real financial data or advice.**
 
+The local conversation (`scripts/kort.mjs`) stores memory with a receipt, answers this demo's finance brief from code, and reads the local Founder history without writing to it. The path is `--founder-observer` or `KORT_OBSERVER`; otherwise the default local path is used. The file is validated, opened read-only and never copied. If it is missing, Kort says the local observer is not there. If it cannot be read, Kort says so. If the observation is older than two hours, Kort says the register is stale. None of these readings claims a process is running or consults GitHub.
+
+Deletion is logical. On Windows a new profile encrypts the JSON and wraps the key with the system store. If that store or the key is unavailable, a new profile is not created in plaintext. An existing profile is not converted, migrated or deleted. `--sintetico` requires a `--home` other than the private profile, uses a test key and does not touch the system key. Conversation requires a credential that stays in the profile. It does not create reminders or connect accounts. Do not use real data: history keeps the values.
+
+From the existing desktop access, open Kort and leave its console. Closing only the browser does not stop the service. Closing that console does. Do not close unrelated programs.
+
+The existing desktop client is the reader of the observer. It delivers that reading to the conversation service over loopback, without copying the file or opening another store. If that delivery does not arrive, the service tries the explicit path. If it cannot see that either, it says the local observer is not there.
+
+Memory and the session do not store the model name. Changing `--model` does not rewrite them. After reopening, the next turn sees the previous ones. `scripts/harness.mjs` scores those contracts without a model; Qwen is used only when asked separately. A local application integrates through `data/contracts/aplicacion-local-v0.json`: it supplies read-only facts and does not create another memory. The fictional finance brief is the first case.
+
+A draft prepared in conversation is a local contract, not a dispatch. The receipt stays `proponer` and `fallida`, and it cannot become `confirmada`. A future integration with the existing Director could read that contract only after separate authorization and governed-execution evidence. This version does not send the draft, open a job or add another orchestrator.
+
 In one local development run, `qwen3.5:4b` divided several amounts by ten; the gate blocked the draft. This is an observation, not a model benchmark.
 
 ## Work method and investment cap

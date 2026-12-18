@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "nombre": "aplicacion-local",
+  "lectura": "solo-lectura",
+  "memoria": "Kort conserva la única memoria. La aplicación no abre otro almacén ni copia sus datos al repositorio.",
+  "entrega": ["id", "origen", "hechos"],
+  "hecho": ["id", "etiqueta", "origen"],
+  "modelo": "intercambiable; cambiarlo no reescribe la memoria ni la sesión",
+  "borrador": "Un texto del modelo o una propuesta de trabajo es un contrato local, no un despacho.",
+  "prohibido": ["despachar un trabajo", "escribir en la aplicación", "confirmar una acción sin herramienta", "copiar datos reales al repositorio"]
+}

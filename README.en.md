@@ -4,7 +4,7 @@
 
 **A free, open personal assistant that remembers what you choose, helps with everyday tasks, and runs on a computer and phone without depending on an AI service.** Designed in Spanish, with an initial English translation awaiting human review.
 
-**Status — 15 December 2026:** experimental. This repository contains a vision, evaluation criteria and tests. There is no finished app, encrypted sync or Kort-trained model yet. We do not advertise unbuilt features.
+**Status — 17 December 2026:** experimental. A local conversation prototype stores memory in the user profile and can read the local Founder observer. There is still no finished app, encrypted sync or Kort-trained model.
 
 ## Who it is for
 
@@ -38,7 +38,22 @@ ollama pull qwen3.5:4b
 node scripts/run_eval.mjs --model qwen3.5:4b
 ```
 
-The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses [synthetic assistant questions](data/eval/asistente_v0.jsonl). Use the [scoring guide](docs/evaluacion.en.md). The separate cultural pilot is `data/eval/piloto_es.jsonl` and can be selected with `--input`. A tiny exploratory comparison appears in [related projects](docs/alternativas.md); full evaluation and real mobile tests remain to be done.
+The runner only calls `127.0.0.1:11434`, writes to gitignored `runs/`, and uses [synthetic assistant questions](data/eval/asistente_v0.jsonl). Use the [scoring guide](docs/evaluacion.en.md). The separate cultural pilot is `data/eval/piloto_es.jsonl` and can be selected with `--input`. A tiny exploratory comparison appears in [related projects](docs/alternativas.md); full evaluation and real mobile tests remain to be done. `run_eval.mjs` measures the model without the prototype memory.
+
+## Local conversation
+
+```bash
+node --test tests/memory-store.test.mjs tests/founder-status.test.mjs tests/conversation.test.mjs tests/ollama-client.test.mjs
+node scripts/kort.mjs --say "recuerda que prefiero entrenar los martes"
+node scripts/kort.mjs --say "enséñame lo que has guardado"
+node scripts/kort.mjs --say "estado de Founder"
+node scripts/kort.mjs
+node scripts/kort.mjs --serve
+```
+
+Memory and the session stay in the user profile (`.kort-local`), outside the repository. The public contract is `data/contracts/memoria-v0.json`: id, origin, date, value, status and version, plus a receipt that is `solicitada`, `confirmada` or `fallida`. Saves, corrections and deletions are confirmed only after they are written. A reminder or email without a tool stays failed. Deletion is logical: the memory leaves the active list, while the history and receipts keep the value. On Windows, a new profile encrypts those JSON files with AES-256-GCM and keeps the key outside the file, wrapped by the system store. An existing plaintext profile is not converted, migrated or deleted. If there is no secure store, a new profile is not created in plaintext. Deletion remains logical. Do not store real data: deletion does not remove history. A pending decision shows the observed time and does not execute anything. Asking for a draft leaves a failed receipt that cannot be confirmed and does not start Founder. That draft is a local contract, not a dispatch to the Director. A second process cannot write the same profile: if the process holding the lock is gone, the next start recovers it and keeps the receipts. `--serve` listens only on `127.0.0.1:8794`, creates a local credential that is neither printed nor published, and requires that credential, the loopback host and `Content-Type: application/json` to converse or export. It does not open a second panel or accept another origin. When Ollama answers on `127.0.0.1:11434`, the model only drafts text. Founder status receives the reading from the existing client and does not copy the file. If that reading does not arrive, it uses `--founder-observer`, `KORT_OBSERVER` or the default local path, read-only. It does not call GitHub. If the file is missing, Kort says the local observer is not there. If it cannot be read, Kort says so. If the observation is older than two hours, Kort says the register is stale. A register entry does not mean the computer is on or a process is running. `--sintetico` requires a `--home` other than the private profile and does not use the system key. `--sample` uses `data/demo/founder-status.json`. To use it, open the existing desktop access and leave its console: closing only the browser does not stop the service; closing that console does. Do not close unrelated programs.
+
+This prototype keeps the local-lab contract: loopback only, model text as a draft, deterministic control of memory and authorization, and abstention when evidence is missing. It does not copy private data or enable the benchmark thermal cutoff.
 
 ## Current pilot
 
