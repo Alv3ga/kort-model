@@ -9,9 +9,12 @@
   </head>
   <body>
     <div id="app" class="app" data-testid="kort-desktop-root">
-      <div id="casita" class="casita" aria-hidden="true"></div>
+      <div id="casita" class="casita" aria-hidden="true">
+        <img class="casita-art" src="../assets/companion-v1/casita.svg" alt="" decoding="async" />
+      </div>
       <h2 class="sr-only">Kort — compañero de escritorio</h2>
       <div id="bubble" class="bubble hidden" hidden aria-live="polite">
+        <div class="mission-progress" role="status" aria-live="polite" aria-hidden="true"></div>
         <p id="bubble-text" class="bubble-text"></p>
         <div id="mission-actions" class="mission-actions hidden" hidden>
           <button type="button" id="mission-approve" class="mission-btn approve">Autorizar misión</button>
@@ -27,10 +30,10 @@
       <button type="button" id="silent-toggle" class="silent-toggle" aria-pressed="false" title="Modo silencioso">🔕</button>
       <div id="alert-chip" class="alert-chip discreto" title="Nivel de aviso">●</div>
       <div id="avatar" class="avatar provisional" role="img" aria-label="Kort">
-        <img id="avatar-sprite" class="avatar-sprite hidden" alt="" />
-        <div class="avatar-body"></div>
-        <div class="avatar-face"></div>
-        <span id="avatar-tag" class="avatar-tag">PLACEHOLDER</span>
+        <div class="avatar-glow" aria-hidden="true"></div>
+        <div class="avatar-listen-ring" aria-hidden="true"></div>
+        <img id="avatar-sprite" class="avatar-sprite" src="../assets/companion-v1/avatar-reposo.svg" alt="" decoding="async" />
+        <p id="avatar-tag" class="avatar-tag">COMPANION V1</p>
       </div>
       <div class="drag-hint" id="state-label">reposo</div>
     </div>

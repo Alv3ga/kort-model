@@ -12,6 +12,7 @@ test("adaptador avatar: sin sprites originales → fallback provisional trazable
   assert.equal(bundle.tier, "provisional_fallback");
   assert.ok(bundle.avatarAssetTrace.length >= 1);
   assert.ok(bundle.avatarAssetTrace.some((t) => t.kind === "original_missing"));
+  assert.ok(bundle.companionV1?.complete);
   assert.equal(spriteIdForCompanionState("regreso"), "sprite_retirada_sheet");
 });
 
