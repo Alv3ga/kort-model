@@ -16,12 +16,14 @@ import { createSettingsStore } from "../lib/persist-settings.mjs";
 import { computeInteractiveRegions, pointInRegions } from "../lib/placeholder-visual.mjs";
 import { resolveAvatarAssetBundle, spriteIdForCompanionState } from "../lib/avatar-assets.mjs";
 import { createVoiceDesktopBridge } from "../lib/voice-desktop-bridge.mjs";
+import { desktopUiString, trayLanguageLabels } from "../lib/i18n-ui.mjs";
 import {
   computeWindowPlacement,
   DESKTOP_WINDOW_SIZE,
 } from "../lib/window-geometry.mjs";
 
 const { resolveMonitorWorkArea } = await importKort("src/desktop-companion/position.mjs");
+const { resolveLanguage } = await importKort("src/i18n/index.mjs");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = getKortRuntimeRoot();
@@ -43,6 +45,8 @@ let voiceBridge = null;
 let appQuitting = false;
 /** @type {import("node:child_process").ChildProcess | null} */
 let kortServeChild = null;
+let companionSettingsStore = null;
+let uiLanguage = "es";
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -120,6 +124,12 @@ function pushView() {
       model: config.model,
       alwaysOnTop: config.alwaysOnTop,
       clickThrough: clickThroughEnabled,
+      language: uiLanguage,
+      uiLabels: {
+        placeholder: desktopUiString("desktop.ui.placeholder", uiLanguage),
+        send: desktopUiString("desktop.ui.send", uiLanguage),
+        more: desktopUiString("desktop.ui.more", uiLanguage),
+      },
     },
   });
 }
@@ -160,7 +170,7 @@ async function initController() {
   const { DEFAULT_HOME_ANCHOR } = await importKort("src/desktop-companion/constants.mjs");
   const { createUnifiedAcerBridge } = await importKort("src/unified-acer-bridge.mjs");
 
-  const store = createSettingsStore({
+  companionSettingsStore = createSettingsStore({
     read: async () => {
       const p = path.join(app.getPath("userData"), "companion-settings.json");
       try {
@@ -178,6 +188,8 @@ async function initController() {
       );
     },
   });
+  const store = companionSettingsStore;
+  uiLanguage = resolveLanguage(await store.getLanguage("es"));
   const homeAnchor = await store.getHomeAnchor(DEFAULT_HOME_ANCHOR);
   const monitors = monitorsFromElectron();
   const credential = await readKortCredential();
@@ -195,6 +207,9 @@ async function initController() {
     },
     kortClient,
     unifiedBridge,
+    getLanguage: () => uiLanguage,
+    onBeforeSend: () => pushView(),
+    onAfterSend: () => pushView(),
   });
   controller.companion.position.snapToHome();
   voiceBridge = createVoiceDesktopBridge({ useMocks: true });
@@ -295,11 +310,33 @@ function userReturnHomeFromShell() {
   return r;
 }
 
+async function setUiLanguage(code) {
+  uiLanguage = resolveLanguage(code);
+  if (companionSettingsStore) await companionSettingsStore.setLanguage(uiLanguage);
+  if (tray) {
+    tray.setToolTip(desktopUiString("desktop.tray.title", uiLanguage));
+    tray.setContextMenu(buildTrayMenu());
+  }
+  pushView();
+}
+
 function buildTrayMenu() {
+  const languageSubmenu = trayLanguageLabels().map((entry) => ({
+    label: entry.label,
+    type: "radio",
+    checked: entry.code === uiLanguage,
+    click: () => {
+      void setUiLanguage(entry.code);
+    },
+  }));
   return Menu.buildFromTemplate([
     { label: "Mostrar Kort", click: () => showMainWindow() },
     { label: "Ocultar", click: () => hideMainWindow() },
     { label: "Regresar a casa", click: () => userReturnHomeFromShell() },
+    {
+      label: desktopUiString("desktop.settings.language", uiLanguage),
+      submenu: languageSubmenu,
+    },
     { type: "separator" },
     {
       label: "Salir",
@@ -315,7 +352,7 @@ function ensureTray() {
   if (!config.trayEnabled || tray) return;
   const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
   tray = new Tray(icon);
-  tray.setToolTip("Kort (PLACEHOLDER — v0)");
+  tray.setToolTip(desktopUiString("desktop.tray.title", uiLanguage));
   tray.setContextMenu(buildTrayMenu());
   tray.on("double-click", () => showMainWindow());
 }
@@ -387,10 +424,19 @@ function registerIpc() {
   });
   ipcMain.handle("kort:sendMessage", async (event, text) => {
     assertTrustedIpcSender(event);
+    if (controller?.isSendInFlight?.()) {
+      return { ok: false, reason: "send_in_flight" };
+    }
+    pushView();
     const r = await controller?.sendQuickReply(text);
     syncWindowToCompanion();
     pushView();
     return r;
+  });
+  ipcMain.handle("kort:setLanguage", async (event, code) => {
+    assertTrustedIpcSender(event);
+    await setUiLanguage(code);
+    return uiLanguage;
   });
   ipcMain.handle("kort:dismiss", (event) => {
     assertTrustedIpcSender(event);

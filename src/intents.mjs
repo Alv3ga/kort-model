@@ -1,4 +1,14 @@
-import { FINANCE_PATTERNS, LIST_PATTERNS, REMEMBER_PATTERNS } from "./i18n/intent-patterns.mjs";
+import {
+  FINANCE_PATTERNS,
+  FORGET_PATTERNS,
+  LIST_PATTERNS,
+  PURGE_PATTERNS,
+  REMEMBER_PATTERNS,
+  RULE_FORGET_PATTERNS,
+  RULE_LEARN_PATTERNS,
+  RULE_LIST_PATTERNS,
+  RULE_PURGE_PATTERNS
+} from "./i18n/intent-patterns.mjs";
 
 function match(text, pattern) {
   return text.match(pattern);
@@ -22,13 +32,28 @@ export function interpret(input) {
   for (const pattern of LIST_PATTERNS) {
     if (pattern.test(text)) return { kind: "list" };
   }
-  if (/^exporta(?:r)?(?: la)? memoria$/i.test(text)) return { kind: "export" };
+  if (/^exporta(?:r)?(?: la)? memoria$/i.test(text) || /^export (?:my )?memory$/i.test(text)) {
+    return { kind: "export" };
+  }
 
-  found = match(text, /^(?:borra|olvida|elimina)\s+(?:el\s+)?recuerdo\s+(.+)$/i);
+  found = matchAny(text, FORGET_PATTERNS);
   if (found) return { kind: "forget", ref: found[1].trim() };
 
-  found = match(text, /^(?:purga|destruye(?: los)? datos de)\s+(?:el\s+)?recuerdo\s+(.+)$/i);
+  found = matchAny(text, PURGE_PATTERNS);
   if (found) return { kind: "purge", ref: found[1].trim() };
+
+  found = matchAny(text, RULE_LEARN_PATTERNS);
+  if (found) return { kind: "rule-learn", trigger: found[1].trim(), instruction: found[2].trim() };
+
+  for (const pattern of RULE_LIST_PATTERNS) {
+    if (pattern.test(text)) return { kind: "rule-list" };
+  }
+
+  found = matchAny(text, RULE_FORGET_PATTERNS);
+  if (found) return { kind: "rule-forget", ref: found[1].trim() };
+
+  found = matchAny(text, RULE_PURGE_PATTERNS);
+  if (found) return { kind: "rule-purge", ref: found[1].trim() };
 
   found = match(text, /^corrige\s+(?:el\s+)?recuerdo\s+(\S+)\s+(?:a|por|:)\s+(.+)$/i);
   if (found) return { kind: "correct", id: found[1], value: found[2].trim() };

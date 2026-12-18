@@ -29,12 +29,20 @@ function chunkText(text) {
  */
 export async function createLocalHybridRag(options = {}) {
   const authorizedRoots = options.authorizedRoots ?? [];
-  const index = await createHybridFtsIndex({ dbPath: options.dbPath });
+  const index = await createHybridFtsIndex({
+    dbPath: options.dbPath,
+    vectorsJsonPath: options.vectorsJsonPath
+  });
   const embedder = createOllamaEmbeddingClient(options.ollama ?? {});
   /** @type {Map<string, number[]>} */
   const vectors = new Map();
   /** @type {Map<string, { namespace: string, filePath: string, lang: string, page: number, section: string, body: string }>} */
   const chunkMeta = new Map();
+
+  for (const row of await index.loadPersistedVectors()) {
+    chunkMeta.set(row.chunkId, row.meta);
+    vectors.set(row.chunkId, row.vector);
+  }
 
   async function ingestFile(userPath, namespace, ingestOpts = {}) {
     assertDomainId(namespace);
@@ -48,6 +56,14 @@ export async function createLocalHybridRag(options = {}) {
       const id = randomUUID();
       const page = pages[0]?.page ?? 1;
       const section = pages[0]?.section ?? `chunk-${i}`;
+      const meta = {
+        namespace,
+        filePath: absolute,
+        lang,
+        page,
+        section,
+        body: parts[i]
+      };
       await index.ingestChunk({
         id,
         namespace,
@@ -57,16 +73,12 @@ export async function createLocalHybridRag(options = {}) {
         section,
         body: parts[i]
       });
-      chunkMeta.set(id, {
-        namespace,
-        filePath: absolute,
-        lang,
-        page,
-        section,
-        body: parts[i]
-      });
+      chunkMeta.set(id, meta);
       const vec = await embedder.embed(parts[i]);
-      if (vec) vectors.set(id, vec);
+      if (vec) {
+        vectors.set(id, vec);
+        await index.persistVector(id, meta, vec);
+      }
       ingested.push({ id, lang, file: absolute, page, section });
     }
     const receiptPayload = { action: "rag.ingest", file: absolute, namespace, chunks: ingested.length };
@@ -124,9 +136,9 @@ export async function createLocalHybridRag(options = {}) {
     const fused =
       qVec && semanticHits.length
         ? reciprocalRankFusion([bm25Hits, semanticHits])
-        : bm25Hits.map(h => ({ ...h, fusionScore: Math.abs(h.bm25Score ?? 0) }));
+        : bm25Hits.map((h) => ({ ...h, fusionScore: Math.abs(h.bm25Score ?? 0) }));
     const mode = qVec ? "hybrid" : "bm25-only";
-    const citations = fused.slice(0, limit).map(hit => {
+    const citations = fused.slice(0, limit).map((hit) => {
       const excerpt = String(hit.body ?? "").slice(0, 320);
       return {
         file: hit.filePath,
@@ -150,6 +162,9 @@ export async function createLocalHybridRag(options = {}) {
     ingestFile,
     ingestAllowlistedDirectory,
     search,
+    get persistedVectorCount() {
+      return vectors.size;
+    },
     close() {
       index.close();
     }

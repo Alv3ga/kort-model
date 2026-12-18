@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { inflateSync } from "node:zlib";
 import { assertSafeExtension } from "./path-security.mjs";
 
 /**
@@ -17,19 +18,43 @@ export async function extractDocumentText(absolutePath) {
   throw new Error("Tipo no soportado");
 }
 
+function extractTextFromPdfStreamBody(body, streamHeader) {
+  const chunks = [];
+  if (/\/FlateDecode/i.test(streamHeader)) {
+    try {
+      const inflated = inflateSync(Buffer.from(body, "latin1"));
+      const inflatedLatin = inflated.toString("latin1");
+      collectPdfLiteralStrings(inflatedLatin, chunks);
+    } catch {
+      /* fallback a extracción sin descompresión */
+    }
+  }
+  if (chunks.length === 0) {
+    collectPdfLiteralStrings(body, chunks);
+  }
+  return chunks;
+}
+
+function collectPdfLiteralStrings(body, chunks) {
+  const paren = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+  let m;
+  while ((m = paren.exec(body)) !== null) {
+    const t = m[1].replace(/\\n/g, "\n").replace(/\\r/g, "\r").replace(/\\\(/g, "(").replace(/\\\)/g, ")");
+    if (t.trim()) chunks.push(t);
+  }
+}
+
 function extractPdfText(buffer) {
   const raw = buffer.toString("latin1");
   const chunks = [];
   const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
   let match;
   while ((match = streamRe.exec(raw)) !== null) {
+    const streamHeaderStart = Math.max(0, match.index - 200);
+    const header = raw.slice(streamHeaderStart, match.index + 20);
     const body = match[1];
-    const paren = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
-    let m;
-    while ((m = paren.exec(body)) !== null) {
-      const t = m[1].replace(/\\n/g, "\n").replace(/\\r/g, "\r").replace(/\\\(/g, "(").replace(/\\\)/g, ")");
-      if (t.trim()) chunks.push(t);
-    }
+    const fromStream = extractTextFromPdfStreamBody(body, header);
+    chunks.push(...fromStream);
   }
   if (chunks.length === 0) {
     const lit = raw.match(/\(([^)]{4,200})\)/g) ?? [];
@@ -46,9 +71,10 @@ function extractPdfText(buffer) {
 
 export function detectDocumentLang(text) {
   const sample = text.slice(0, 2000).toLowerCase();
-  const score = { es: 0, fr: 0, nl: 0 };
+  const score = { es: 0, en: 0, fr: 0, nl: 0 };
   const hints = {
     es: [" el ", " la ", " de ", " que ", " para ", " con "],
+    en: [" the ", " and ", " for ", " with ", " this ", " that "],
     fr: [" le ", " la ", " les ", " des ", " pour ", " avec "],
     nl: [" de ", " het ", " een ", " voor ", " met ", " van "]
   };

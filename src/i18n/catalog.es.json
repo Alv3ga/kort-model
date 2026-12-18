@@ -10,5 +10,19 @@
   "finance.suffix": "Cifras ficticias calculadas por código. El modelo no ha modificado estos importes.",
   "desktop.tray.title": "Kort",
   "desktop.settings.language": "Idioma",
-  "desktop.inbox.empty": "Bandeja vacía"
+  "desktop.inbox.empty": "Bandeja vacía",
+  "finance.header.verifiable": "Resumen verificable",
+  "finance.header.changeFrom": "Variación desde",
+  "finance.header.sources": "Origen de las cifras",
+  "desktop.ui.placeholder": "Escribe a Kort…",
+  "desktop.ui.send": "Enviar",
+  "desktop.ui.more": "Más",
+  "rules.saved": "Regla aprendida {id} guardada. Disparador: {trigger}",
+  "rules.saveFailed": "No se guardó la regla. {detail}",
+  "rules.listEmpty": "No hay reglas aprendidas activas.",
+  "rules.listHeader": "Reglas aprendidas:",
+  "rules.forgetOk": "Borrado lógico aplicado a la regla {id}.",
+  "rules.forgetFailed": "No se borró la regla. {detail}",
+  "rules.purgeOk": "Purga de datos de aplicación completada para la regla {id}.",
+  "rules.purgeFailed": "No se purgó la regla. {detail}"
 }

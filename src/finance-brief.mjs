@@ -1,5 +1,5 @@
 // Public, read-only contract for synthetic finance snapshots. Amounts are integer cents.
-import { financeGlossary } from "./i18n/index.mjs";
+import { financeGlossary, resolveLanguage, t } from "./i18n/index.mjs";
 
 function checkSnapshot(snapshot) {
   if (!snapshot || typeof snapshot !== "object" || snapshot.currency !== "EUR" ||
@@ -129,6 +129,7 @@ function formatEuro(cents, locale = "es-ES") {
 
 export function formatFinanceBrief(brief, options = {}) {
   const locale = options.locale ?? "es-ES";
+  const lang = options.language ?? resolveLanguage(locale.split("-")[0]);
   const gloss = financeGlossary(locale);
   if (gloss.abstain && options.requireGlossary) {
     return gloss.message;
@@ -136,16 +137,19 @@ export function formatFinanceBrief(brief, options = {}) {
   const labels = gloss.abstain
     ? { assets: "Activos", liabilities: "Pasivos", netWorth: "Patrimonio neto" }
     : { assets: gloss.assets, liabilities: gloss.liabilities, netWorth: gloss.netWorth };
+  const headerVerifiable = t("finance.header.verifiable", lang);
+  const headerChange = t("finance.header.changeFrom", lang);
+  const headerSources = t("finance.header.sources", lang);
   const lines = [
-    "Resumen verificable · " + brief.asOf,
+    `${headerVerifiable} · ${brief.asOf}`,
     `${labels.assets}: ` + formatEuro(brief.assetsCents, locale),
     `${labels.liabilities}: ` + formatEuro(brief.liabilitiesCents, locale),
     `${labels.netWorth}: ` + formatEuro(brief.netWorthCents, locale)
   ];
   if (brief.changeCents !== null) {
-    lines.push("Variación desde " + brief.previousAsOf + ": " + formatEuro(brief.changeCents, locale));
+    lines.push(`${headerChange} ${brief.previousAsOf}: ` + formatEuro(brief.changeCents, locale));
   }
-  lines.push("Origen de las cifras:");
+  lines.push(`${headerSources}:`);
   for (const item of brief.sources) {
     lines.push("- " + item.label + ": " + formatEuro(item.amountCents, locale) + " [" + item.source + "]");
   }

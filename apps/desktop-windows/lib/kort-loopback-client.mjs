@@ -42,10 +42,13 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       });
       return { ok, status, body };
     },
-    async conversar(texto) {
+    async conversar(texto, options = {}) {
+      const payload = { texto };
+      const lang = options.language ?? options.idioma;
+      if (lang) payload.idioma = lang;
       const { ok, status, body } = await request("/conversar", {
         method: "POST",
-        body: JSON.stringify({ texto }),
+        body: JSON.stringify(payload),
       });
       if (!ok) {
         return {

@@ -19,6 +19,7 @@ let pttActive = false;
 let mediaStream = null;
 let mediaRecorder = null;
 let audioChunks = [];
+let sendInFlight = false;
 
 function applyView(view) {
   if (!view) return;
@@ -31,6 +32,18 @@ function applyView(view) {
   appEl.style.transform = `translate(${off.x}px, ${off.y}px)`;
 
   silentEl.setAttribute("aria-pressed", view.silentMode ? "true" : "false");
+
+  const labels = view.config?.uiLabels;
+  if (labels) {
+    if (labels.placeholder) inputEl.placeholder = labels.placeholder;
+    const submitBtn = formEl.querySelector("button[type='submit']");
+    if (submitBtn && labels.send) submitBtn.setAttribute("aria-label", labels.send);
+    if (labels.more) {
+      bubbleExpandEl.textContent = labels.more;
+      bubbleExpandEl.setAttribute("aria-label", labels.more);
+    }
+    if (view.config.language) document.documentElement.lang = view.config.language;
+  }
 
   const activeText = view.bubble?.text;
   if (activeText) {
@@ -165,9 +178,20 @@ inputEl.addEventListener("focus", () => {
 
 formEl.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (sendInFlight) return;
   const text = inputEl.value;
+  if (!String(text ?? "").trim()) return;
+  sendInFlight = true;
   inputEl.value = "";
-  await window.kortDesktop?.sendMessage(text);
+  inputEl.disabled = true;
+  formEl.querySelector("button[type='submit']")?.setAttribute("disabled", "true");
+  try {
+    await window.kortDesktop?.sendMessage(text);
+  } finally {
+    sendInFlight = false;
+    inputEl.disabled = false;
+    formEl.querySelector("button[type='submit']")?.removeAttribute("disabled");
+  }
 });
 
 document.addEventListener("keydown", (e) => {
