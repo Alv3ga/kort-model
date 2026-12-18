@@ -34,13 +34,18 @@ function formatEuro(cents) {
 export function formatInvoiceImpactExplanation(impact, meta = {}) {
   const inv = impact.invoice;
   const engineLabel = meta.engineVersion ?? impact.engine ?? "wealthos";
-  return [
+  const lines = [];
+  if (meta.explanation || impact.wealthOsExplanation) {
+    lines.push(meta.explanation || impact.wealthOsExplanation);
+  }
+  lines.push(
     `Factura incorporada (${inv.documentSourceId}) · ${inv.date} · ${inv.category}.`,
-    `Motor: ${engineLabel} (delegado WealthOs, sin cálculo fiscal local en Kort).`,
+    `Motor: ${engineLabel} (delegado WealthOs POST /__kortia/invoice-impact, sin cálculo fiscal local en Kort).`,
     `Gastos: deducible ${formatEuro(impact.expenses.deductibleExpenseCents)} · no deducible ${formatEuro(impact.expenses.nonDeductibleExpenseCents)} · delta mensual ${formatEuro(impact.expenses.monthlyDeltaCents)}.`,
-    `Impuestos (WealthOs): IVA soportado ${formatEuro(impact.taxes.vatSupportedCents)} (${impact.taxes.vatRateBps / 100} %) · retención IRPF ${formatEuro(impact.taxes.irpfRetentionCents)} · impacto IRPF estimado ${formatEuro(impact.taxes.estimatedIrpfImpactCents)}.`,
-    `Liquidez: salida neta inmediata ${formatEuro(-impact.liquidity.immediateNetCashDeltaCents)} · bruto ${formatEuro(impact.liquidity.grossCents)}.`
-  ].join("\n");
+    `Impuestos (WealthOs): IVA neto ${formatEuro(impact.taxes.vatSupportedCents)} · reserva IRPF ${formatEuro(impact.taxes.estimatedIrpfImpactCents)}.`,
+    `Liquidez: delta mensual ${formatEuro(impact.liquidity.immediateNetCashDeltaCents)} · bruto ${formatEuro(impact.liquidity.grossCents)}.`
+  );
+  return lines.join("\n");
 }
 
 async function atomicWriteJson(filePath, payload) {
@@ -70,9 +75,13 @@ async function readLedger(ledgerPath) {
 function buildReceipt(invoice, impact, meta) {
   const body = {
     schema: RECEIPT_SCHEMA,
-    sourceId: invoice.documentSourceId,
+    sourceId: meta.sourceId,
+    invoiceId: invoice.documentSourceId,
     engineVersion: meta.engineVersion,
     wealthOsEndpoint: meta.wealthOsEndpoint ?? null,
+    explanation: meta.explanation ?? null,
+    deltas: meta.deltas ?? impact.deltas ?? null,
+    trace: meta.trace ?? impact.trace ?? [],
     invoice,
     impact: {
       expenses: impact.expenses,
@@ -123,13 +132,14 @@ export async function createKortiaFinanceBridge(options = {}) {
         throw error;
       }
 
-      const { impact, engineVersion, sourceId } = delegated;
-      if (sourceId !== impact.invoice.documentSourceId) {
-        throw new Error("sourceId WealthOs no coincide con la factura (fail-closed)");
-      }
+      const { impact, engineVersion, sourceId, explanation, deltas, trace } = delegated;
 
       const receipt = buildReceipt(impact.invoice, impact, {
+        sourceId,
         engineVersion,
+        explanation,
+        deltas,
+        trace,
         wealthOsEndpoint: wealthOs.endpoint
       });
       const ledger = await readLedger(ledgerPath);
@@ -193,7 +203,10 @@ export async function createKortiaFinanceBridge(options = {}) {
           monthTotals: monthProjection,
           delegatedFrom: "wealthos"
         },
-        explanation: formatInvoiceImpactExplanation(impact, explanationMeta)
+        explanation: formatInvoiceImpactExplanation(impact, {
+          ...explanationMeta,
+          explanation
+        })
       };
     },
 

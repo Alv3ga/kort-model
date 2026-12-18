@@ -1,73 +1,57 @@
 /**
- * Stub loopback que simula el endpoint determinista de WealthOs Tauri (solo pruebas / VM).
- * En Acer: apuntar KORT_WEALTHOS_URL al puerto HTTP del bridge WealthOs vivo.
+ * Stub loopback del contrato WealthOs PR #131 (`POST /__kortia/invoice-impact`).
+ * Devuelve la forma canónica (sourceId, explanation, deltas, trace[]) sin motor fiscal de Kort.
+ * En Acer: KORT_WEALTHOS_URL apunta al sidecar Tauri vivo.
  */
 import { createServer } from "node:http";
-import {
-  KORT_LEDGER_IMPACT_SCHEMA,
-  WEALTHOS_INVOICE_PATH,
-  WEALTHOS_RESPONSE_SCHEMA
-} from "./wealthos-invoice-contract.mjs";
-import { validateInvoiceInput } from "./invoice-input.mjs";
+import { DEFAULT_WEALTHOS_INVOICE_PATH } from "./wealthos-invoice-contract.mjs";
 
-function assertBps(name, value) {
-  if (!Number.isInteger(value) || value < 0 || value > 10000) {
-    throw new Error(`${name} debe ser basis points entre 0 y 10000`);
+export const STUB_ENGINE_VERSION = "wealthos-stub-contract-v1";
+
+/**
+ * Respuesta con la forma de `computeKortInvoiceImpact`, cifras = eco del bruto declarado
+ * (no se calcula IVA ni IRPF aquí).
+ */
+export function stubCanonicalInvoiceImpact(invoice) {
+  const invoiceId = String(invoice?.invoiceId ?? "").trim();
+  const grossAmount = Number(invoice?.grossAmount);
+  if (!invoiceId || !Number.isFinite(grossAmount) || grossAmount <= 0) {
+    throw new Error("invalid_invoice");
   }
-}
-
-/** Motor fiscal del stub (equivale a TaxCoreEngine en VM; no vive en kortia-finance-bridge). */
-export function stubComputeInvoiceImpact(invoice, config = {}) {
-  const baseImposableCents = invoice.baseImposableCents;
-  const vatRateBps = invoice.vatRateBps ?? 2100;
-  const irpfRetentionBps = invoice.irpfRetentionBps ?? 0;
-  const marginalIrpfBps =
-    typeof config.marginalIrpfBps === "number" ? config.marginalIrpfBps : 3700;
-  assertBps("marginalIrpfBps", marginalIrpfBps);
-
-  const vatAmountCents = Math.round((baseImposableCents * vatRateBps) / 10000);
-  const grossCents = baseImposableCents + vatAmountCents;
-  const irpfRetentionCents = Math.round((baseImposableCents * irpfRetentionBps) / 10000);
-  const netPaidCents = grossCents - irpfRetentionCents;
-  const deductible = invoice.deductible !== false;
-  const deductibleExpenseCents = deductible ? baseImposableCents : 0;
-  const nonDeductibleExpenseCents = deductible ? 0 : baseImposableCents;
-  const estimatedIrpfImpactCents = Math.round((deductibleExpenseCents * marginalIrpfBps) / 10000);
-  const monthKey = String(invoice.date).slice(0, 7);
-
+  if (invoice.direction !== "issued" && invoice.direction !== "received") {
+    throw new Error("invalid_invoice");
+  }
+  const liquidityMonthly = invoice.direction === "issued" ? grossAmount : -grossAmount;
   return {
-    schema: KORT_LEDGER_IMPACT_SCHEMA,
-    engine: "wealthos-stub-tax-core-v1",
-    monthKey,
-    expenses: {
-      deductibleExpenseCents,
-      nonDeductibleExpenseCents,
-      monthlyDeltaCents: deductibleExpenseCents + nonDeductibleExpenseCents
+    sourceId: `kort-invoice-impact:${invoiceId}`,
+    invoiceId,
+    explanation: `Factura ${invoiceId} (${invoice.direction}): bruto ${grossAmount.toFixed(2)} €. Cifras de stub de contrato WealthOs; no LLM.`,
+    deltas: {
+      liquidityMonthly,
+      expensesRecognizedMonthly: invoice.direction === "received" ? grossAmount : 0,
+      vatNetMonthly: 0,
+      irpfReserveMonthly: 0,
+      retaReserveMonthly: 0
     },
-    taxes: {
-      vatSupportedCents: vatAmountCents,
-      vatRateBps,
-      irpfRetentionCents,
-      estimatedIrpfImpactCents,
-      marginalIrpfBps
-    },
-    liquidity: {
-      immediateNetCashDeltaCents: -netPaidCents,
-      netPaidCents,
-      grossCents
-    },
-    invoice
+    trace: [
+      {
+        sourceId: "engine:MonthlyFinancialTruth",
+        engine: "wealthos-stub",
+        detail: `fixture contrato PR #131 · ${invoiceId}`
+      }
+    ],
+    engineVersion: STUB_ENGINE_VERSION,
+    isSyntheticFixture: invoice.isSyntheticFixture !== false
   };
 }
 
 export async function startWealthOsStubServer(options = {}) {
   const host = options.host ?? "127.0.0.1";
-  const marginalIrpfBps = options.marginalIrpfBps ?? 3700;
-  const engineVersion = options.engineVersion ?? "wealthos-stub-tax-core-v1";
+  const invoicePath = options.invoicePath ?? DEFAULT_WEALTHOS_INVOICE_PATH;
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://${host}`);
-    if (req.method === "POST" && url.pathname === WEALTHOS_INVOICE_PATH) {
+    if (req.method === "POST" && url.pathname === invoicePath) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       let payload;
@@ -78,23 +62,18 @@ export async function startWealthOsStubServer(options = {}) {
         res.end(JSON.stringify({ error: "invalid_json" }));
         return;
       }
-      const rawInvoice = payload?.invoice ?? payload;
+      if (payload?.profile && payload.profile.isSyntheticFixture === false) {
+        res.writeHead(403, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "synthetic_fixture_only_phase1" }));
+        return;
+      }
       try {
-        const invoice = validateInvoiceInput(rawInvoice);
-        const impact = stubComputeInvoiceImpact(invoice, { marginalIrpfBps });
-        const sourceId = String(invoice.documentSourceId ?? "").trim();
+        const result = stubCanonicalInvoiceImpact(payload?.invoice);
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(
-          JSON.stringify({
-            schema: WEALTHOS_RESPONSE_SCHEMA,
-            engineVersion,
-            sourceId,
-            impact
-          })
-        );
+        res.end(JSON.stringify(result));
       } catch (error) {
-        res.writeHead(422, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: error.message }));
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: error.message || "invalid_invoice" }));
       }
       return;
     }
@@ -111,7 +90,7 @@ export async function startWealthOsStubServer(options = {}) {
 
   return {
     baseUrl,
-    endpoint: `${baseUrl}${WEALTHOS_INVOICE_PATH}`,
+    endpoint: `${baseUrl}${invoicePath}`,
     close: () =>
       new Promise((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));

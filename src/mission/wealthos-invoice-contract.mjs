@@ -1,15 +1,14 @@
 /**
- * Contrato HTTP loopback Kort → WealthOs (TaxCoreEngine / MonthlyFinancialTruth).
- * Kort no recalcula IVA/IRPF; solo valida entrada y persiste la respuesta determinista.
+ * Contrato HTTP loopback Kort → WealthOs PR #131 (`handleKortInvoiceImpactLoopback`).
+ * Kort no calcula IVA/IRPF: traduce unidades de entrada y persiste la respuesta.
  */
 
-export const WEALTHOS_INVOICE_PATH = "/kortia/invoice-impact";
-
-export const WEALTHOS_REQUEST_SCHEMA = "wealthos-kort-invoice-request-v1";
-export const WEALTHOS_RESPONSE_SCHEMA = "wealthos-kort-invoice-impact-v1";
-export const KORT_LEDGER_IMPACT_SCHEMA = "kortia-invoice-impact-v1";
+export const DEFAULT_WEALTHOS_INVOICE_PATH = "/__kortia/invoice-impact";
 
 export const WEALTHOS_UNAVAILABLE = "WEALTHOS_UNAVAILABLE";
+
+/** @deprecated usar DEFAULT_WEALTHOS_INVOICE_PATH */
+export const WEALTHOS_INVOICE_PATH = DEFAULT_WEALTHOS_INVOICE_PATH;
 
 /**
  * @param {string | URL} baseUrl Debe resolver a loopback (127.0.0.1 / localhost).
@@ -31,74 +30,162 @@ export function assertWealthOsLoopbackUrl(baseUrl) {
   return parsed;
 }
 
-export function wealthOsInvoiceEndpoint(baseUrl) {
-  const parsed = assertWealthOsLoopbackUrl(baseUrl);
-  const path = parsed.pathname.replace(/\/$/, "");
-  return `${parsed.origin}${path}${WEALTHOS_INVOICE_PATH}`;
-}
-
-function assertIntCents(name, value) {
-  if (!Number.isInteger(value)) {
-    throw new Error(`${name} debe ser entero en céntimos en respuesta WealthOs`);
+export function resolveWealthOsInvoicePath(env = process.env, override) {
+  const raw = String(override ?? env.KORT_WEALTHOS_INVOICE_PATH ?? DEFAULT_WEALTHOS_INVOICE_PATH).trim();
+  if (!raw.startsWith("/") || raw.includes("..") || raw.includes("\\")) {
+    throw new Error("KORT_WEALTHOS_INVOICE_PATH inválida (fail-closed)");
   }
+  return raw;
 }
 
-export function validateWealthOsImpactPayload(body) {
+export function wealthOsInvoiceEndpoint(baseUrl, invoicePath = DEFAULT_WEALTHOS_INVOICE_PATH) {
+  const parsed = assertWealthOsLoopbackUrl(baseUrl);
+  const prefix = parsed.pathname.replace(/\/$/, "");
+  const path = resolveWealthOsInvoicePath(process.env, invoicePath);
+  return `${parsed.origin}${prefix}${path}`;
+}
+
+/** Unidad EUR (WealthOs) → céntimos enteros solo para el ledger local. */
+export function eurToCents(amount) {
+  if (typeof amount !== "number" || !Number.isFinite(amount)) {
+    throw new Error("Importe WealthOs no numérico (fail-closed)");
+  }
+  return Math.round(amount * 100);
+}
+
+/**
+ * Cuerpo 1:1 con `KortInvoiceImpactRequestBody` de WealthOs.
+ * No deriva IVA: `grossAmount` es el bruto declarado o la base en euros si solo hay céntimos.
+ */
+export function toWealthOsInvoiceRequest(invoice, profile) {
+  const invoiceId = String(invoice.invoiceId ?? invoice.documentSourceId ?? "").trim();
+  if (!invoiceId) throw new Error("invoiceId / documentSourceId obligatorio");
+
+  let grossAmount = invoice.grossAmount;
+  if (grossAmount == null && Number.isInteger(invoice.baseImposableCents)) {
+    grossAmount = invoice.baseImposableCents / 100;
+  }
+  if (typeof grossAmount !== "number" || !Number.isFinite(grossAmount) || grossAmount <= 0) {
+    throw new Error("grossAmount debe ser un número positivo (EUR)");
+  }
+
+  const direction = invoice.direction === "issued" ? "issued" : "received";
+  let vatRate = invoice.vatRate;
+  if (vatRate == null && Number.isInteger(invoice.vatRateBps)) {
+    vatRate = invoice.vatRateBps / 10000;
+  }
+  if (vatRate == null) vatRate = 0.21;
+
+  let deductibleIrpfPercent = invoice.deductibleIrpfPercent;
+  if (deductibleIrpfPercent == null) {
+    deductibleIrpfPercent = invoice.deductible === false ? 0 : 100;
+  }
+
+  const body = {
+    invoice: {
+      invoiceId,
+      direction,
+      grossAmount,
+      vatRate,
+      deductibleIrpfPercent,
+      isSyntheticFixture: invoice.isSyntheticFixture !== false
+    }
+  };
+  if (profile && typeof profile === "object") {
+    body.profile = profile;
+  }
+  return body;
+}
+
+/**
+ * Normaliza `KortInvoiceImpactResult` (sourceId, explanation, deltas, trace[]).
+ * engineVersion es opcional en el contrato publicado.
+ */
+export function validateWealthOsImpactPayload(body, requestInvoice) {
   if (!body || typeof body !== "object") {
     throw new Error("Respuesta WealthOs vacía o no es objeto");
   }
-  if (body.schema !== WEALTHOS_RESPONSE_SCHEMA) {
-    throw new Error(`Schema WealthOs inesperado: ${body.schema ?? "?"}`);
+  const sourceId = String(body.sourceId ?? "").trim();
+  if (!sourceId) throw new Error("WealthOs debe devolver sourceId");
+  const invoiceId = String(body.invoiceId ?? requestInvoice?.documentSourceId ?? "").trim();
+  if (!invoiceId) throw new Error("WealthOs debe devolver invoiceId");
+  if (!sourceId.includes(invoiceId) && sourceId !== invoiceId) {
+    throw new Error("sourceId WealthOs no corresponde a invoiceId (fail-closed)");
   }
-  const engineVersion = String(body.engineVersion ?? "").trim();
-  if (!engineVersion) {
-    throw new Error("WealthOs debe devolver engineVersion");
+  const deltas = body.deltas;
+  if (!deltas || typeof deltas !== "object" || typeof deltas.liquidityMonthly !== "number") {
+    throw new Error("WealthOs debe devolver deltas.liquidityMonthly");
   }
-  const sourceId = String(body.sourceId ?? body.impact?.invoice?.documentSourceId ?? "").trim();
-  if (!sourceId) {
-    throw new Error("WealthOs debe devolver sourceId trazable");
+  if (!Array.isArray(body.trace) || body.trace.length === 0) {
+    throw new Error("WealthOs debe devolver trace[]");
   }
-  const impact = body.impact;
-  if (!impact || typeof impact !== "object") {
-    throw new Error("WealthOs debe devolver impact");
-  }
-  if (impact.schema && impact.schema !== KORT_LEDGER_IMPACT_SCHEMA) {
-    throw new Error(`impact.schema inesperado: ${impact.schema}`);
-  }
-  const expenses = impact.expenses;
-  const taxes = impact.taxes;
-  const liquidity = impact.liquidity;
-  if (!expenses || !taxes || !liquidity) {
-    throw new Error("impact incompleto (expenses/taxes/liquidity)");
-  }
-  for (const [key, val] of Object.entries(expenses)) {
-    if (typeof val === "number") assertIntCents(`expenses.${key}`, val);
-  }
-  for (const [key, val] of Object.entries(taxes)) {
-    if (typeof val === "number") assertIntCents(`taxes.${key}`, val);
-  }
-  for (const [key, val] of Object.entries(liquidity)) {
-    if (typeof val === "number") assertIntCents(`liquidity.${key}`, val);
-  }
-  if (!impact.monthKey || typeof impact.monthKey !== "string") {
-    throw new Error("impact.monthKey obligatorio");
-  }
-  if (!impact.invoice || typeof impact.invoice !== "object") {
-    throw new Error("impact.invoice obligatorio");
-  }
+  const explanation = String(body.explanation ?? "").trim();
+  const engineVersion = String(body.engineVersion ?? "wealthos-kort-invoice-impact").trim();
+
+  const liquidityCents = eurToCents(deltas.liquidityMonthly);
+  const expenseCents = eurToCents(
+    typeof deltas.expensesRecognizedMonthly === "number" ? deltas.expensesRecognizedMonthly : 0
+  );
+  const vatCents = eurToCents(typeof deltas.vatNetMonthly === "number" ? deltas.vatNetMonthly : 0);
+  const irpfCents = eurToCents(
+    typeof deltas.irpfReserveMonthly === "number" ? deltas.irpfReserveMonthly : 0
+  );
+  const grossCents = eurToCents(
+    typeof requestInvoice?.grossAmount === "number"
+      ? requestInvoice.grossAmount
+      : requestInvoice?.baseImposableCents
+        ? requestInvoice.baseImposableCents / 100
+        : 0
+  );
+  const monthKey = String(requestInvoice?.date ?? new Date().toISOString()).slice(0, 7);
+  const deductible = requestInvoice?.deductible !== false && (requestInvoice?.deductibleIrpfPercent ?? 100) > 0;
+  const vatRate =
+    typeof requestInvoice?.vatRate === "number"
+      ? requestInvoice.vatRate
+      : Number.isInteger(requestInvoice?.vatRateBps)
+        ? requestInvoice.vatRateBps / 10000
+        : 0.21;
+
+  const impact = {
+    schema: "kortia-invoice-impact-v1",
+    engine: `wealthos:${engineVersion}`,
+    delegatedFrom: "wealthos",
+    monthKey,
+    invoice: requestInvoice,
+    deltas,
+    trace: body.trace,
+    wealthOsExplanation: explanation,
+    expenses: {
+      deductibleExpenseCents: deductible ? Math.abs(expenseCents) : 0,
+      nonDeductibleExpenseCents: deductible ? 0 : Math.abs(expenseCents),
+      monthlyDeltaCents: Math.abs(expenseCents)
+    },
+    taxes: {
+      vatSupportedCents: vatCents,
+      vatRateBps: Math.round(vatRate * 10000),
+      irpfRetentionCents: 0,
+      estimatedIrpfImpactCents: irpfCents,
+      marginalIrpfBps: 0
+    },
+    liquidity: {
+      immediateNetCashDeltaCents: liquidityCents,
+      netPaidCents: Math.abs(liquidityCents),
+      grossCents
+    },
+    labels: {
+      irpf: "wealthos_tax_core_engine",
+      iva: "wealthos_tax_core_engine",
+      liquidez: "wealthos_monthly_financial_truth"
+    }
+  };
+
   return {
     engineVersion,
     sourceId,
-    impact: {
-      ...impact,
-      schema: KORT_LEDGER_IMPACT_SCHEMA,
-      engine: `wealthos:${engineVersion}`,
-      delegatedFrom: "wealthos",
-      labels: {
-        irpf: "wealthos_tax_core_engine",
-        iva: "wealthos_tax_core_engine",
-        liquidez: "wealthos_monthly_financial_truth"
-      }
-    }
+    invoiceId,
+    explanation,
+    deltas,
+    trace: body.trace,
+    impact
   };
 }

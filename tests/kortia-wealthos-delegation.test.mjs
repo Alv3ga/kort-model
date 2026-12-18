@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { WEALTHOS_UNAVAILABLE } from "../src/mission/wealthos-invoice-contract.mjs";
 import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
-import { stubComputeInvoiceImpact } from "../src/mission/wealthos-stub-server.mjs";
+import { stubCanonicalInvoiceImpact, STUB_ENGINE_VERSION } from "../src/mission/wealthos-stub-server.mjs";
+import { toWealthOsInvoiceRequest, DEFAULT_WEALTHOS_INVOICE_PATH } from "../src/mission/wealthos-invoice-contract.mjs";
 import { validateInvoiceInput } from "../src/mission/invoice-input.mjs";
 import { createKortiaBridgeWithWealthOsStub } from "./helpers/wealthos-bridge-fixture.mjs";
 
@@ -36,20 +37,26 @@ test("delegación WealthOs: impacto vía stub, engineVersion + persistencia tras
     documentSourceId: "factura-sintetica-001",
     documentOrigin: "test_fixture"
   };
-  const expected = stubComputeInvoiceImpact(validateInvoiceInput(invoice), { marginalIrpfBps: 3700 });
-  assert.equal(expected.taxes.vatSupportedCents, 21_000);
+  const request = toWealthOsInvoiceRequest(validateInvoiceInput(invoice));
+  assert.equal(request.invoice.invoiceId, "factura-sintetica-001");
+  assert.equal(request.invoice.grossAmount, 1000);
+  assert.equal(request.invoice.vatRate, 0.21);
+  assert.equal(request.invoice.isSyntheticFixture, true);
+  const expected = stubCanonicalInvoiceImpact(request.invoice);
+  assert.equal(expected.deltas.liquidityMonthly, -1000);
+  assert.ok(Array.isArray(expected.trace) && expected.trace.length >= 1);
 
   const { bridge: bridge1, stub } = await createKortiaBridgeWithWealthOsStub({
-    dataDir: dir,
-    marginalIrpfBps: 3700
+    dataDir: dir
   });
+  assert.match(bridge1.wealthOsEndpoint, new RegExp(`${DEFAULT_WEALTHOS_INVOICE_PATH}$`));
   const incorporated = await bridge1.incorporateInvoice(invoice);
-  assert.equal(incorporated.engineVersion, "wealthos-stub-tax-core-v1");
-  assert.equal(incorporated.kortiaPayload.sourceId, "factura-sintetica-001");
+  assert.equal(incorporated.engineVersion, STUB_ENGINE_VERSION);
+  assert.equal(incorporated.kortiaPayload.sourceId, expected.sourceId);
   assert.equal(incorporated.kortiaPayload.delegatedFrom, "wealthos");
   assert.match(incorporated.receipt.receiptSha256, /^[a-f0-9]{64}$/);
-  assert.equal(incorporated.impact.taxes.vatSupportedCents, expected.taxes.vatSupportedCents);
-  assert.equal(incorporated.impact.liquidity.netPaidCents, expected.liquidity.netPaidCents);
+  assert.equal(incorporated.impact.liquidity.immediateNetCashDeltaCents, -100_000);
+  assert.deepEqual(incorporated.impact.deltas, expected.deltas);
 
   await stub.close();
 
@@ -59,8 +66,8 @@ test("delegación WealthOs: impacto vía stub, engineVersion + persistencia tras
   });
   const entries = await bridge2.listEntries();
   assert.equal(entries.length, 1);
-  assert.equal(entries[0].engineVersion, "wealthos-stub-tax-core-v1");
+  assert.equal(entries[0].engineVersion, STUB_ENGINE_VERSION);
   assert.equal(entries[0].receiptSha256, incorporated.receipt.receiptSha256);
   const month = await bridge2.getMonthTotals("2026-12");
-  assert.equal(month.netCashDeltaCents, expected.liquidity.immediateNetCashDeltaCents);
+  assert.equal(month.netCashDeltaCents, -100_000);
 });
