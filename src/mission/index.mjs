@@ -42,3 +42,19 @@ export {
   resolveAuthorizedRepoRoot,
   summarizeMissionCard
 } from "./kort-mission-runtime.mjs";
+export {
+  DIRECTOR_STEP,
+  buildStructuredEncargo,
+  createKortDirectorBridge,
+  gatherDirectorContext,
+  identifyPendingDirectorTask,
+  readBuilderHandoff,
+  readRepoGitSnapshot
+} from "./director-bridge.mjs";
+export {
+  computeInvoiceImpact,
+  createKortiaFinanceBridge,
+  formatInvoiceImpactExplanation,
+  parseInvoiceFromUserText,
+  validateInvoiceInput
+} from "./kortia-finance-bridge.mjs";
