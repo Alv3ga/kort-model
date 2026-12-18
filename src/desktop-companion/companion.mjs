@@ -82,6 +82,12 @@ export function createDesktopCompanion(options = {}) {
       });
       return this.transition("pensamiento", { event: "harness_query_start" });
     },
+    beginExecution() {
+      if (state === "pensamiento" || state === "ejecucion") {
+        return this.transition("ejecucion", { event: "execution_start" });
+      }
+      return this.transition("ejecucion", { event: "execution_start", force: true });
+    },
     presentReply(text, bubbleId = `bubble-${Date.now()}`) {
       let tr = this.transition("respuesta", { event: "harness_reply_ready" });
       if (!tr.ok) {
@@ -150,7 +156,7 @@ export function createDesktopCompanion(options = {}) {
     ingestHarnessEvent(harnessEvent, now = Date.now()) {
       const mapped = mapHarnessEventToNotification(harnessEvent);
       notifications.enqueue(mapped);
-      if (state === "pensamiento") {
+      if (state === "pensamiento" || state === "ejecucion") {
         return {
           queued: true,
           displayed: false,

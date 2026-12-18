@@ -9,9 +9,10 @@ export const VALID_TRANSITIONS = Object.freeze({
   reposo: ["escucha", "notificacion", "curiosidad", "aparicion"],
   curiosidad: ["escucha", "reposo", "regreso"],
   escucha: ["pensamiento", "regreso", "reposo", "recepcion_documento"],
-  recepcion_documento: ["pensamiento", "escucha", "reposo", "regreso"],
-  pensamiento: ["respuesta", "conversacion", "escucha", "regreso", "reposo"],
-  respuesta: ["conversacion", "escucha", "regreso", "reposo"],
+  recepcion_documento: ["pensamiento", "escucha", "reposo", "regreso", "ejecucion"],
+  pensamiento: ["respuesta", "ejecucion", "conversacion", "escucha", "regreso", "reposo"],
+  ejecucion: ["respuesta", "pensamiento", "escucha", "regreso", "reposo"],
+  respuesta: ["conversacion", "escucha", "regreso", "reposo", "ejecucion"],
   conversacion: ["escucha", "pensamiento", "regreso", "reposo", "recepcion_documento"],
   notificacion: ["conversacion", "escucha", "regreso", "reposo"],
   regreso: ["reposo"],
@@ -30,6 +31,8 @@ export const INVALID_TRANSITION_EXAMPLES = Object.freeze([
   ["aparicion", "escucha"],
   ["curiosidad", "pensamiento"],
   ["recepcion_documento", "notificacion"],
+  ["ejecucion", "notificacion"],
+  ["reposo", "ejecucion"],
 ]);
 
 export function isValidTransition(from, to) {

@@ -28,6 +28,7 @@ function run(cmd, args, cwd, env = process.env) {
 }
 
 async function main() {
+  await run(nodeBin(), [path.join(DESKTOP, "scripts/sync-kort-identity-renderer.mjs")], ROOT);
   await run(nodeBin(), [path.join(DESKTOP, "scripts/stage-kort-runtime.mjs")], ROOT);
   const npmInvoke = resolvePackageManagerInvocation("npm", ["install"]);
   await run(npmInvoke.command, npmInvoke.args, DESKTOP);
