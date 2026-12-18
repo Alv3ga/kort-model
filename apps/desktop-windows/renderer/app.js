@@ -15,6 +15,8 @@ function applyView(view) {
   stateLabel.textContent = view.state;
   appEl.className = `app state-${view.state}`;
   alertChip.className = `alert-chip ${view.alertLevel}`;
+  const off = view.windowLayout?.layoutOffset ?? { x: 0, y: 0 };
+  appEl.style.transform = `translate(${off.x}px, ${off.y}px)`;
   if (view.bubble?.text) {
     bubbleEl.textContent = view.bubble.text;
     bubbleEl.hidden = false;

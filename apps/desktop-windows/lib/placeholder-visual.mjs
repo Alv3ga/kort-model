@@ -25,26 +25,46 @@ export function createPlaceholderVisualSpec(options = {}) {
  * @param {{ width: number, height: number }} windowSize
  * @param {{ x: number, y: number, width: number, height: number } | null} bubbleRect
  */
-export function computeInteractiveRegions(windowSize, bubbleRect, spec = createPlaceholderVisualSpec()) {
+function shiftRegion(region, layoutOffset) {
+  if (!layoutOffset?.x && !layoutOffset?.y) return region;
+  return {
+    ...region,
+    x: region.x + layoutOffset.x,
+    y: region.y + layoutOffset.y,
+  };
+}
+
+export function computeInteractiveRegions(
+  windowSize,
+  bubbleRect,
+  spec = createPlaceholderVisualSpec(),
+  layoutOffset = { x: 0, y: 0 },
+) {
   const avatarW = spec.body.width + 24;
   const avatarH = spec.body.height + 24;
-  const avatar = {
-    x: Math.max(0, Math.floor((windowSize.width - avatarW) / 2)),
-    y: windowSize.height - avatarH - 8,
-    width: avatarW,
-    height: avatarH,
-  };
+  const avatar = shiftRegion(
+    {
+      x: Math.max(0, Math.floor((windowSize.width - avatarW) / 2)),
+      y: windowSize.height - avatarH - 8,
+      width: avatarW,
+      height: avatarH,
+    },
+    layoutOffset,
+  );
   const regions = [{ id: "avatar", ...avatar }];
   if (bubbleRect) {
-    regions.push({ id: "bubble", ...bubbleRect });
+    regions.push({ id: "bubble", ...shiftRegion(bubbleRect, layoutOffset) });
   }
-  const inputBar = {
-    id: "quick-input",
-    x: 8,
-    y: windowSize.height - avatarH - 56,
-    width: windowSize.width - 16,
-    height: 44,
-  };
+  const inputBar = shiftRegion(
+    {
+      id: "quick-input",
+      x: 8,
+      y: windowSize.height - avatarH - 56,
+      width: windowSize.width - 16,
+      height: 44,
+    },
+    layoutOffset,
+  );
   regions.push(inputBar);
   return regions;
 }

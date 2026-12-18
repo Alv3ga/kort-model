@@ -9,12 +9,19 @@ import { createKortLoopbackClient } from "../lib/kort-loopback-client.mjs";
 import { createSettingsStore } from "../lib/persist-settings.mjs";
 import { computeInteractiveRegions, pointInRegions } from "../lib/placeholder-visual.mjs";
 import { DEFAULT_HOME_ANCHOR } from "../../../src/desktop-companion/constants.mjs";
+import { resolveMonitorWorkArea } from "../../../src/desktop-companion/position.mjs";
 import { createUnifiedAcerBridge } from "../../../src/unified-acer-bridge.mjs";
+import {
+  computeWindowPlacement,
+  DESKTOP_WINDOW_SIZE,
+} from "../lib/window-geometry.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../..");
-const WINDOW_W = 360;
-const WINDOW_H = 320;
+const WINDOW_W = DESKTOP_WINDOW_SIZE.width;
+const WINDOW_H = DESKTOP_WINDOW_SIZE.height;
+
+let lastLayoutOffset = { x: 0, y: 0 };
 
 let mainWindow = null;
 let controller = null;
@@ -52,11 +59,32 @@ function monitorsFromElectron() {
   }));
 }
 
+function resolveCompanionWorkArea() {
+  if (!controller) {
+    return { x: 0, y: 0, width: 1920, height: 1040 };
+  }
+  const anchor = controller.companion.position.getHomeAnchor();
+  const monitors = monitorsFromElectron();
+  return resolveMonitorWorkArea(monitors, anchor.monitorIndex);
+}
+
+function computePlacementFromController() {
+  const pos = controller.companion.position.getPosition();
+  const workArea = resolveCompanionWorkArea();
+  return computeWindowPlacement(pos, workArea);
+}
+
 function pushView() {
   if (!mainWindow || !controller) return;
   const view = controller.getView();
+  const placement = computePlacementFromController();
+  lastLayoutOffset = placement.layoutOffset;
   mainWindow.webContents.send("kort:view", {
     ...view,
+    windowLayout: {
+      layoutOffset: placement.layoutOffset,
+      windowBounds: placement.bounds,
+    },
     config: {
       model: config.model,
       alwaysOnTop: config.alwaysOnTop,
@@ -67,18 +95,25 @@ function pushView() {
 
 function syncWindowToCompanion() {
   if (!mainWindow || !controller) return;
-  const pos = controller.companion.position.getPosition();
+  const placement = computePlacementFromController();
+  lastLayoutOffset = placement.layoutOffset;
+  const { bounds } = placement;
   mainWindow.setBounds({
-    x: Math.round(pos.x - Math.floor(WINDOW_W / 2) + 48),
-    y: Math.round(pos.y - WINDOW_H + 24),
-    width: WINDOW_W,
-    height: WINDOW_H,
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
   });
 }
 
 function updateClickThroughAt(x, y) {
   if (!mainWindow || !clickThroughEnabled) return;
-  const regions = computeInteractiveRegions({ width: WINDOW_W, height: WINDOW_H }, null);
+  const regions = computeInteractiveRegions(
+    { width: WINDOW_W, height: WINDOW_H },
+    null,
+    undefined,
+    lastLayoutOffset,
+  );
   const interactive = pointInRegions(x, y, regions);
   mainWindow.setIgnoreMouseEvents(!interactive, { forward: true });
   mainWindow.webContents.send("kort:passthrough", { interactive });
@@ -226,9 +261,18 @@ function registerIpc() {
   });
 }
 
+function onDisplayMetricsChanged() {
+  if (!controller) return;
+  const monitors = monitorsFromElectron();
+  controller.companion.position.setMonitors(monitors);
+  syncWindowToCompanion();
+  pushView();
+}
+
 app.whenReady().then(async () => {
   registerIpc();
   await createWindow();
+  screen.on("display-metrics-changed", onDisplayMetricsChanged);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
