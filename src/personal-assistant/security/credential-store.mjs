@@ -60,10 +60,13 @@ function safeCredentialFileName(name) {
  * @param {{ dir?: string }} [options]
  */
 export async function createWindowsDpapiCredentialStore(options = {}) {
-  if (process.platform !== "win32") {
+  const injectedProtector = options.injectProtector ?? null;
+  const forcePlatform = options.forcePlatform ?? null;
+  const platform = forcePlatform ?? process.platform;
+  if (platform !== "win32" && !injectedProtector) {
     throw new Error("Almacén DPAPI/KORT1 solo está disponible en Windows");
   }
-  const protector = await systemProtector();
+  const protector = injectedProtector ?? (await systemProtector());
   if (!protector) {
     throw new Error("DPAPI no disponible en este equipo Windows");
   }

@@ -13,6 +13,7 @@ jobs:
           node-version: '20'
       - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - run: node --test tests/kort-v2-*.test.mjs
+      - run: node --test tests/kort-v2-1-*.test.mjs tests/personal-assistant/google-http-readonly.test.mjs
       - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
       - run: node --check scripts/start-kort-acer-unificado.mjs
       - run: node --check scripts/start-kort-desktop-windows.mjs
