@@ -61,5 +61,40 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       }
       return body;
     },
+    async getMissions() {
+      const { ok, status, body } = await request("/misiones", { method: "GET" });
+      if (!ok) return { ok: false, status, active: null, latest: null, missions: [] };
+      return { ok: true, ...body };
+    },
+    async approveMission(missionId = null, approvedBy = "Alberto (Kort Desktop)") {
+      const { ok, status, body } = await request("/misiones/aprobar", {
+        method: "POST",
+        body: JSON.stringify({ missionId, approvedBy }),
+      });
+      if (!ok) {
+        return {
+          ok: false,
+          httpStatus: status,
+          texto: body?.texto ?? "No se pudo autorizar la misión.",
+          mision: null,
+        };
+      }
+      return body;
+    },
+    async cancelMission(missionId = null) {
+      const { ok, status, body } = await request("/misiones/cancelar", {
+        method: "POST",
+        body: JSON.stringify({ missionId }),
+      });
+      if (!ok) {
+        return {
+          ok: false,
+          httpStatus: status,
+          texto: body?.texto ?? "No se pudo cancelar la misión.",
+          mision: null,
+        };
+      }
+      return body;
+    },
   };
 }

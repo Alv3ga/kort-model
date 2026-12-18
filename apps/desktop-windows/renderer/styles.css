@@ -102,6 +102,35 @@ body {
   display: none;
 }
 
+.mission-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.mission-actions.hidden {
+  display: none;
+}
+
+.mission-btn {
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mission-btn.approve {
+  background: var(--accent);
+  color: #0f172a;
+}
+
+.mission-btn.cancel {
+  background: rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+}
+
 .quick-form {
   position: absolute;
   left: 8px;

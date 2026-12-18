@@ -20,6 +20,7 @@ import { resolveLanguage, resolveLocale } from "../src/i18n/index.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
 import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
+import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -98,6 +99,12 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
   const proceduralRules = await openProceduralRules(home, { seal });
+  const missionRuntime = await createKortMissionRuntime({
+    dataDir: path.join(home, "missions"),
+    repoRoot: process.env.KORT_MISSION_REPO || undefined,
+    memory,
+    session
+  });
   let deliveredObserver = null;
   const loadFounder = () => {
     if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
@@ -131,7 +138,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       financeText: finances,
       chat,
       language,
-      locale
+      locale,
+      missionRuntime
     });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
@@ -153,6 +161,21 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
         }),
         acceptObserver,
+        listMissions: async () => missionRuntime.listSnapshot(),
+        approveMission: async (payload = {}) => {
+          const res = await missionRuntime.approveAndLaunch({
+            missionId: payload.missionId ?? null,
+            approvedBy: payload.approvedBy ?? "Alberto (Kort Desktop)"
+          });
+          return { ok: res.ok, texto: res.text, mision: res.mission };
+        },
+        cancelMission: async (payload = {}) => {
+          const res = await missionRuntime.cancelMission({
+            missionId: payload.missionId ?? null,
+            reason: payload.reason ?? "human_cancel_from_kort"
+          });
+          return { ok: res.ok, texto: res.text, mision: res.mission };
+        },
         turn: async (text, options = {}) => {
           const language = resolveLanguage(options.language ?? options.idioma ?? "es");
           const locale = resolveLocale(options.locale, language);
@@ -166,7 +189,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             financeText: finances,
             chat,
             language,
-            locale
+            locale,
+            missionRuntime
           });
         }
       }
@@ -180,6 +204,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   if (say) {
     const result = await turn(say);
     if (result.failed) process.exitCode = 1;
+    missionRuntime.close();
     await proceduralRules.close();
     await memory.close();
     await session.close();
@@ -198,6 +223,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     }
   } finally {
     rl.close();
+    missionRuntime.close();
     await proceduralRules.close();
     await memory.close();
     await session.close();

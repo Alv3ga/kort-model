@@ -107,6 +107,45 @@ export function interpret(input) {
   if (/^(?:consulta proyectos|estado de proyectos founder|proyectos founder)$/i.test(text)) {
     return { kind: "founder-projects" };
   }
+  found = match(
+    text,
+    /^(?:aprobar|autorizar|autorizo|apruebo|confirmo|approve)\s+(?:la\s+)?(?:misi[oó]n(?:\s+(msn_[a-f0-9]+))?|(msn_[a-f0-9]+))$/i
+  );
+  if (found) {
+    return { kind: "mission-approve", missionId: (found[1] ?? found[2] ?? "").trim() || null };
+  }
+  found = match(
+    text,
+    /^(?:cancelar|cancela|detener|det[eé]n|cancel)\s+(?:la\s+)?(?:misi[oó]n(?:\s+(msn_[a-f0-9]+))?|(msn_[a-f0-9]+))$/i
+  );
+  if (found) {
+    return { kind: "mission-cancel", missionId: (found[1] ?? found[2] ?? "").trim() || null };
+  }
+  found = match(
+    text,
+    /^(?:(?:estado|resultado|seguimiento|progreso|c[oó]mo va)\s+(?:de\s+)?(?:la\s+)?misi[oó]n|mission status|ver misiones|misiones)(?:\s+(msn_[a-f0-9]+))?$/i
+  );
+  if (found) {
+    return { kind: "mission-status", missionId: (found[1] ?? "").trim() || null };
+  }
+  found = match(
+    text,
+    /^(?:(?:encarga(?:r)?|pide|delegar?|lanza(?:r)?)\s+(?:a\s+|en\s+)?(?:founder|un agente|cursor(?:\s+build)?|grok\s+build|codex|ollama)\s+(?:que\s+)?(.+)|(?:nueva\s+)?misi[oó]n\s*:\s*(.+)|mission\s*:\s*(.+)|diagnostica(?:r)?\s+el\s+puente\s+kort[\s/-]founder(?:\s+(.*))?)$/i
+  );
+  if (found) {
+    const rawTarget = text.match(/\b(cursor(?:\s+build)?|grok\s+build|codex|ollama)\b/i)?.[1] ?? "";
+    const baseObjective = (
+      found[1] ??
+      found[2] ??
+      found[3] ??
+      `Diagnóstico read-only del puente Kort/Founder ${found[4] ?? "en Alv3ga/kort-model"}`
+    ).trim();
+    const objective =
+      rawTarget && !baseObjective.toLowerCase().includes(rawTarget.toLowerCase())
+        ? `${baseObjective} (${rawTarget})`
+        : baseObjective;
+    return { kind: "mission-propose", objective };
+  }
   if (/\bfounder\b|\btrabajo autorizado\b/i.test(text)) return { kind: "founder" };
   if (/\bkortia\b/i.test(text)) return { kind: "project", name: "Kortia" };
   if (/^(?:estado de los proyectos|resumen de proyectos|qu[eé] hay pendiente)\b/i.test(text)) return { kind: "summary" };

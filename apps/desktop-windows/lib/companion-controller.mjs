@@ -19,6 +19,8 @@ export function createCompanionController(options = {}) {
 
   let lastQueueFlush = -Infinity;
   let sendInFlight = false;
+  let trackedMission = null;
+  let lastMissionSig = "";
 
   function pendingNotificationPeek() {
     return companion.notifications.peek();
@@ -46,8 +48,15 @@ export function createCompanionController(options = {}) {
         bubbleKind: bubble?.kind,
       }),
       notificationQueueSize: companion.notifications.size(),
+      mission: trackedMission,
       ...extra,
     };
+  }
+
+  function updateTrackedMission(m) {
+    if (!m) return;
+    trackedMission = m;
+    lastMissionSig = `${m.missionId}:${m.state}:${m.folRunId ?? ""}:${m.ackId ?? ""}`;
   }
 
   let viewExtras = {};
@@ -209,10 +218,69 @@ export function createCompanionController(options = {}) {
         onAfterSend?.();
         return { ok: true, fallo: true, turn };
       }
+      if (turn.mision) {
+        updateTrackedMission(turn.mision);
+      }
       companion.presentReply(turn.texto);
       sendInFlight = false;
       onAfterSend?.();
       return { ok: true, turn };
+    },
+    async approvePendingMission(missionId = null) {
+      if (!kort?.approveMission) {
+        return { ok: false, reason: "no_kort_client" };
+      }
+      const targetId = missionId ?? trackedMission?.missionId ?? null;
+      const res = await kort.approveMission(targetId, "Alberto (Kort Desktop)");
+      if (res.mision) updateTrackedMission(res.mision);
+      if (res.texto) {
+        if (companion.getState() === "reposo") companion.onUserAttention();
+        companion.presentReply(res.texto);
+      }
+      onAfterSend?.();
+      return res;
+    },
+    async cancelPendingMission(missionId = null) {
+      if (!kort?.cancelMission) {
+        return { ok: false, reason: "no_kort_client" };
+      }
+      const targetId = missionId ?? trackedMission?.missionId ?? null;
+      const res = await kort.cancelMission(targetId);
+      if (res.mision) updateTrackedMission(res.mision);
+      if (res.texto) {
+        if (companion.getState() === "reposo") companion.onUserAttention();
+        companion.presentReply(res.texto);
+      }
+      onAfterSend?.();
+      return res;
+    },
+    async pollMissionUpdates() {
+      if (!kort?.getMissions) return { updated: false, mission: trackedMission };
+      const snap = await kort.getMissions();
+      if (!snap.ok) return { updated: false, mission: trackedMission };
+      const candidate =
+        (trackedMission?.missionId
+          ? snap.missions?.find((m) => m.missionId === trackedMission.missionId)
+          : null) ??
+        snap.active ??
+        snap.latest ??
+        null;
+      if (!candidate) return { updated: false, mission: trackedMission };
+      const sig = `${candidate.missionId}:${candidate.state}:${candidate.folRunId ?? ""}:${candidate.ackId ?? ""}`;
+      if (sig === lastMissionSig) {
+        return { updated: false, mission: trackedMission };
+      }
+      trackedMission = candidate;
+      lastMissionSig = sig;
+      if (candidate.displayText) {
+        if (companion.getState() === "reposo") companion.onUserAttention();
+        companion.presentReply(candidate.displayText);
+      }
+      onAfterSend?.();
+      return { updated: true, mission: candidate };
+    },
+    hasActiveMission() {
+      return Boolean(trackedMission && (trackedMission.inProgress || trackedMission.awaitingApproval));
     },
     ingestHarnessEvent(event, at = now()) {
       return companion.ingestHarnessEvent(event, at);
