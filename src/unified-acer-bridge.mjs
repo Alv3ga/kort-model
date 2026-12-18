@@ -54,14 +54,66 @@ export function personalNotificationToQueueItem(notification) {
   };
 }
 
-export function enqueuePersonalNotifications(companion, notifications) {
+/**
+ * Límite de reencolado desde refresh → cola desktop (converge con cooldown + tope).
+ */
+export function createPersonalAlertEnqueuePolicy(options = {}) {
+  const cooldownMs = options.cooldownMs ?? 15 * 60 * 1000;
+  const maxRequeueAttempts = options.maxRequeueAttempts ?? 12;
+  /** @type {Map<string, { attempts: number, lastEnqueueAt: number }>} */
+  const byId = new Map();
+
+  return {
+    shouldEnqueue(queueItemId, now = Date.now()) {
+      const rec = byId.get(queueItemId);
+      if (!rec) return true;
+      if (rec.attempts >= maxRequeueAttempts) return false;
+      if (now - rec.lastEnqueueAt < cooldownMs) return false;
+      return true;
+    },
+    recordEnqueue(queueItemId, now = Date.now()) {
+      const rec = byId.get(queueItemId) ?? { attempts: 0, lastEnqueueAt: 0 };
+      byId.set(queueItemId, { attempts: rec.attempts + 1, lastEnqueueAt: now });
+    },
+    getAttempts(queueItemId) {
+      return byId.get(queueItemId)?.attempts ?? 0;
+    },
+    reset() {
+      byId.clear();
+    }
+  };
+}
+
+/**
+ * @param {ReturnType<typeof createDesktopCompanion>} companion
+ * @param {object[]} notifications
+ * @param {{ policy?: ReturnType<typeof createPersonalAlertEnqueuePolicy>, now?: number }} [meta]
+ */
+export function enqueuePersonalNotifications(companion, notifications, meta = {}) {
+  const now = meta.now ?? Date.now();
+  const policy = meta.policy;
   let enqueued = 0;
+  let skipped = 0;
   for (const n of notifications) {
     if (n?.type !== PERSONAL_ALERT_CHANNEL) continue;
-    companion.notifications.enqueue(personalNotificationToQueueItem(n));
+    const item = personalNotificationToQueueItem(n);
+    if (companion.notifications.hasQueuedId?.(item.id)) {
+      skipped += 1;
+      continue;
+    }
+    if (policy && !policy.shouldEnqueue(item.id, now)) {
+      skipped += 1;
+      continue;
+    }
+    const result = companion.notifications.enqueue(item);
+    if (result.deduped) {
+      skipped += 1;
+      continue;
+    }
+    policy?.recordEnqueue(item.id, now);
     enqueued += 1;
   }
-  return enqueued;
+  return { enqueued, skipped };
 }
 
 function untrustedFixtureFromPersonal(refreshed) {
@@ -117,7 +169,7 @@ function handleExternalIntent(resolved, wrappedSample) {
  * Maneja intents personales del hilo Desktop antes del núcleo loopback.
  * @returns {Promise<null | object>} null si debe delegarse a conversación Kort.
  */
-export async function handlePersonalDesktopText(personalAssistant, text) {
+export async function handlePersonalDesktopText(personalAssistant, text, meta = {}) {
   const resolved = resolvePersonalIntent(text);
   if (resolved.intent === "unknown") return null;
 
@@ -127,7 +179,7 @@ export async function handlePersonalDesktopText(personalAssistant, text) {
     return handleExternalIntent(resolved, wrapped);
   }
 
-  const effect = applyResolvedIntent(personalAssistant.engine, resolved);
+  const effect = applyResolvedIntent(personalAssistant.engine, resolved, { now: meta.now });
   return {
     ok: effect.ok,
     personal: true,
@@ -142,16 +194,29 @@ export async function handlePersonalDesktopText(personalAssistant, text) {
  */
 export async function createUnifiedAcerBridge(options = {}) {
   const personal = options.personal ?? (await createPersonalAssistant(options.personalOptions));
+  const enqueuePolicy =
+    options.enqueuePolicy ?? createPersonalAlertEnqueuePolicy(options.personalEnqueue);
+  const nowFn = options.now ?? options.personalOptions?.proactivity?.now ?? (() => Date.now());
 
   return {
     personal,
-    async refreshAndEnqueue(companion) {
+    enqueuePolicy,
+    async refreshAndEnqueue(companion, at = Date.now()) {
       const snap = await personal.refresh();
-      const count = enqueuePersonalNotifications(companion, snap.notifications);
-      return { snap, enqueued: count, mode: personal.engine.getMode() };
+      const { enqueued, skipped } = enqueuePersonalNotifications(companion, snap.notifications, {
+        policy: enqueuePolicy,
+        now: at
+      });
+      return {
+        snap,
+        enqueued,
+        skipped,
+        mode: personal.engine.getMode(),
+        snoozeUntil: personal.engine.getSnoozeUntil()
+      };
     },
     handlePersonalDesktopText(text) {
-      return handlePersonalDesktopText(personal, text);
+      return handlePersonalDesktopText(personal, text, { now: nowFn });
     },
     partitionContexts() {
       return personal.partitionByContext();

@@ -129,6 +129,10 @@ export function createCompanionController(options = {}) {
       if (unifiedBridge) {
         const personalTurn = await unifiedBridge.handlePersonalDesktopText(trimmed);
         if (personalTurn) {
+          const snoozeUntil = personalTurn.effect?.snoozeUntil;
+          if (typeof snoozeUntil === "number" && snoozeUntil > 0) {
+            companion.snoozeNotifications(snoozeUntil);
+          }
           companion.presentReply(personalTurn.texto);
           return { ok: personalTurn.ok, personal: true, ...personalTurn };
         }

@@ -25,11 +25,15 @@ export const ALLOWLIST_SAFE_ACTIONS = READ_ONLY_ALLOWLIST;
  * @returns {string}
  */
 export function normalizeActionName(action) {
-  let s = String(action ?? "").trim().toLowerCase();
+  if (typeof action !== "string") {
+    throw new Error("Acción inválida: fail-closed");
+  }
+  let s = action.trim().toLowerCase();
   s = s.replace(/^(action|kort):/, "");
   s = s.replace(/\s+/g, ".");
   s = s.replace(/\.+/g, ".");
   s = s.replace(/^\.+|\.+$/g, "");
+  if (!s) throw new Error("Acción inválida: fail-closed");
   return s;
 }
 

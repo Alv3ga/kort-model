@@ -27,6 +27,8 @@ test("resolución NL para borrador, snooze, tarea y modos", async () => {
   assert.equal(resolvePersonalIntent("pospon 2 horas").intent, "snooze");
   assert.equal(resolvePersonalIntent("convierte en tarea").intent, "create_task");
   assert.equal(resolvePersonalIntent("bloquea el calendario").intent, "reserve_calendar_block");
+  assert.equal(resolvePersonalIntent("necesito descanso").intent, "unknown");
+  assert.equal(resolvePersonalIntent("focus ahora").intent, "unknown");
   const mode = pa.resolveNaturalLanguage("modo concentración");
   assert.equal(mode.resolved.mode, "focus");
   assert.equal(mode.effect.ok, true);

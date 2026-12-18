@@ -77,6 +77,9 @@ test("allowlist fail-closed bloquea acciones externas y normaliza alias", () => 
   assert.equal(isAllowlistedSafeAction("gmail.compose.draft"), true);
   assert.equal(normalizeAction("  GMAIL.COMPOSE.DRAFT "), "gmail.compose.draft");
   assert.equal(normalizeActionName("  Gmail.Send "), "gmail.send");
+  assert.throws(() => normalizeActionName(null), /fail-closed/i);
+  assert.throws(() => normalizeActionName(""), /fail-closed/i);
+  assert.throws(() => normalizeActionName(42), /fail-closed/i);
 
   for (const action of BLOCKED_EXTERNAL_ACTIONS) {
     assert.equal(isExternalMutationAction(action), true, action);

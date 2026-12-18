@@ -20,10 +20,26 @@ export function createProactivityEngine(options = {}) {
   const preferences = createPreferenceStore(options.preferences);
   const dedup = createDedupRegistry(options.dedup);
   let mode = options.mode ?? "available";
+  let snoozeUntil = 0;
 
   return {
     getMode() {
       return mode;
+    },
+    getSnoozeUntil() {
+      return snoozeUntil;
+    },
+    setSnoozeUntil(untilMs) {
+      const t = Number(untilMs);
+      if (!Number.isFinite(t) || t <= 0) throw new Error("Snooze inválido (fail-closed)");
+      snoozeUntil = Math.max(snoozeUntil, t);
+      return snoozeUntil;
+    },
+    clearSnooze() {
+      snoozeUntil = 0;
+    },
+    isSnoozed(now = Date.now()) {
+      return snoozeUntil > now;
     },
     setMode(next) {
       if (!MODE_POLICY[next]) throw new Error("Modo no válido");
@@ -32,6 +48,9 @@ export function createProactivityEngine(options = {}) {
     },
     preferences,
     ingestSignals({ classifiedEmails = [], calendarConflicts = [], pendingThreads = [] }) {
+      const now = options.now?.() ?? Date.now();
+      if (snoozeUntil > now) return [];
+
       const alerts = [];
       const policy = MODE_POLICY[mode];
 

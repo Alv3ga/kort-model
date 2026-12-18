@@ -57,7 +57,10 @@ export async function createPersonalAssistant(options = {}) {
     refresh,
     resolveNaturalLanguage(text) {
       const resolved = resolvePersonalIntent(text);
-      return { resolved, effect: applyResolvedIntent(engine, resolved) };
+      return {
+        resolved,
+        effect: applyResolvedIntent(engine, resolved, { now: options.proactivity?.now })
+      };
     },
     /** Separa contextos para el panel sin mezclar recuerdos profesionales/personales en UI */
     partitionByContext() {

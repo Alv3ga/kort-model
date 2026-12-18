@@ -1,3 +1,9 @@
+import {
+  computeSnoozeUntilMs,
+  DEFAULT_SNOOZE_MS,
+  parseSnoozeDurationMs
+} from "./snooze-policy.mjs";
+
 /**
  * Resolución de respuestas en lenguaje natural para acciones propuestas.
  */
@@ -19,22 +25,35 @@ export function resolvePersonalIntent(text) {
   if (/^(?:bloquea|reserva)\s+(?:el\s+)?(?:calendario|agenda)/i.test(t)) {
     return { intent: "reserve_calendar_block", requiresHumanAuth: true };
   }
-  if (/^(?:modo\s+)?(?:concentraci[oó]n|focus)\b/i.test(t)) {
+  if (/^modo\s+(?:concentraci[oó]n|focus)\b/i.test(t)) {
     return { intent: "set_mode", mode: "focus", requiresHumanAuth: false };
   }
-  if (/^(?:modo\s+)?(?:descanso|rest)\b/i.test(t)) {
+  if (/^modo\s+(?:descanso|rest)\b/i.test(t)) {
     return { intent: "set_mode", mode: "rest", requiresHumanAuth: false };
   }
-  if (/^(?:modo\s+)?(?:disponible|available)\b/i.test(t)) {
+  if (/^modo\s+(?:disponible|available)\b/i.test(t)) {
     return { intent: "set_mode", mode: "available", requiresHumanAuth: false };
   }
   return { intent: "unknown", requiresHumanAuth: false };
 }
 
-export function applyResolvedIntent(engine, resolved) {
+export function applyResolvedIntent(engine, resolved, options = {}) {
+  const now = options.now?.() ?? Date.now();
   if (resolved.intent === "set_mode" && resolved.mode) {
     engine.setMode(resolved.mode);
     return { ok: true, message: `Modo ${resolved.mode}` };
+  }
+  if (resolved.intent === "snooze") {
+    const durationMs = parseSnoozeDurationMs(resolved.delay, { defaultMs: DEFAULT_SNOOZE_MS });
+    const snoozeUntil = computeSnoozeUntilMs(now, durationMs);
+    engine.setSnoozeUntil(snoozeUntil);
+    return {
+      ok: true,
+      message: `Snooze activo hasta ${new Date(snoozeUntil).toISOString()}`,
+      snoozeUntil,
+      durationMs,
+      pendingAuth: resolved.requiresHumanAuth
+    };
   }
   if (resolved.intent === "unknown") {
     return { ok: false, message: "No se reconoció una acción personal" };
