@@ -8,6 +8,10 @@ import { spawn } from "node:child_process";
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  resolveElectronBuilderInvocation,
+  resolvePackageManagerInvocation,
+} from "../lib/win32-npm-invocation.mjs";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(DESKTOP, "../..");
@@ -24,19 +28,19 @@ function run(cmd, args, cwd, env = process.env) {
 }
 
 async function main() {
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
   await run(nodeBin(), [path.join(DESKTOP, "scripts/stage-kort-runtime.mjs")], ROOT);
-  await run(npm, ["install"], DESKTOP);
+  const npmInvoke = resolvePackageManagerInvocation("npm", ["install"]);
+  await run(npmInvoke.command, npmInvoke.args, DESKTOP);
   const builderEnv = {
     ...process.env,
     CSC_IDENTITY_AUTO_DISCOVERY: "false",
   };
-  const builderArgs = ["electron-builder", "--config", "electron-builder.yml", "--win", "--x64"];
+  const builderCliArgs = ["--config", "electron-builder.yml", "--win", "--x64"];
   if (process.env.KORT_SKIP_NSIS === "1") {
-    builderArgs.push("--publish=never", "-c.win.target=portable");
+    builderCliArgs.push("--publish=never", "-c.win.target=portable");
   }
-  await run(npx, builderArgs, DESKTOP, builderEnv);
+  const builder = resolveElectronBuilderInvocation(builderCliArgs);
+  await run(builder.command, builder.args, builder.cwd, builderEnv);
   const distDir = path.join(ROOT, "dist/desktop-windows");
   try {
     await access(distDir);

@@ -1,11 +1,13 @@
-import {
+import { importKort } from "./kort-runtime-resolver.mjs";
+
+const {
   createMockLocalSttAdapter,
   createMockLocalTtsAdapter,
   createVoiceSession,
   routeVoiceTranscript,
   VOICE_STATE,
-} from "../../../src/voice-contract/index.mjs";
-import { bundleFromRows } from "../../../src/founder-status.mjs";
+} = await importKort("src/voice-contract/index.mjs");
+const { bundleFromRows } = await importKort("src/founder-status.mjs");
 
 const FOUNDER_FIXTURE_ROWS = [
   {

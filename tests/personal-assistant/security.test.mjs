@@ -153,7 +153,7 @@ test("wrap untrusted_data marca política anti-instrucción", () => {
 });
 
 test("Electron webPreferences endurecidas (sandbox + aislamiento IPC)", async () => {
-  const mainPath = path.join(repoRoot, "apps/desktop-windows/electron/main.mjs");
+  const mainPath = path.join(repoRoot, "apps/desktop-windows/electron/main-app.mjs");
   const source = await readFile(mainPath, "utf8");
   assert.match(source, /contextIsolation:\s*true/);
   assert.match(source, /nodeIntegration:\s*false/);

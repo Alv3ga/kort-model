@@ -1,9 +1,11 @@
-import {
+import { importKort } from "./kort-runtime-resolver.mjs";
+import { resolveKortHome } from "./kort-home.mjs";
+
+const {
   createOllamaProvider,
   probeOllamaProvider,
   sanitizeProviderError,
-} from "../../../src/model-provider.mjs";
-import { resolveKortHome } from "./kort-home.mjs";
+} = await importKort("src/model-provider.mjs");
 
 export async function buildOllamaProvider(config, fetchImpl = fetch) {
   const provider = createOllamaProvider({
