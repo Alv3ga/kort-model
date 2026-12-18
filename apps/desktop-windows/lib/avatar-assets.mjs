@@ -116,8 +116,18 @@ export async function resolveAvatarAssetBundle(options = {}) {
     }
   }
 
+  if (!sprites.sprite_ejecucion && sprites.sprite_pensamiento) {
+    sprites.sprite_ejecucion = {
+      ...sprites.sprite_pensamiento,
+      id: "sprite_ejecucion",
+      notes: "alias pensamiento (V28 sin hoja ejecución dedicada)"
+    };
+    present += 1;
+    trace.push({ kind: "original_alias", id: "sprite_ejecucion", from: "sprite_pensamiento" });
+  }
+
   let tier = "provisional_fallback";
-  if (present === required.length && required.length > 0) tier = "original_complete";
+  if (present >= required.length && required.length > 0) tier = "original_complete";
   else if (present > 0) tier = "original_partial";
 
   const casitaPath = path.join(assetsRoot, "environment/casita.png");

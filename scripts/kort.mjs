@@ -114,7 +114,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     repoName: "Alv3ga/kort-model"
   });
   const kortiaFinance = await createKortiaFinanceBridge({
-    dataDir: path.join(home, "kortia-finance")
+    dataDir: path.join(home, "kortia-finance"),
+    env: process.env
   });
   let deliveredObserver = null;
   const loadFounder = () => {

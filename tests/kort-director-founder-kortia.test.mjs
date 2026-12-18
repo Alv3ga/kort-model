@@ -22,9 +22,10 @@ import {
   createKortiaFinanceBridge,
   createKortMissionRuntime,
   createMissionOrchestrator,
-  computeInvoiceImpact,
   validateInvoiceInput
 } from "../src/mission/index.mjs";
+import { createKortiaBridgeWithWealthOsStub } from "./helpers/wealthos-bridge-fixture.mjs";
+import { stubComputeInvoiceImpact } from "../src/mission/wealthos-stub-server.mjs";
 import { sha256Text } from "../src/mission/artifact-verifier.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -126,7 +127,8 @@ test("Kortia finance: impacto determinista exacto, persistencia tras reinicio, s
     documentSourceId: "factura-sintetica-001",
     documentOrigin: "test_fixture"
   };
-  const impact = computeInvoiceImpact(invoice, { marginalIrpfBps: 3700 });
+  const normalized = validateInvoiceInput(invoice);
+  const impact = stubComputeInvoiceImpact(normalized, { marginalIrpfBps: 3700 });
   assert.equal(impact.expenses.deductibleExpenseCents, 100_000);
   assert.equal(impact.taxes.vatSupportedCents, 21_000);
   assert.equal(impact.taxes.irpfRetentionCents, 15_000);
@@ -134,12 +136,17 @@ test("Kortia finance: impacto determinista exacto, persistencia tras reinicio, s
   assert.equal(impact.liquidity.netPaidCents, 106_000);
   assert.equal(impact.liquidity.immediateNetCashDeltaCents, -106_000);
 
-  const bridge1 = await createKortiaFinanceBridge({ dataDir: dir, marginalIrpfBps: 3700 });
+  const { bridge: bridge1, stub } = await createKortiaBridgeWithWealthOsStub({
+    dataDir: dir,
+    marginalIrpfBps: 3700
+  });
   const incorporated = await bridge1.incorporateInvoice(invoice);
   assert.match(incorporated.receipt.receiptSha256, /^[a-f0-9]{64}$/);
   assert.equal(incorporated.kortiaPayload.sourceId, "factura-sintetica-001");
+  assert.equal(incorporated.engineVersion, "wealthos-stub-tax-core-v1");
 
-  const bridge2 = await createKortiaFinanceBridge({ dataDir: dir, marginalIrpfBps: 3700 });
+  await stub.close();
+  const bridge2 = await createKortiaFinanceBridge({ dataDir: dir, wealthOsUrl: null });
   const entries = await bridge2.listEntries();
   assert.equal(entries.length, 1);
   assert.equal(entries[0].receiptSha256, incorporated.receipt.receiptSha256);
@@ -354,6 +361,10 @@ test("director: recorrido 9 pasos con git real, encargo, FOL y misión verificab
 
   assert.ok(folEvents.some((e) => e.step === "beginRun"));
 
+  const { bridge: chatFinanceBridge, stub: chatWealthOsStub } =
+    await createKortiaBridgeWithWealthOsStub({
+      dataDir: path.join(dataHome, "kortia-finance")
+    });
   const conv = await reply({
     text: "incorpora esta factura y dime cómo afecta a mis gastos, mis impuestos y mi liquidez " +
       JSON.stringify({
@@ -367,11 +378,10 @@ test("director: recorrido 9 pasos con git real, encargo, FOL y misión verificab
     memory,
     session,
     loadFounder,
-    kortiaFinance: await createKortiaFinanceBridge({
-      dataDir: path.join(dataHome, "kortia-finance")
-    }),
+    kortiaFinance: chatFinanceBridge,
     chat: null
   });
+  await chatWealthOsStub.close();
   assert.match(conv.text, /Gastos:/);
   assert.ok(conv.receiptSha256);
 
