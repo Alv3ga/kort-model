@@ -137,7 +137,7 @@ Hallazgos aplicados sobre `b220ce6f` en esta misma rama candidata. Sin auto-merg
 | 3 | `renderer/kort-motion.mjs` mapea `ejecucion` → hoja `pensamiento` (`kort-asset://motion/pensamiento.png`); se elimina el fallback a `PLACEHOLDER`; el shell Windows pinta solo PNG originales de movimiento; `kort-avatar` permanece como contrato de estado, oculto cuando el PNG original está activo | Aplicado |
 | 4 | `electron-builder.yml` usa `assets/kort-original/Kort.ico`; `main-app.mjs` usa `Kort.ico` / `Kort-icon.png` en ventana y bandeja | Aplicado |
 | 5 | WealthOs se redescubre en cada health/preview/registro: `%TEMP%/wealthos-kortia-bridge.json` y, si no hay URL, `127.0.0.1:4319`. `wealthOsUrl: ""` sigue fail-closed | Aplicado |
-| 6 | `.github/workflows/synthetic.yml` conserva la suite Linux/Windows del producto e incorpora el job `Kort Lab v1 · Windows` de PR #42 (`8d0c6d5a`) solo si existen `lab/evaluacion-v1/*` | Aplicado |
+| 6 | `.github/workflows/synthetic.yml` conserva la suite Linux/Windows del producto e incorpora el job `Kort Lab v1 · Windows` de PR #42 (`8d0c6d5a`). El job arranca siempre; las pruebas del laboratorio corren solo si existen `lab/evaluacion-v1/*` | Aplicado |
 | 7 | Capacidades ya existentes quedan expuestas y documentadas; Gmail/Calendar siguen en fixtures hasta OAuth del propietario | Aplicado |
 
 Los 13 PNG de `apps/desktop-windows/assets/preview-captures/` se retiraron: ningún test de la suite los leía (`tests/capture-preview-states.mjs` solo los escribe si hay Playwright).

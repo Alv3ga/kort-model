@@ -59,16 +59,27 @@ jobs:
 
   lab-windows:
     name: Kort Lab v1 · Windows (arnés mock)
-    if: hashFiles('lab/evaluacion-v1/self-test.mjs') != ''
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Detectar laboratorio Kort Lab v1
+        id: lab
+        shell: bash
+        run: |
+          if [ -f lab/evaluacion-v1/self-test.mjs ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Kort Lab v1 no está en esta rama; el job queda compatible con PR #42."
+          fi
       - name: Pruebas del laboratorio en Windows PowerShell 5.1
+        if: steps.lab.outputs.present == 'true'
         shell: powershell
         run: node lab/evaluacion-v1/self-test.mjs
       - name: 36 escenarios contra mock loopback en CMD
+        if: steps.lab.outputs.present == 'true'
         shell: cmd
         run: node lab/evaluacion-v1/run-all.mjs qwen2.5:7b --mock --runs-dir runs/ci-mock

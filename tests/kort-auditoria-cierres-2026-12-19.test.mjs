@@ -110,7 +110,7 @@ test("workflow conserva suite Windows y el job Kort Lab v1 de PR #42", async () 
   assert.match(workflow, /Kort suite · Windows/);
   assert.match(workflow, /Kort Lab v1 · Windows/);
   assert.match(workflow, /lab\/evaluacion-v1\/self-test\.mjs/);
-  assert.match(workflow, /hashFiles\('lab\/evaluacion-v1\/self-test\.mjs'\)/);
+  assert.match(workflow, /steps\.lab\.outputs\.present == 'true'/);
 });
 
 test("capacidades diarias siguen en defaults seguros y documentadas", async () => {
