@@ -12,7 +12,8 @@ function request({ port, method = "GET", path: pathname = "/", headers = {}, bod
       port,
       method,
       path: pathname,
-      headers
+      headers,
+      timeout: 5_000
     }, (response) => {
       const chunks = [];
       response.on("data", (chunk) => chunks.push(chunk));
@@ -21,6 +22,10 @@ function request({ port, method = "GET", path: pathname = "/", headers = {}, bod
         headers: response.headers,
         body: Buffer.concat(chunks).toString("utf8")
       }));
+    });
+    client.on("timeout", () => {
+      client.destroy();
+      reject(new Error(`timeout ${method} ${pathname}`));
     });
     client.on("error", reject);
     client.end(body);
@@ -35,6 +40,16 @@ function parseSseEvents(buffer) {
     events.push(JSON.parse(dataLine.slice(5).trim()));
   }
   return events;
+}
+
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso, error y silencio", async () => {
@@ -64,7 +79,7 @@ test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso
   };
 
   const sseChunks = [];
-  const sseReady = Promise.withResolvers();
+  const sseReady = deferred();
   const sseClient = http.request({
     hostname: "127.0.0.1",
     port,
@@ -72,8 +87,13 @@ test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso
     path: "/eventos-estado",
     headers: auth
   }, (response) => {
-    assert.equal(response.statusCode, 200);
-    assert.match(String(response.headers["content-type"]), /text\/event-stream/);
+    try {
+      assert.equal(response.statusCode, 200);
+      assert.match(String(response.headers["content-type"]), /text\/event-stream/);
+    } catch (error) {
+      sseReady.reject(error);
+      return;
+    }
     response.on("data", (chunk) => {
       sseChunks.push(chunk.toString("utf8"));
       sseReady.resolve();
@@ -81,7 +101,6 @@ test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso
   });
   sseClient.on("error", (error) => sseReady.reject(error));
   sseClient.end();
-  await sseReady.promise;
 
   async function act(accion, extra = {}) {
     const response = await request({
@@ -100,6 +119,18 @@ test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso
   }
 
   try {
+    let sseWaitTimer;
+    try {
+      await Promise.race([
+        sseReady.promise,
+        new Promise((_, reject) => {
+          sseWaitTimer = setTimeout(() => reject(new Error("SSE no emitió el snapshot inicial")), 5_000);
+        })
+      ]);
+    } finally {
+      clearTimeout(sseWaitTimer);
+    }
+
     const boot = JSON.parse((await request({ port, path: "/estado-kort", headers: auth })).body);
     assert.equal(boot.state, "reposo");
     assert.equal(boot.realSignal, true);
