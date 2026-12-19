@@ -62,6 +62,94 @@ const REQUIRED_EVENT_FIELDS = Object.freeze([
   "canInterrupt"
 ]);
 
+/**
+ * Transiciones permitidas. STOP puede llevar a `silencio` desde cualquier estado.
+ * `force: true` cubre recuperación explícita tras error o silencio.
+ */
+export const ALLOWED_TRANSITIONS = Object.freeze({
+  reposo: Object.freeze([
+    "reposo",
+    "atencion",
+    "salida_casa",
+    "escucha",
+    "pensamiento",
+    "conversacion",
+    "revelacion",
+    "ejecucion",
+    "regreso",
+    "silencio"
+  ]),
+  atencion: Object.freeze(["atencion", "escucha", "pensamiento", "conversacion", "ejecucion", "revelacion", "reposo", "silencio"]),
+  salida_casa: Object.freeze(["salida_casa", "atencion", "escucha", "pensamiento", "conversacion", "reposo", "silencio"]),
+  escucha: Object.freeze(["escucha", "pensamiento", "conversacion", "ejecucion", "reposo", "silencio"]),
+  pensamiento: Object.freeze(["pensamiento", "conversacion", "revelacion", "ejecucion", "escucha", "reposo", "silencio"]),
+  conversacion: Object.freeze(["conversacion", "escucha", "pensamiento", "revelacion", "ejecucion", "regreso", "reposo", "silencio"]),
+  revelacion: Object.freeze(["revelacion", "conversacion", "pensamiento", "escucha", "ejecucion", "reposo", "regreso", "silencio"]),
+  ejecucion: Object.freeze(["ejecucion", "revelacion", "conversacion", "pensamiento", "reposo", "silencio"]),
+  regreso: Object.freeze(["regreso", "reposo", "silencio"]),
+  silencio: Object.freeze(["silencio", "reposo", "escucha"])
+});
+
+export const STATE_ASSET_CORRESPONDENCE = Object.freeze({
+  reposo: Object.freeze({
+    sprites: Object.freeze(["sprites/reposo.png"]),
+    motion: Object.freeze(["motion/reposo.png"]),
+    environment: Object.freeze(["environment/casita.png"])
+  }),
+  atencion: Object.freeze({
+    sprites: Object.freeze(["sprites/curiosidad.png"]),
+    motion: Object.freeze(["motion/curiosidad.png"]),
+    environment: Object.freeze(["environment/casita.png"])
+  }),
+  salida_casa: Object.freeze({
+    sprites: Object.freeze(["sprites/aparicion-sheet.png"]),
+    motion: Object.freeze(["motion/aparicion.png"]),
+    environment: Object.freeze(["environment/casita.png"])
+  }),
+  escucha: Object.freeze({
+    sprites: Object.freeze(["sprites/escucha.png"]),
+    motion: Object.freeze(["motion/escucha.png"]),
+    environment: Object.freeze([])
+  }),
+  pensamiento: Object.freeze({
+    sprites: Object.freeze(["sprites/pensamiento.png"]),
+    motion: Object.freeze(["motion/pensamiento.png"]),
+    environment: Object.freeze([])
+  }),
+  conversacion: Object.freeze({
+    sprites: Object.freeze(["sprites/respuesta.png"]),
+    motion: Object.freeze(["motion/respuesta.png"]),
+    environment: Object.freeze([])
+  }),
+  revelacion: Object.freeze({
+    sprites: Object.freeze(["sprites/recepcion_documento.png", "sprites/respuesta.png"]),
+    motion: Object.freeze(["motion/recepcion_documento.png", "motion/respuesta.png"]),
+    environment: Object.freeze([])
+  }),
+  ejecucion: Object.freeze({
+    sprites: Object.freeze(["sprites/pensamiento.png"]),
+    motion: Object.freeze(["motion/pensamiento.png"]),
+    environment: Object.freeze([])
+  }),
+  regreso: Object.freeze({
+    sprites: Object.freeze(["sprites/retirada-sheet.png"]),
+    motion: Object.freeze(["motion/regreso.png"]),
+    environment: Object.freeze(["environment/casita.png"])
+  }),
+  silencio: Object.freeze({
+    sprites: Object.freeze(["sprites/reposo.png"]),
+    motion: Object.freeze(["motion/reposo.png"]),
+    environment: Object.freeze(["environment/casita.png"])
+  })
+});
+
+export function isTransitionAllowed(from, to, { stop = false, force = false } = {}) {
+  if (stop === true && to === "silencio") return true;
+  if (force === true && isDesignSystemState(to)) return true;
+  const allowed = ALLOWED_TRANSITIONS[from];
+  return Array.isArray(allowed) && allowed.includes(to);
+}
+
 export function isDesignSystemState(state) {
   return DESIGN_SYSTEM_STATES.includes(state);
 }
@@ -160,6 +248,11 @@ export function createKortStateMachine(options = {}) {
 
     if (noMolestar && (nextState === "atencion" || nextState === "salida_casa" || nextState === "revelacion")) {
       nextState = current.state === "silencio" ? "silencio" : "reposo";
+    }
+
+    const stopRequested = signal.stop === true || signal.priority === "STOP";
+    if (!isTransitionAllowed(current.state, nextState, { stop: stopRequested, force: signal.force === true })) {
+      throw new Error(`Transición no permitida: ${current.state} → ${nextState}`);
     }
 
     const nextPriority = signal.priority ?? priorityForState(nextState);

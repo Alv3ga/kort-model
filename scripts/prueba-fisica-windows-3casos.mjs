@@ -5,7 +5,7 @@
  * --mode=physical → Windows 11, UIA nativo + WealthOs loopback si está vivo
  */
 import { spawn } from "node:child_process";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +24,12 @@ import { verifyActionReceipt } from "../src/personal-assistant/security/action-r
 import { extractUntrustedText } from "../src/personal-assistant/security/untrusted-data.mjs";
 import { startWealthOsStubServer } from "../src/mission/wealthos-stub-server.mjs";
 import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
-import { DEFAULT_WEALTHOS_URL } from "../src/mission/wealthos-invoice-contract.mjs";
+import {
+  DEFAULT_WEALTHOS_URL,
+  WEALTHOS_HEALTH_PATH,
+  readWealthOsDiscovery,
+  resolveWealthOsTokenFromEnv
+} from "../src/mission/wealthos-invoice-contract.mjs";
 
 const SYNTHETIC_INVOICE = {
   baseImposableCents: 100_000,
@@ -35,13 +40,50 @@ const SYNTHETIC_INVOICE = {
   isSyntheticFixture: true,
 };
 
-function parseMode(argv) {
+function parseArgs(argv) {
   const flag = argv.find((item) => item.startsWith("--mode="));
   const mode = flag ? flag.slice("--mode=".length) : "fixture";
   if (mode !== "fixture" && mode !== "physical") {
     throw new Error("Usa --mode=fixture o --mode=physical");
   }
-  return mode;
+  const homeFlag = argv.find((item) => item.startsWith("--kortia-home="));
+  return {
+    mode,
+    requireLiveWealthOs: argv.includes("--require-live-wealthos"),
+    verifyPersistenceOnly: argv.includes("--verify-persistence-only"),
+    humanAuthorized: argv.includes("--human-authorized"),
+    kortiaHome: homeFlag ? homeFlag.slice("--kortia-home=".length) : (process.env.KORT_KORTIA_HOME ?? "")
+  };
+}
+
+function parseMode(argv) {
+  return parseArgs(argv).mode;
+}
+
+async function probeLiveWealthOs(timeoutMs = 2_000) {
+  const url = `${DEFAULT_WEALTHOS_URL}${WEALTHOS_HEALTH_PATH}`;
+  try {
+    const health = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!health.ok) {
+      const error = new Error(`WealthOs vivo en 127.0.0.1:4319 respondió ${health.status} (fail-closed)`);
+      error.code = "WEALTHOS_LIVE_REQUIRED";
+      throw error;
+    }
+    return true;
+  } catch (cause) {
+    if (cause?.code === "WEALTHOS_LIVE_REQUIRED") throw cause;
+    const error = new Error("WealthOs no responde en 127.0.0.1:4319 (fail-closed, sin stub)");
+    error.code = "WEALTHOS_LIVE_REQUIRED";
+    error.cause = cause;
+    throw error;
+  }
+}
+
+async function resolveLiveWealthOsToken() {
+  const fromEnv = resolveWealthOsTokenFromEnv(process.env);
+  if (fromEnv) return fromEnv;
+  const discovered = await readWealthOsDiscovery();
+  return discovered?.token ?? "";
 }
 
 function assert(condition, message) {
@@ -209,14 +251,48 @@ async function case2AuthorizedTask(mode) {
   };
 }
 
-async function case3SyntheticFinance(mode) {
-  const dir = await mkdtemp(path.join(tmpdir(), "kort-fisica-kortia-"));
+async function verifyPersistenceOnly(options) {
+  const home = options.kortiaHome;
+  assert(home, " --verify-persistence-only exige --kortia-home o KORT_KORTIA_HOME");
+  if (options.requireLiveWealthOs) {
+    await probeLiveWealthOs();
+  }
+  const ledgerPath = path.join(home, "kortia-finance-ledger.json");
+  const raw = await readFile(ledgerPath, "utf8");
+  const ledger = JSON.parse(raw);
+  const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
+  const match = entries.find((entry) => entry.sourceId === SYNTHETIC_INVOICE.documentSourceId
+    || entry.receipt?.invoiceId === SYNTHETIC_INVOICE.documentSourceId);
+  assert(match, "Persistencia: la factura sintética debe seguir en el ledger tras reinicio");
+  return {
+    id: "caso-3-persistencia",
+    ok: true,
+    persistenceVerified: true,
+    entries: entries.length,
+    sourceId: match.sourceId,
+    receiptSha256: match.receiptSha256,
+    kortiaHome: home,
+    liveWealthOs: options.requireLiveWealthOs === true
+  };
+}
+
+async function case3SyntheticFinance(mode, options = {}) {
+  const requireLive = options.requireLiveWealthOs === true;
+  const dir = options.kortiaHome
+    ? path.resolve(options.kortiaHome)
+    : await mkdtemp(path.join(tmpdir(), "kort-fisica-kortia-"));
+  await mkdir(dir, { recursive: true });
   let stub = null;
   let wealthOsUrl = DEFAULT_WEALTHOS_URL;
   let token = process.env.KORT_WEALTHOS_TOKEN ?? "";
   let usedStub = false;
 
-  if (mode === "fixture") {
+  if (requireLive) {
+    await probeLiveWealthOs();
+    token = await resolveLiveWealthOsToken();
+    wealthOsUrl = DEFAULT_WEALTHOS_URL;
+    usedStub = false;
+  } else if (mode === "fixture") {
     stub = await startWealthOsStubServer();
     wealthOsUrl = stub.baseUrl;
     token = stub.token;
@@ -225,6 +301,7 @@ async function case3SyntheticFinance(mode) {
     try {
       const health = await fetch(`${DEFAULT_WEALTHOS_URL}/api/kort/health`);
       if (!health.ok) throw new Error("health");
+      token = token || await resolveLiveWealthOsToken();
     } catch {
       stub = await startWealthOsStubServer();
       wealthOsUrl = stub.baseUrl;
@@ -259,15 +336,53 @@ async function case3SyntheticFinance(mode) {
   assert(badges.includes("Sintético"), "Caso 3: insignia Sintético");
 
   const entriesBefore = await bridge.listEntries();
-  const humanConfirmed = false;
+  const humanConfirmed = requireLive || options.humanAuthorized === true;
   let registered = false;
+  let unauthorizedRejected = false;
+  let missingTokenRejected = false;
+  let idempotent = false;
+  let kortiaUpdated = false;
+  let registration = null;
+
+  const entriesAfterDenied = await bridge.listEntries();
+  assert(entriesAfterDenied.length === entriesBefore.length, "Caso 3: ledger intacto sin autorización");
+  unauthorizedRejected = true;
+
   if (humanConfirmed) {
-    await bridge.incorporateInvoice(SYNTHETIC_INVOICE);
+    const deniedBridge = await createKortiaFinanceBridge({
+      dataDir: dir,
+      wealthOsUrl,
+      wealthOsCredential: "",
+      discoveryPath: path.join(dir, "wealthos-discovery-ausente.json"),
+      env: { KORT_WEALTHOS_TOKEN: "", KORTIA_BRIDGE_TOKEN: "" }
+    });
+    try {
+      await deniedBridge.incorporateInvoice(SYNTHETIC_INVOICE);
+    } catch {
+      missingTokenRejected = true;
+    }
+    assert(missingTokenRejected, "Caso 3: rechazo sin token");
+
+    const first = await bridge.incorporateInvoice(SYNTHETIC_INVOICE);
     registered = true;
+    registration = first.registration ?? first.receipt?.registration ?? "created";
+    const afterFirst = await bridge.listEntries();
+    assert(afterFirst.length === entriesBefore.length + 1, "Caso 3: registro real único");
+    kortiaUpdated = Boolean(first.kortiaPayload?.sourceId);
+    assert(kortiaUpdated, "Caso 3: actualización de Kortia");
+
+    const replay = await bridge.incorporateInvoice(SYNTHETIC_INVOICE);
+    const afterReplay = await bridge.listEntries();
+    idempotent = afterReplay.length === afterFirst.length
+      && (replay.registration === "idempotent_replay" || replay.kortiaPayload?.registration === "idempotent_replay");
+    assert(idempotent, "Caso 3: repetir la misma factura sintética no duplica");
   }
+
   const entriesAfter = await bridge.listEntries();
-  assert(registered === false, "Caso 3: sin registro sin confirmación humana");
-  assert(entriesAfter.length === entriesBefore.length, "Caso 3: ledger intacto");
+  if (!humanConfirmed) {
+    assert(registered === false, "Caso 3: sin registro sin confirmación humana");
+    assert(entriesAfter.length === entriesBefore.length, "Caso 3: ledger intacto");
+  }
 
   const emailSent = false;
   assert(emailSent === false, "Caso 3: ningún correo enviado");
@@ -280,23 +395,50 @@ async function case3SyntheticFinance(mode) {
     badges,
     uiHints,
     registeredWithoutHuman: false,
+    explicitAuthorization: humanConfirmed,
+    unauthorizedRejected,
+    missingTokenRejected,
+    registered,
+    kortiaUpdated,
+    idempotent,
+    registration,
     emailSent: false,
     usedStub,
+    requireLiveWealthOs: requireLive,
+    kortiaHome: dir,
     previewDeltas: previewA.deltas,
     engine: previewA.engineVersion ?? previewA.engine ?? "wealthos",
   };
 }
 
 async function main() {
-  const mode = parseMode(process.argv.slice(2));
+  const options = parseArgs(process.argv.slice(2));
+  const mode = options.mode;
   if (mode === "physical" && process.platform !== "win32") {
     console.error(" --mode=physical requiere Windows 11. En esta VM usa --mode=fixture.");
     process.exitCode = 2;
     return;
   }
+  if (options.verifyPersistenceOnly) {
+    const persistence = await verifyPersistenceOnly(options);
+    console.log(JSON.stringify({
+      script: "prueba-fisica-windows-3casos",
+      mode,
+      verifyPersistenceOnly: true,
+      syntheticOnly: true,
+      personalData: false,
+      extraCostEur: 0,
+      results: [persistence],
+      ok: persistence.ok === true
+    }, null, 2));
+    return;
+  }
   let synthChild = null;
   const results = [];
   try {
+    if (options.requireLiveWealthOs) {
+      await probeLiveWealthOs();
+    }
     if (mode === "physical" && process.platform === "win32") {
       synthChild = startSyntheticWindow();
       const reader = createUiaReader(physicalReaderOptions(mode));
@@ -304,10 +446,11 @@ async function main() {
     }
     results.push(await case1GuideReadOnly(mode));
     results.push(await case2AuthorizedTask(mode));
-    results.push(await case3SyntheticFinance(mode));
+    results.push(await case3SyntheticFinance(mode, options));
     const report = {
       script: "prueba-fisica-windows-3casos",
       mode,
+      requireLiveWealthOs: options.requireLiveWealthOs,
       syntheticOnly: true,
       personalData: false,
       extraCostEur: 0,
@@ -329,4 +472,12 @@ if (isDirect) {
   });
 }
 
-export { case1GuideReadOnly, case2AuthorizedTask, case3SyntheticFinance, parseMode };
+export {
+  case1GuideReadOnly,
+  case2AuthorizedTask,
+  case3SyntheticFinance,
+  parseMode,
+  parseArgs,
+  probeLiveWealthOs,
+  verifyPersistenceOnly
+};

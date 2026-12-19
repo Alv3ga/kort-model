@@ -93,6 +93,23 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!handle.getKortState) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.getKortState()));
       }
+      if (request.method === "POST" && url.pathname === "/accion-kort") {
+        if (!handle.applyKortAction) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        if (!payload || typeof payload.accion !== "string" || !payload.accion.trim()) {
+          return send(400, denied("Falta la accion."));
+        }
+        try {
+          return send(200, await exclusive(() => handle.applyKortAction(payload)));
+        } catch (error) {
+          const status = error.status || 400;
+          return send(status, {
+            ...denied(error.message || "Acción no válida."),
+            ...(error.code ? { codigo: error.code } : {})
+          });
+        }
+      }
       if (request.method === "GET" && url.pathname === "/eventos-estado") {
         if (!handle.subscribeKortState) return send(404, denied("Ruta no disponible."));
         response.writeHead(200, {

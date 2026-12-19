@@ -77,6 +77,12 @@ let appQuitting = false;
 let kortServeChild = null;
 let companionSettingsStore = null;
 let uiLanguage = "es";
+let kortLoopback = null;
+
+function notifyKortState(accion, extra = {}) {
+  if (!kortLoopback?.applyKortAction) return;
+  void kortLoopback.applyKortAction(accion, extra).catch(() => {});
+}
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -229,6 +235,7 @@ async function initController() {
   const kortClient = credential
     ? createKortLoopbackClient({ baseUrl: config.kortBaseUrl, credential })
     : null;
+  kortLoopback = kortClient;
   unifiedBridge = await createUnifiedAcerBridge({
     allowSyntheticFixtureAlerts: config.demoPersonalAlerts,
   });
@@ -545,8 +552,13 @@ function registerIpc() {
   });
   ipcMain.handle("kort:setSilentMode", (event, enabled) => {
     assertTrustedIpcSender(event);
-    if (enabled) controller?.silenceNotifications(Date.now() + 3600_000);
-    else controller?.clearSilentMode();
+    if (enabled) {
+      controller?.silenceNotifications(Date.now() + 3600_000);
+      notifyKortState("silencio");
+    } else {
+      controller?.clearSilentMode();
+      notifyKortState("recuperacion");
+    }
     pushView();
     return controller?.companion.bubbles.silentMode ?? false;
   });
@@ -566,11 +578,13 @@ function registerIpc() {
       voiceBridge?.bargeIn({ resume: "listening" });
       lastMicActive = voiceBridge?.getMicStatus?.().micActive === true;
       mainWindow?.webContents.send("kort:mic-release", { reason: "barge_in", micActive: false });
+      notifyKortState("barge_in");
     }
     const ok = voiceBridge?.pushToTalkStart() ?? false;
     lastMicActive = ok === true && voiceBridge?.getMicStatus?.().micActive === true;
     if (ok) {
       controller?.companion.onUserAttention();
+      notifyKortState("voz_ptt");
       pushView();
     }
     return { ok, micActive: lastMicActive, localOnly: true };
@@ -579,12 +593,15 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     releaseDesktopMicrophone("ptt_end");
     const bytes = payload?.audio ? new Uint8Array(payload.audio) : new Uint8Array(0);
+    notifyKortState("voz_pensar");
     const utter = await voiceBridge?.completeUtterance(bytes, { alreadyListening: true });
     lastMicActive = false;
     if (!utter?.ok) {
+      notifyKortState("error", { message: utter?.reason ?? "voz_fallida" });
       pushView();
       return utter ?? { ok: false, micActive: false };
     }
+    notifyKortState("voz_hablar");
     if (utter.routed?.kind === "operating_mode") {
       controller?.companion.presentReply(utter.routed.text ?? utter.text);
       pushView();
@@ -598,6 +615,7 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     voiceBridge?.pushToTalkCancel();
     releaseDesktopMicrophone("ptt_cancel");
+    notifyKortState("recuperacion");
     pushView();
     return { ok: true, micActive: false };
   });
@@ -605,6 +623,7 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     const result = voiceBridge?.bargeIn({ resume: "idle" }) ?? { ok: false };
     releaseDesktopMicrophone("barge_in");
+    notifyKortState("barge_in");
     pushView();
     return { ...result, micActive: false };
   });
@@ -624,6 +643,7 @@ function registerIpc() {
   });
   ipcMain.handle("kort:uiaRead", async (event) => {
     assertTrustedIpcSender(event);
+    notifyKortState("uia_guia");
     return uiaReader?.readTree() ?? null;
   });
   ipcMain.handle("kort:overlayShow", (event, payload) => {
@@ -646,6 +666,7 @@ function applyGuideStop(reason) {
   const result = guideStop?.signalStop?.(reason) ?? { ok: true, elapsedMs: 0 };
   annotationOverlay?.clear(reason);
   voiceBridge?.bargeIn({ resume: "idle" });
+  notifyKortState("stop", { reason, sourceEvent: reason === "double_escape" ? "double_escape" : "stop_button" });
   releaseDesktopMicrophone("guide_stop");
   mainWindow?.webContents.send("kort:guide-stop", { reason, micActive: false });
   pushView();

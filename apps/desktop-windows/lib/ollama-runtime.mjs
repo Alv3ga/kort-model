@@ -37,5 +37,6 @@ export function kortServeArgsForOllama(config, online, env = process.env) {
   const args = ["--serve", "--port", String(config.kortPort), "--model", config.model, "--home", resolveKortHome(env)];
   // El runtime diario usa qwen3.5:4b; qwen3:8b solo bajo demanda. KORT_MODEL_ROUTER=0 lo desactiva.
   if (!online) args.push("--no-model");
+  if (String(env.KORT_DATA_MODE ?? "").trim() === "synthetic") args.push("--sintetico");
   return args;
 }

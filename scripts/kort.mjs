@@ -24,7 +24,7 @@ import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 import { listUnifiedCapabilities } from "../src/kort-unified-runtime.mjs";
 import { createPrivacyCoordinator } from "../src/privacy/index.mjs";
-import { createDefaultKortStateMachine } from "../src/kort-identity/state-event-contract.mjs";
+import { createKortRuntimeActions } from "../src/kort-runtime-actions.mjs";
 import { createKortDirectorBridge } from "../src/mission/director-bridge.mjs";
 import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
 import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-contract.mjs";
@@ -85,12 +85,17 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
 
   const privateHome = path.join(os.homedir(), ".kort-local");
   const homeArgument = argument("--home", "");
-  const synthetic = process.argv.includes("--sintetico");
-  if (synthetic && (!homeArgument || path.resolve(homeArgument) === path.resolve(privateHome))) {
+  const syntheticFlag = process.argv.includes("--sintetico");
+  const synthetic = syntheticFlag || process.env.KORT_DATA_MODE === "synthetic";
+  if (syntheticFlag && (!homeArgument || path.resolve(homeArgument) === path.resolve(privateHome))) {
     throw new Error("El modo sintético exige un --home distinto del perfil privado.");
   }
   const envHome = process.env.KORT_HOME?.trim();
-  const home = path.resolve(homeArgument || envHome || privateHome);
+  const syntheticHome = path.join(os.tmpdir(), "kort-synthetic-home");
+  const home = path.resolve(homeArgument || (synthetic ? (envHome || syntheticHome) : (envHome || privateHome)));
+  if (synthetic && path.resolve(home) === path.resolve(privateHome)) {
+    throw new Error("El modo sintético exige un --home distinto del perfil privado.");
+  }
   const model = argument("--model", process.env.KORT_MODEL || DAILY_PRIMARY_MODEL);
   const sample = process.argv.includes("--sample");
   const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");
@@ -108,10 +113,12 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const proceduralRules = await openProceduralRules(home, { seal });
   const dailyCapabilities = await openDailyCapabilities({ home, env: process.env });
   const privacyCoordinator = await createPrivacyCoordinator({ home, seal });
-  const kortState = createDefaultKortStateMachine({
+  const kortRuntime = createKortRuntimeActions({
     reducedMotion: process.env.KORT_DESKTOP_REDUCED_MOTION === "1",
-    noMolestar: process.env.KORT_NO_MOLESTAR === "1"
+    noMolestar: process.env.KORT_NO_MOLESTAR === "1",
+    ttsHoldMs: 250
   });
+  const kortState = kortRuntime;
   const missionRepoRoot = process.env.KORT_MISSION_REPO || ROOT;
   const missionRuntime = await createKortMissionRuntime({
     dataDir: path.join(home, "missions"),
@@ -169,13 +176,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       privacyCoordinator,
       seal
     });
-    kortState.applySignal({
-      state: "conversacion",
-      sourceEvent: "user_turn",
-      realSignal: true,
-      reason: "turno_conversacional",
-      canInterrupt: true
-    });
+    await kortRuntime.runAction("conversar", { sourceEvent: "user_turn", sourceEventDone: "user_turn" });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
       console.log(result.text);
@@ -193,8 +194,9 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       handle: {
         exportMemory: async () => memory.exportAll(),
         listCapabilities: async () => listUnifiedCapabilities(),
-        getKortState: async () => kortState.snapshot(),
-        subscribeKortState: (listener) => kortState.subscribe(listener),
+        getKortState: async () => kortRuntime.snapshot(),
+        subscribeKortState: (listener) => kortRuntime.subscribe(listener),
+        applyKortAction: async (payload = {}) => kortRuntime.runAction(payload.accion, payload),
         recentSession: async () => ({
           mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
         }),
@@ -230,10 +232,16 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
         listJobs: async () => ({ trabajos: await dailyCapabilities.listJobs() }),
         listMissions: async () => missionRuntime.listSnapshot(),
         approveMission: async (payload = {}) => {
+          await kortRuntime.runAction("permiso_pendiente", {
+            permisoId: payload.missionId ?? "mision",
+            accionHumana: "mission.approve"
+          });
           const res = await missionRuntime.approveAndLaunch({
             missionId: payload.missionId ?? null,
             approvedBy: payload.approvedBy ?? "Alberto (Kort Desktop)"
           });
+          if (res.ok) await kortRuntime.runAction("permiso_concedido");
+          else await kortRuntime.runAction("error", { message: res.text ?? "mision_no_aprobada" });
           return { ok: res.ok, texto: res.text, mision: res.mission };
         },
         cancelMission: async (payload = {}) => {
@@ -241,6 +249,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             missionId: payload.missionId ?? null,
             reason: payload.reason ?? "human_cancel_from_kort"
           });
+          await kortRuntime.runAction("stop", { reason: "mission_cancel", sourceEvent: "mission_cancel" });
           return { ok: res.ok, texto: res.text, mision: res.mission };
         },
         directorStatus: async () => {
@@ -257,6 +266,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
         previewKortiaInvoice: async (payload = {}) => {
           const invoice = payload.factura ?? payload.invoice ?? payload;
           try {
+            await kortRuntime.runAction("conversar", {
+              sourceEvent: "kortia_preview_start",
+              sourceEventDone: "kortia_preview"
+            });
             const preview = await kortiaFinance.previewInvoice(invoice);
             return {
               ok: true,
@@ -273,6 +286,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
               }
             };
           } catch (error) {
+            await kortRuntime.runAction("error", { message: error.message ?? "kortia_preview_error" });
             error.status = httpStatusForWealthOsError(error);
             throw error;
           }
@@ -280,7 +294,13 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
         incorporateKortiaInvoice: async (payload = {}) => {
           const invoice = payload.factura ?? payload.invoice ?? payload;
           try {
+            await kortRuntime.runAction("permiso_pendiente", {
+              permisoId: invoice.documentSourceId ?? invoice.invoiceId ?? "factura",
+              accionHumana: "kortia.incorporate"
+            });
+            await kortRuntime.runAction("permiso_concedido");
             const incorporated = await kortiaFinance.incorporateInvoice(invoice);
+            await kortRuntime.runAction("revelacion", { sourceEvent: "kortia_registered" });
             return {
               ok: true,
               texto: incorporated.explanation,
@@ -289,7 +309,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
               registration: incorporated.registration ?? incorporated.receipt.registration ?? null
             };
           } catch (error) {
-            error.status = httpStatusForWealthOsError(error);
+            await kortRuntime.runAction("error", { message: error.message ?? "kortia_register_error" });
+            error.status = error.status || httpStatusForWealthOsError(error);
             throw error;
           }
         },
@@ -297,6 +318,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           const language = resolveLanguage(options.language ?? options.idioma ?? "es");
           const locale = resolveLocale(options.locale, language);
           const finances = await financeTextFor(language);
+          await kortRuntime.runAction("conversar", {
+            sourceEvent: "http_conversar_start",
+            sourceEventDone: "http_conversar_think"
+          });
           const result = await reply({
             text,
             memory,
@@ -314,13 +339,11 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             privacyCoordinator,
             seal
           });
-          kortState.applySignal({
-            state: "conversacion",
-            sourceEvent: "http_conversar",
-            realSignal: true,
-            reason: "turno_http",
-            canInterrupt: true
-          });
+          if (result.failed) {
+            await kortRuntime.runAction("error", { message: result.text ?? "turno_fallido" });
+          } else {
+            await kortRuntime.runAction("revelacion", { sourceEvent: "http_conversar" });
+          }
           return result;
         }
       }

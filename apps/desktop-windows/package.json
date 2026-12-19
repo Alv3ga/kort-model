@@ -9,6 +9,7 @@
     "start": "electron .",
     "start:dev": "electron . --enable-logging",
     "build:win": "node scripts/build-windows.mjs",
+    "build:win:synthetic": "node scripts/build-windows-synthetic.mjs",
     "stage:runtime": "node scripts/stage-kort-runtime.mjs"
   },
   "engines": {

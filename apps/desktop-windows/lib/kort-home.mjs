@@ -1,9 +1,13 @@
 import os from "node:os";
 import path from "node:path";
 
-/** Perfil Kort: `--home` en CLI > `KORT_HOME` > ~/.kort-local */
+/** Perfil Kort: `--home` en CLI > `KORT_HOME` > ~/.kort-local. En modo sintético nunca usa el perfil privado. */
 export function resolveKortHome(env = process.env) {
-  return path.resolve(env.KORT_HOME || path.join(os.homedir(), ".kort-local"));
+  if (env.KORT_HOME) return path.resolve(env.KORT_HOME);
+  if (String(env.KORT_DATA_MODE ?? "").trim() === "synthetic") {
+    return path.resolve(path.join(os.tmpdir(), "kort-synthetic-home"));
+  }
+  return path.resolve(path.join(os.homedir(), ".kort-local"));
 }
 
 export async function probeKortSalud(baseUrl, fetchImpl = fetch, timeoutMs = 2000) {
