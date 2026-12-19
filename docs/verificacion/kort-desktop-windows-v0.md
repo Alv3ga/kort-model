@@ -32,7 +32,7 @@ En otra ventana: `cd apps\desktop-windows; npm start`
 
 | Variable | Default | Efecto |
 | --- | --- | --- |
-| `KORT_DESKTOP_MODEL` | `qwen3.5:4b` | Modelo Ollama al arrancar `--serve` |
+| `KORT_DESKTOP_MODEL` | `qwen3:8b` | Modelo Ollama al arrancar `--serve` (fallback `qwen3.5:4b`) |
 | `KORT_DESKTOP_OLLAMA_ENDPOINT` | `http://127.0.0.1:11434` | Solo loopback |
 | `KORT_DESKTOP_KORT_PORT` | `8794` | Puerto conversación |
 | `KORT_DESKTOP_ALWAYS_ON_TOP` | `false` | `true` para pin encima |

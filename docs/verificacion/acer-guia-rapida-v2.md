@@ -2,10 +2,12 @@
 
 Base de rama: `cursor/kort-integrada-ejecutable-37-38` → PR #39. Sin merge a `main`.
 
+Candidata consolidada (19 dic 2026): `cursor/kort-consolidacion-candidata-v1-e235`. Inventario: `docs/verificacion/consolidacion-candidata-2026-12-19.md`.
+
 ## Pasos (5–6)
 
-1. **Checkout** del PR V2 (rama hija con PNG + puente WealthOs): `git fetch` y `git checkout cursor/kort-integrada-v2-assets-wealthos-dae0` (o la rama del PR abierto contra la base integrada).
-2. **Ollama local**: arrancar Ollama y tener el modelo configurado en Desktop (`OLLAMA_HOST` / modelo en `apps/desktop-windows`).
+1. **Checkout** de la candidata consolidada: `git fetch` y `git checkout cursor/kort-consolidacion-candidata-v1-e235` (parte del tip de PR #41).
+2. **Ollama local**: arrancar Ollama. Primario diario `qwen3:8b`; fallback ligero co-residente `qwen3.5:4b`. El cliente envía `think: false` y `keep_alive: 5m`.
 3. **WealthOs Tauri** (contrato PR #131, commit `3618ea06`): lanzar WealthOs en Acer, iniciar sesión y abrir `/kortia/lucia`. El puente escucha solo en **`127.0.0.1:4319`**. El token Bearer efímero queda en `%TEMP%\wealthos-kortia-bridge.json` (`{ host, port, token, pid }`). Kort lo descubre solo; override opcional: `KORT_WEALTHOS_URL=http://127.0.0.1:4319` y `KORT_WEALTHOS_TOKEN`.
 4. **Founder / FOL**: Founder local u observador según `docs/verificacion/kort-director-founder-kortia-v1.md`; comprobar que `GET /director/estado` responde en el puerto Kort.
 5. **Kort Desktop**: arranque Windows documentado en el PR; verificar animaciones PNG originales (`kort-asset://`, etiqueta `ORIGINAL · REVISIÓN`), delegación director → Founder y:
@@ -57,7 +59,8 @@ Cuerpo:
 | Tests Node (`node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs`) | Sí | Doble loopback con el contrato PR #131 | — |
 | PNG / `kort-motion.mjs` / `kort-asset://` | Assets + resolución de rutas Windows | Fixture `renderer/motion-fixture.html` | DPI, bandeja, icono `.ico` |
 | Puente fiscal Kort → WealthOs | Cliente alineado a `/api/kort/*` + token | Doble de códigos 200/401/403/409/503 | WealthOs Tauri vivo + Lucía abierta |
-| Ollama | `ollama-runtime.mjs` degradación offline | — | Modelo local real |
+| Ollama | `ollama-runtime.mjs` degradación offline; fallback 8B→4B en mock | — | `qwen3:8b` + `qwen3.5:4b` reales, VRAM |
+| RAG / Gmail / Calendar / jobs | Cableados en `--serve` con fixtures | Fixtures + allowlist RAG | OAuth readonly real y PDF del usuario |
 | Founder / director | Git sintético + FOL doble en tests | — | FOL + repos reales |
 
 ## Variables clave

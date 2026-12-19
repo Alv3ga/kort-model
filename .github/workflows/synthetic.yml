@@ -14,6 +14,7 @@ jobs:
       - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - run: node --test tests/kort-v2-*.test.mjs
       - run: node --test tests/kort-v2-1-*.test.mjs tests/personal-assistant/google-http-readonly.test.mjs
+      - run: node --test tests/kort-consolidacion-candidata.test.mjs
       - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
       - run: node --check scripts/start-kort-acer-unificado.mjs
       - run: node --check scripts/start-kort-desktop-windows.mjs
@@ -30,3 +31,21 @@ jobs:
       - run: node scripts/harness.mjs
       - run: node scripts/eval-provider-contract.mjs
       - run: node scripts/benchmark-ollama-acer.mjs --mock --no-write
+
+  windows:
+    name: Kort suite · Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Suite Node en Windows
+        shell: bash
+        run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
+      - name: Capacidades diarias consolidadas
+        shell: bash
+        run: node --test tests/kort-consolidacion-candidata.test.mjs
+      - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
+      - run: node --check scripts/kort.mjs
+      - run: node --check scripts/start-kort-desktop-windows.mjs

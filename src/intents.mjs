@@ -67,6 +67,37 @@ export function interpret(input) {
   if (/^(?:borra|elimina|env[ií]a|manda)\b.*\b(?:correos?|emails?|gmail)\b/i.test(text)) {
     return { kind: "external" };
   }
+  if (
+    /^(?:lee|leer|revisa|revisar|consulta|consultar|muestra|mostrar)\s+(?:mi\s+|el\s+|la\s+)?(?:correo|gmail|bandeja)(?:\s+.*)?$/i.test(
+      text
+    ) ||
+    /^(?:qu[eé] hay en (?:mi\s+)?(?:correo|gmail)|gmail)$/i.test(text)
+  ) {
+    return { kind: "gmail-read" };
+  }
+  if (
+    /^(?:lee|leer|revisa|revisar|consulta|consultar|muestra|mostrar)\s+(?:mi\s+|el\s+|la\s+)?(?:agenda|calendario|calendar)(?:\s+.*)?$/i.test(
+      text
+    ) ||
+    /^(?:qu[eé] hay en (?:mi\s+)?(?:agenda|calendario)|agenda|calendario)$/i.test(text)
+  ) {
+    return { kind: "calendar-read" };
+  }
+  found = match(
+    text,
+    /^(?:busca|buscar|consulta|consultar)\s+(?:en\s+)?(?:mis\s+)?documentos(?:\s+locales)?(?:\s+(?:sobre|acerca de|:))?\s+(.+)$/i
+  );
+  if (found) return { kind: "rag-search", query: found[1].trim() };
+  if (
+    /^(?:indexa|indexar|lee|leer|ingiere|ingerir)\s+(?:mis\s+)?documentos(?:\s+locales)?$/i.test(text)
+  ) {
+    return { kind: "rag-ingest" };
+  }
+  if (
+    /^(?:trabajos(?:\s+persistentes)?|estado de (?:los\s+)?trabajos|lista de trabajos|jobs)$/i.test(text)
+  ) {
+    return { kind: "jobs-list" };
+  }
   for (const pattern of FINANCE_PATTERNS) {
     if (pattern.test(text)) return { kind: "finance" };
   }

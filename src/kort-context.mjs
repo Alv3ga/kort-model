@@ -30,7 +30,8 @@ export function createKortContext({
   namespace = DEFAULT_DOMAIN,
   crossNamespaceGrants = [],
   language = "es",
-  locale = null
+  locale = null,
+  dailyCapabilities = null
 }) {
   const resolvedChat = chat ?? providerChat(modelProvider);
   const lang = resolveLanguage(language);
@@ -47,7 +48,8 @@ export function createKortContext({
     namespace,
     crossNamespaceGrants,
     language: lang,
-    locale: jur
+    locale: jur,
+    dailyCapabilities
   };
   return {
     ...base,

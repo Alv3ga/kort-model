@@ -106,6 +106,22 @@ export async function createKortJobsEngine(options = {}) {
     }
   }
 
+  async function listJobs() {
+    if (db) {
+      const rows = db.prepare("SELECT * FROM kort_jobs ORDER BY updated_at DESC").all();
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        state: row.state,
+        payload: JSON.parse(row.payload),
+        checkpoint: JSON.parse(row.checkpoint),
+        updated_at: row.updated_at
+      }));
+    }
+    const data = await jsonStore.load();
+    return Object.values(data.jobs).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  }
+
   async function getJob(id) {
     if (db) {
       const row = db.prepare("SELECT * FROM kort_jobs WHERE id = ?").get(id);
@@ -243,6 +259,7 @@ export async function createKortJobsEngine(options = {}) {
     backend,
     createJob,
     getJob,
+    listJobs,
     runStep,
     resume,
     complete,

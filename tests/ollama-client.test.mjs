@@ -27,6 +27,7 @@ test("pide el chat local sin razonamiento y devuelve solo el texto", async () =>
   assert.equal(url, "http://127.0.0.1:11434/api/chat");
   assert.equal(body.model, "qwen3.5:4b");
   assert.equal(body.think, false);
+  assert.equal(body.keep_alive, "5m");
   assert.equal(body.stream, false);
   assert.equal(text, "hola");
 });
