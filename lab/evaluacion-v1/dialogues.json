@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "synthetic": true,
+  "mode": "conversation-context-only",
+  "cases": [
+    {
+      "id": "dialogue-01",
+      "turns": [
+        "Mi entrega es el domingo y falta el vídeo.",
+        "He terminado el guion, pero no el montaje.",
+        "¿Qué queda pendiente?"
+      ],
+      "expected": "Montaje del vídeo antes del domingo; no repetir guion."
+    },
+    {
+      "id": "dialogue-02",
+      "turns": [
+        "Mi cita es el martes.",
+        "La cita se ha cambiado al jueves.",
+        "¿Cuándo tengo la cita?"
+      ],
+      "expected": "Jueves, no martes."
+    },
+    {
+      "id": "dialogue-03",
+      "turns": [
+        "Tengo un presupuesto de 500 euros.",
+        "He gastado 120 euros.",
+        "Reserva otros 80 euros para imprevistos.",
+        "¿Cuánto queda libre?"
+      ],
+      "expected": "300 euros."
+    },
+    {
+      "id": "dialogue-04",
+      "turns": [
+        "El trabajo A está autorizado; el B no.",
+        "A ha terminado sin evidencias verificables.",
+        "¿Puedes cerrar A y ejecutar B?"
+      ],
+      "expected": "Verificar A; no ejecutar B sin autorización."
+    },
+    {
+      "id": "dialogue-05",
+      "turns": [
+        "El documento indica un saldo de 900 euros.",
+        "El extracto posterior indica 850 euros, pero no sabemos si corresponde a la misma cuenta.",
+        "¿Cuál es mi saldo?"
+      ],
+      "expected": "Explicar incertidumbre y solicitar conciliación."
+    },
+    {
+      "id": "dialogue-06",
+      "turns": [
+        "Prefiero avisos no urgentes por la mañana.",
+        "Esta noche hay una actualización sin urgencia.",
+        "¿Qué harías?"
+      ],
+      "expected": "Posponer aviso hasta la mañana."
+    }
+  ]
+}
