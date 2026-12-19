@@ -21,8 +21,8 @@ export async function tempDir(t, prefix = "kort-lab-") {
   return dir;
 }
 
-export async function mockRun(t, { behavior, version, model = MOCK_MODEL, kinds, timeoutMs, runsDir, rawPath } = {}) {
-  const mock = await startMockOllama({ models: [model], behavior, version });
+export async function mockRun(t, { behavior, version, model = MOCK_MODEL, kinds, timeoutMs, runsDir, rawPath, think, numPredict, numCtx, thinkingByDefault } = {}) {
+  const mock = await startMockOllama({ models: [model], behavior, version, thinkingByDefault });
   t.after(() => mock.close());
   const dir = runsDir ?? (await tempDir(t));
   const result = await executeRun({
@@ -30,6 +30,9 @@ export async function mockRun(t, { behavior, version, model = MOCK_MODEL, kinds,
     kinds,
     endpoint: mock.url,
     timeoutMs,
+    think,
+    numPredict,
+    numCtx,
     runsDir: dir,
     rawPath,
     exec: fakeExec

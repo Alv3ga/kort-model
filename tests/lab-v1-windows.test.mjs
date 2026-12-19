@@ -129,7 +129,7 @@ test("errores de uso salen con código 1 y mensaje claro", async () => {
   assert.ok(!/\n\s+at /.test(remote.stderr));
   const think = await node([script("run-all.mjs"), "m", "--think", "quizá"]);
   assert.equal(think.code, 1);
-  assert.match(think.stderr, /--think debe ser true o false/);
+  assert.match(think.stderr, /--think debe ser off, on o default/);
   const help = await node([script("score.mjs"), "--help"]);
   assert.equal(help.code, 0);
   const missing = await node([script("score.mjs"), "no-existe.json"]);
@@ -155,6 +155,6 @@ test("los comandos del README funcionan igual en PowerShell 5.1, CMD y bash", as
 
 test("self-test.mjs ejecuta todas las pruebas del laboratorio sin globs de shell", () => {
   const names = LAB_TEST_FILES.map(file => path.basename(file));
-  assert.deepEqual(names, ["lab-v1-runner.test.mjs", "lab-v1-scoring.test.mjs", "lab-v1-suite.test.mjs", "lab-v1-windows.test.mjs"]);
+  assert.deepEqual(names, ["lab-v1-runner.test.mjs", "lab-v1-scoring.test.mjs", "lab-v1-suite.test.mjs", "lab-v1-thinking.test.mjs", "lab-v1-windows.test.mjs"]);
   assert.ok(LAB_TEST_FILES.every(file => path.isAbsolute(file)));
 });

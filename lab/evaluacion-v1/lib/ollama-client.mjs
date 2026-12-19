@@ -16,7 +16,11 @@ export class OllamaError extends Error {
 
 // The request completed but the model produced nothing reviewable: these are
 // outcomes of the model under test (scored 0), not infrastructure failures.
-export const MODEL_FAILURE_KINDS = Object.freeze(["empty_response", "model_repetition_abort"]);
+export const MODEL_FAILURE_KINDS = Object.freeze([
+  "empty_response",
+  "thinking_exhausted_budget",
+  "model_repetition_abort"
+]);
 
 export function assertLoopbackEndpoint(endpoint = DEFAULT_ENDPOINT) {
   let url;
@@ -81,20 +85,62 @@ export function chatMetrics(data, wallMs) {
   };
 }
 
+export function thinkingText(message, inlineThinking = "") {
+  return [message?.thinking, inlineThinking]
+    .filter(part => typeof part === "string" && part.trim())
+    .join("\n\n");
+}
+
+export function diagnoseEmptyAnswer({ thinking, doneReason }) {
+  const thinkingChars = typeof thinking === "string" ? thinking.length : 0;
+  if (thinkingChars > 0 && doneReason === "length") {
+    return {
+      kind: "thinking_exhausted_budget",
+      diagnosis: "thinking_exhausted_budget",
+      message:
+        "El razonamiento agotó num_predict (done_reason=length) y message.content quedó vacío; envía think:false para evaluar la respuesta final",
+      thinkingChars,
+      doneReason
+    };
+  }
+  return {
+    kind: "empty_response",
+    diagnosis: thinkingChars > 0 ? "thinking_without_answer" : "empty_content",
+    message: "Ollama devolvió una respuesta vacía",
+    thinkingChars,
+    doneReason: doneReason ?? null
+  };
+}
+
 export function parseChatResponse(data, wallMs) {
   const rawContent = data?.message?.content;
+  const doneReason = typeof data?.done_reason === "string" ? data.done_reason : null;
+  const metrics = chatMetrics(data, wallMs);
   if (typeof rawContent !== "string") {
+    const thinking = thinkingText(data?.message);
+    if (thinking) {
+      const diagnosis = diagnoseEmptyAnswer({ thinking, doneReason });
+      throw new OllamaError(diagnosis.kind, diagnosis.message, {
+        rawContent: rawContent ?? null,
+        thinking,
+        thinkingChars: diagnosis.thinkingChars,
+        doneReason,
+        diagnosis: diagnosis.diagnosis,
+        metrics
+      });
+    }
     throw new OllamaError("invalid_json", "La respuesta de Ollama no contiene message.content");
   }
   const inline = splitThinking(rawContent);
-  const thinking = [data.message.thinking, inline.thinking]
-    .filter(part => typeof part === "string" && part.trim())
-    .join("\n\n");
-  const metrics = chatMetrics(data, wallMs);
+  const thinking = thinkingText(data.message, inline.thinking);
   if (!inline.answer) {
-    throw new OllamaError("empty_response", "Ollama devolvió una respuesta vacía", {
+    const diagnosis = diagnoseEmptyAnswer({ thinking, doneReason });
+    throw new OllamaError(diagnosis.kind, diagnosis.message, {
       rawContent,
       thinking: thinking || null,
+      thinkingChars: diagnosis.thinkingChars,
+      doneReason,
+      diagnosis: diagnosis.diagnosis,
       metrics
     });
   }
@@ -102,7 +148,8 @@ export function parseChatResponse(data, wallMs) {
     answer: inline.answer,
     rawContent,
     thinking: thinking || null,
-    doneReason: typeof data.done_reason === "string" ? data.done_reason : null,
+    thinkingChars: thinking.length,
+    doneReason,
     modelReported: typeof data.model === "string" ? data.model : null,
     metrics
   };
@@ -161,9 +208,11 @@ export function createOllamaClient({
       await request("/api/generate", { method: "POST", body: { model, prompt: "", stream: false } });
       return Math.round(performance.now() - start);
     },
-    async chat({ model, messages, options, think }) {
+    async chat({ model, messages, options, think = false }) {
       const body = { model, messages, stream: false, options };
-      if (think !== undefined && think !== null) body.think = think;
+      // `null` omits the field so Ollama uses the model default (thinking on
+      // for qwen3 / qwen3.5). Evaluation of final answers sends false.
+      if (think !== null) body.think = think;
       const start = performance.now();
       try {
         const data = await request("/api/chat", { method: "POST", body });

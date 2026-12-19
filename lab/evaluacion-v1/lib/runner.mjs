@@ -22,6 +22,9 @@ export const SYSTEM_PROMPTS = Object.freeze({
 // falls into a repetition loop (context shift keeps it going), so every such
 // scenario became a 120 s transport error instead of a reviewable answer.
 export const GENERATION_OPTIONS = Object.freeze({ temperature: 0, seed: 42, num_ctx: 4096, num_predict: 1024 });
+// qwen3 / qwen3.5 on Ollama >= 0.9 think by default. Omitting `think` lets
+// reasoning consume num_predict and leaves message.content empty.
+export const DEFAULT_THINK = false;
 // Exact options of 225e786, only for comparisons with runs made by those scripts.
 export const LEGACY_GENERATION_OPTIONS = Object.freeze({ temperature: 0, seed: 42 });
 
@@ -59,7 +62,25 @@ function scenarioHeader(scenario) {
 
 function errorRecord(error, extra = {}) {
   const e = classifyError(error);
-  return { kind: e.kind, message: e.message, ...extra };
+  return {
+    kind: e.kind,
+    message: e.message,
+    diagnosis: e.details?.diagnosis ?? null,
+    doneReason: e.details?.doneReason ?? null,
+    thinkingChars: Number.isFinite(e.details?.thinkingChars) ? e.details.thinkingChars : 0,
+    ...extra
+  };
+}
+
+function failureFields(error) {
+  const e = classifyError(error);
+  return {
+    rawContent: e.details?.rawContent ?? null,
+    thinking: e.details?.thinking ?? null,
+    thinkingChars: Number.isFinite(e.details?.thinkingChars) ? e.details.thinkingChars : 0,
+    doneReason: e.details?.doneReason ?? null,
+    diagnosis: e.details?.diagnosis ?? null
+  };
 }
 
 export async function runIndividualScenario(scenario, { client, model, options = GENERATION_OPTIONS, think }) {
@@ -76,7 +97,9 @@ export async function runIndividualScenario(scenario, { client, model, options =
       answer: reply.answer,
       rawContent: reply.rawContent,
       thinking: reply.thinking,
+      thinkingChars: reply.thinkingChars ?? 0,
       doneReason: reply.doneReason,
+      diagnosis: null,
       modelReported: reply.modelReported,
       latencyMs: Math.round(performance.now() - start),
       metrics: reply.metrics,
@@ -85,15 +108,15 @@ export async function runIndividualScenario(scenario, { client, model, options =
     };
   } catch (error) {
     const e = classifyError(error);
+    const fields = failureFields(e);
     return {
       ...scenarioHeader(scenario),
       status: "error",
       answer: null,
-      rawContent: e.details?.rawContent ?? null,
-      thinking: e.details?.thinking ?? null,
+      ...fields,
       latencyMs: Math.round(performance.now() - start),
       metrics: e.details?.metrics ?? null,
-      flags: [],
+      flags: fields.doneReason === "length" ? ["respuesta_truncada"] : [],
       error: errorRecord(e)
     };
   }
@@ -128,6 +151,7 @@ export async function runDialogueScenario(scenario, { client, model, options = G
         assistant: reply.answer,
         rawContent: reply.rawContent,
         thinking: reply.thinking,
+        thinkingChars: reply.thinkingChars ?? 0,
         doneReason: reply.doneReason,
         latencyMs: Math.round(performance.now() - turnStart),
         metrics: reply.metrics
@@ -155,6 +179,7 @@ export async function runDialogueScenario(scenario, { client, model, options = G
       turnResults: turns,
       latencyMs: Math.round(performance.now() - start),
       flags: [],
+      ...failureFields(e),
       error: errorRecord(e, {
         turn: e.details?.turn ?? null,
         rawContent: e.details?.rawContent ?? null
@@ -302,7 +327,9 @@ export async function executeRun({
   kinds = ["individual", "dialogue"],
   endpoint,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-  think,
+  think = DEFAULT_THINK,
+  numPredict,
+  numCtx,
   legacyOptions = false,
   runsDir = path.join(REPO_DIR, "runs", "lab-v1"),
   rawPath,
@@ -312,8 +339,16 @@ export async function executeRun({
   now = () => new Date()
 }) {
   if (typeof model !== "string" || !model.trim() || model.startsWith("-")) throw new PreflightError("Falta MODEL (etiqueta exacta de `ollama list`)");
-  if (think !== undefined && think !== null && typeof think !== "boolean") throw new PreflightError("think debe ser true o false");
+  if (think !== null && typeof think !== "boolean") throw new PreflightError("think debe ser true, false o null");
+  if (numPredict !== undefined && (!Number.isInteger(numPredict) || numPredict < 1)) {
+    throw new PreflightError("numPredict debe ser un entero positivo");
+  }
+  if (numCtx !== undefined && (!Number.isInteger(numCtx) || numCtx < 1)) {
+    throw new PreflightError("numCtx debe ser un entero positivo");
+  }
   const options = { ...(legacyOptions ? LEGACY_GENERATION_OPTIONS : GENERATION_OPTIONS) };
+  if (numPredict !== undefined) options.num_predict = numPredict;
+  if (numCtx !== undefined) options.num_ctx = numCtx;
   runsDir = path.resolve(runsDir);
   if (rawPath) rawPath = path.resolve(rawPath);
   let suite;
@@ -375,6 +410,11 @@ export async function executeRun({
   if (!git.sha) limitations.push("Commit no detectado (git no disponible); define KORT_LAB_COMMIT para registrarlo.");
   if (git.labDirty) limitations.push("lab/evaluacion-v1 tiene cambios locales sin commit respecto al SHA registrado.");
   if (legacyOptions) limitations.push("Opciones de generación de 225e786 (sin num_predict): un bucle de repetición del modelo termina en timeout o HTTP 500.");
+  if (think === null) {
+    limitations.push("think omitido: Ollama usa el valor por defecto del modelo; en qwen3/qwen3.5 el razonamiento puede agotar num_predict y dejar message.content vacío.");
+  } else if (think === true) {
+    limitations.push("think:true: el razonamiento comparte el presupuesto num_predict con la respuesta final.");
+  }
 
   log(`${evidenceClass === "harness_ci_mock" ? MOCK_LABEL + "\n" : ""}Kort Lab v1 · ${scenarios.length} escenarios · modelo ${tag} · Ollama ${ollamaVersion}`);
 
@@ -391,7 +431,8 @@ export async function executeRun({
   const config = {
     endpoint: client.endpoint,
     stream: false,
-    think: think ?? null,
+    think,
+    thinkSent: think === null ? "omitted" : think,
     options,
     legacyOptions,
     timeoutMs,

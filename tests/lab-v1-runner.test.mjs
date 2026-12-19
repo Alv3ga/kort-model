@@ -64,7 +64,7 @@ test("aislamiento: cada escenario individual viaja solo con su entrada", async t
     ]);
     assert.deepEqual(requests[index].body.options, GENERATION_OPTIONS);
     assert.equal(requests[index].body.stream, false);
-    assert.equal("think" in requests[index].body, false);
+    assert.equal(requests[index].body.think, false);
   }
 });
 

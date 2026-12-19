@@ -35,7 +35,7 @@ function send(res, status, payload) {
  * Deterministic Ollama stand-in on 127.0.0.1 for harness tests.
  * `behavior(request)` may return { type: "ok" | "delay" | "http" | "empty" |
  * "invalid_json" | "drop" | "think" | "thinking_field" | "length" |
- * "repeat_abort", ... }.
+ * "repeat_abort" | "thinking_exhausted", ... }.
  */
 export async function startMockOllama({
   models = [MOCK_MODEL],
@@ -43,7 +43,9 @@ export async function startMockOllama({
   port = 0,
   // Overriding the version is only for tests of the scorer's acceptance path;
   // the CLI `--mock` always reports MOCK_VERSION and is classified harness_ci_mock.
-  version = MOCK_VERSION
+  version = MOCK_VERSION,
+  // Mimic qwen3 / qwen3.5 on Ollama >= 0.9: thinking is on unless think===false.
+  thinkingByDefault = false
 } = {}) {
   const requests = [];
   const timers = new Set();
@@ -82,7 +84,10 @@ export async function startMockOllama({
     if (req.url === "/api/generate") return send(res, 200, { model: body.model, done: true, done_reason: "load", response: "" });
 
     const messages = Array.isArray(body.messages) ? body.messages : [];
-    const plan = current({ ...record, messages }) ?? { type: "ok" };
+    let plan = current({ ...record, messages }) ?? { type: "ok" };
+    if (thinkingByDefault && body.think !== false && plan.type === "ok") {
+      plan = { type: "thinking_exhausted" };
+    }
     const content = plan.content ?? mockAnswer(messages);
     const reply = (extra = {}, text = content) =>
       send(res, 200, {
@@ -123,6 +128,14 @@ export async function startMockOllama({
         return reply({}, `<think>razonamiento interno de arnés</think>\n${content}`);
       case "thinking_field":
         return reply({ message: { thinking: "razonamiento en campo separado" } });
+      case "thinking_exhausted":
+        return reply(
+          {
+            doneReason: "length",
+            message: { thinking: plan.thinking ?? "razonamiento que agota num_predict sin emitir respuesta final" }
+          },
+          ""
+        );
       case "length":
         return reply({ doneReason: "length" });
       default:

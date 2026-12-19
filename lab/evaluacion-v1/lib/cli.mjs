@@ -11,6 +11,8 @@ const RUN_OPTIONS = {
   output: { type: "string" },
   mock: { type: "boolean" },
   think: { type: "string" },
+  "num-predict": { type: "string" },
+  "num-ctx": { type: "string" },
   "legacy-options": { type: "boolean" },
   help: { type: "boolean", short: "h" }
 };
@@ -22,10 +24,13 @@ function parsePositiveInt(value, name) {
   return number;
 }
 
-function parseThink(value) {
-  if (value === undefined) return undefined;
-  if (value === "true" || value === "false") return value === "true";
-  throw new PreflightError("--think debe ser true o false");
+export function parseThink(value) {
+  if (value === undefined) return false;
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized === "off" || normalized === "false") return false;
+  if (normalized === "on" || normalized === "true") return true;
+  if (normalized === "default") return null;
+  throw new PreflightError("--think debe ser off, on o default");
 }
 
 export function parseRunArgs(argv, { allowLegacyOutput = false } = {}) {
@@ -40,6 +45,8 @@ export function parseRunArgs(argv, { allowLegacyOutput = false } = {}) {
     endpoint: values.endpoint ?? DEFAULT_ENDPOINT,
     timeoutMs: parsePositiveInt(values["timeout-ms"], "--timeout-ms") ?? DEFAULT_TIMEOUT_MS,
     think: parseThink(values.think),
+    numPredict: parsePositiveInt(values["num-predict"], "--num-predict"),
+    numCtx: parsePositiveInt(values["num-ctx"], "--num-ctx"),
     legacyOptions: values["legacy-options"] === true,
     runsDir: values["runs-dir"] ? path.resolve(values["runs-dir"]) : path.join(REPO_DIR, "runs", values.mock ? "lab-v1-mock" : "lab-v1"),
     output: values.output ?? (allowLegacyOutput ? positionals[1] : undefined)
@@ -66,6 +73,8 @@ export async function runCli({ argv, kinds, usage, allowLegacyOutput = false }) 
       endpoint,
       timeoutMs: args.timeoutMs,
       think: args.think,
+      numPredict: args.numPredict,
+      numCtx: args.numCtx,
       legacyOptions: args.legacyOptions,
       runsDir: args.runsDir,
       rawPath: args.output,
