@@ -28,6 +28,7 @@ import {
 import {
   POWERSHELL_UIA_SCRIPT,
   buildNativeUiaReadTreeScript,
+  encodePowerShellCommand,
 } from "../src/desktop-guide/uia-reader.mjs";
 import { SYNTHETIC_WINDOW_PS } from "../src/desktop-guide/native-uia-actor.mjs";
 
@@ -211,6 +212,8 @@ test("ventana sintética WPF publica AutomationId y el modo físico la arranca y
   assert.match(physical, /"-STA"/);
   assert.match(physical, /targetWindowTitle: SYNTHETIC_WINDOW_TITLE/);
   assert.match(physical, /Kort prueba sintética/);
+  assert.match(physical, /-EncodedCommand/);
+  assert.match(physical, /lastError/);
 });
 
 test("script UIA nativo busca targetWindowTitle antes de FocusedElement", async () => {
@@ -232,9 +235,9 @@ test("script UIA nativo busca targetWindowTitle antes de FocusedElement", async 
   assert.equal(fallback.includes("FindFirst"), false);
   assert.match(fallback, /FocusedElement/);
 
-  let captured = "";
+  let capturedArgs = [];
   const spawnImpl = (_command, args) => {
-    captured = args.at(-1);
+    capturedArgs = args;
     return {
       stdout: {
         on(event, cb) {
@@ -267,5 +270,24 @@ test("script UIA nativo busca targetWindowTitle antes de FocusedElement", async 
     targetWindowTitle: "Kort prueba sintética",
   });
   await reader.readTree();
-  assert.equal(captured, titled);
+  assert.equal(capturedArgs.includes("-EncodedCommand"), true);
+  assert.equal(capturedArgs.includes("-Command"), false);
+  const decoded = Buffer.from(capturedArgs.at(-1), "base64").toString("utf16le");
+  assert.equal(decoded, titled);
+  assert.equal(encodePowerShellCommand(titled), capturedArgs.at(-1));
+});
+
+test("script UIA nativo protege BoundingRectangle infinito o NaN con Safe-Int", () => {
+  const script = buildNativeUiaReadTreeScript({ targetWindowTitle: "Kort prueba sintética" });
+  assert.match(script, /function Safe-Int\(\$val\)/);
+  assert.match(script, /\[double\]::IsNaN\(\[double\]\$val\)/);
+  assert.match(script, /\[double\]::IsInfinity\(\[double\]\$val\)/);
+  assert.match(script, /return \[int\]\[math\]::Round\(\[double\]\$val\)/);
+  assert.match(script, /try \{ \$rect = \$el\.Current\.BoundingRectangle \} catch \{ \$rect = \$null \}/);
+  assert.match(script, /x = Safe-Int \$rectX/);
+  assert.match(script, /y = Safe-Int \$rectY/);
+  assert.match(script, /width = Safe-Int \$rectW/);
+  assert.match(script, /height = Safe-Int \$rectH/);
+  assert.equal(script.includes("[int]$rect.X"), false);
+  assert.deepEqual(findReservedPowerShellBindings(script), []);
 });

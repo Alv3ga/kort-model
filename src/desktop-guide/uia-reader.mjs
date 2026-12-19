@@ -50,13 +50,28 @@ ${windowSelect}
 function Get-ProcName([int]$targetPid) {
   try { return (Get-Process -Id $targetPid -ErrorAction Stop).ProcessName } catch { return '' }
 }
+function Safe-Int($val) {
+  if ($null -eq $val -or [double]::IsNaN([double]$val) -or [double]::IsInfinity([double]$val)) { return 0 }
+  return [int][math]::Round([double]$val)
+}
 $winTitle = [string]$window.Current.Name
 $winPid = [int]$window.Current.ProcessId
 $procName = Get-ProcName $winPid
 $nodes = New-Object System.Collections.Generic.List[object]
 function Walk($el, $depth) {
   if ($el -eq $null -or $depth -gt 8 -or $nodes.Count -ge 80) { return }
-  $rect = $el.Current.BoundingRectangle
+  $rect = $null
+  try { $rect = $el.Current.BoundingRectangle } catch { $rect = $null }
+  $rectX = $null
+  $rectY = $null
+  $rectW = $null
+  $rectH = $null
+  if ($rect -ne $null) {
+    $rectX = $rect.X
+    $rectY = $rect.Y
+    $rectW = $rect.Width
+    $rectH = $rect.Height
+  }
   $nodes.Add([pscustomobject]@{
     name = [string]$el.Current.Name
     controlType = [string]$el.Current.ControlType.ProgrammaticName
@@ -64,10 +79,10 @@ function Walk($el, $depth) {
     processName = $procName
     windowTitle = $winTitle
     boundingRectangle = @{
-      x = [int]$rect.X
-      y = [int]$rect.Y
-      width = [int]$rect.Width
-      height = [int]$rect.Height
+      x = Safe-Int $rectX
+      y = Safe-Int $rectY
+      width = Safe-Int $rectW
+      height = Safe-Int $rectH
     }
   }) | Out-Null
   $child = $walker.GetFirstChild($el)
@@ -182,6 +197,10 @@ async function collectStdout(child, timeoutMs) {
   };
 }
 
+export function encodePowerShellCommand(script) {
+  return Buffer.from(String(script ?? ""), "utf16le").toString("base64");
+}
+
 async function readNativeWindowsTree(options = {}) {
   const spawnImpl = options.spawnImpl ?? defaultSpawn;
   const timeoutMs = options.timeoutMs ?? 8_000;
@@ -192,8 +211,8 @@ async function readNativeWindowsTree(options = {}) {
       "-NonInteractive",
       "-ExecutionPolicy",
       "Bypass",
-      "-Command",
-      buildNativeUiaReadTreeScript(options),
+      "-EncodedCommand",
+      encodePowerShellCommand(buildNativeUiaReadTreeScript(options)),
     ],
     { windowsHide: true },
   );

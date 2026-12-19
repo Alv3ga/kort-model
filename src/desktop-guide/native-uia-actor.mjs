@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { extractPlainUiaIdentity } from "./uia-identity.mjs";
+import { encodePowerShellCommand } from "./uia-reader.mjs";
 
 function psQuote(value) {
   return `'${String(value ?? "").replace(/'/g, "''")}'`;
@@ -10,7 +11,7 @@ async function runPowerShell(script, options = {}) {
   const timeoutMs = options.timeoutMs ?? 8_000;
   const child = spawnImpl(
     "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodePowerShellCommand(script)],
     { windowsHide: true },
   );
   const stdout = [];

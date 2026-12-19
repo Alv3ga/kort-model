@@ -9,7 +9,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createUiaReader } from "../src/desktop-guide/uia-reader.mjs";
+import { createUiaReader, encodePowerShellCommand } from "../src/desktop-guide/uia-reader.mjs";
 import { computeOverlayAnnotation, boundingRectangleToDip } from "../src/desktop-guide/overlay-geometry.mjs";
 import { createGuideStopController } from "../src/desktop-guide/stop-controller.mjs";
 import { createAnnotationOverlay } from "../apps/desktop-windows/electron/annotation-overlay.mjs";
@@ -60,23 +60,25 @@ function physicalReaderOptions(mode) {
 function startSyntheticWindow() {
   return spawn(
     "powershell.exe",
-    ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", SYNTHETIC_WINDOW_PS],
+    ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodePowerShellCommand(SYNTHETIC_WINDOW_PS)],
     { windowsHide: false, stdio: "ignore" },
   );
 }
 
 async function waitForSyntheticInput(reader, timeoutMs = 10_000) {
   const started = Date.now();
+  let lastError = null;
   while (Date.now() - started < timeoutMs) {
     try {
       const node = await reader.findByAutomationId("kort-synth-input");
       if (node) return node;
-    } catch {
-      /* la ventana WPF aún no está en el árbol UIA */
+    } catch (error) {
+      lastError = error;
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  throw new Error("La ventana sintética no expuso AutomationId kort-synth-input");
+  const detail = lastError ? `: ${lastError?.message ?? lastError}` : "";
+  throw new Error(`La ventana sintética no expuso AutomationId kort-synth-input${detail}`);
 }
 
 function stopSyntheticWindow(child) {
