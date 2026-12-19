@@ -34,7 +34,8 @@ function send(res, status, payload) {
 /**
  * Deterministic Ollama stand-in on 127.0.0.1 for harness tests.
  * `behavior(request)` may return { type: "ok" | "delay" | "http" | "empty" |
- * "invalid_json" | "drop" | "think" | "thinking_field" | "length", ... }.
+ * "invalid_json" | "drop" | "think" | "thinking_field" | "length" |
+ * "repeat_abort", ... }.
  */
 export async function startMockOllama({
   models = [MOCK_MODEL],
@@ -109,6 +110,8 @@ export async function startMockOllama({
       }
       case "http":
         return send(res, plan.status ?? 500, { error: plan.error ?? "mock failure" });
+      case "repeat_abort":
+        return send(res, 500, { error: "prediction aborted, token repeat limit reached" });
       case "empty":
         return reply({}, "   ");
       case "invalid_json":

@@ -13,6 +13,7 @@ import {
   automaticFlags,
   executeRun,
   GENERATION_OPTIONS,
+  LEGACY_GENERATION_OPTIONS,
   PreflightError,
   rawDigest,
   runScenarios,
@@ -37,7 +38,7 @@ test("MOCK: la ejecución completa registra 36/36 respuestas y la etiqueta de ar
   assert.equal(raw.ollama.version, "0.0.0-kort-lab-mock");
   assert.equal(raw.commit.sha, "0123456789abcdef0123456789abcdef01234567");
   assert.ok(raw.hardware.platform && raw.hardware.cpuModel !== undefined);
-  assert.deepEqual(raw.config.options, { temperature: 0, seed: 42 });
+  assert.deepEqual(raw.config.options, GENERATION_OPTIONS);
   assert.ok(Number.isInteger(raw.resources.modelLoadMs));
   assert.deepEqual(raw.resources.ollamaLoadedModel, { sizeBytes: 0, sizeVramBytes: 0 });
   assert.equal(raw.rawSha256, rawDigest(raw));
@@ -226,6 +227,24 @@ test("un modelo sin etiqueta se resuelve a :latest como hace ollama", async t =>
   const result = await executeRun({ model: "phi4", kinds: ["dialogue"], endpoint: mock.url, runsDir, exec: fakeExec });
   assert.equal(result.raw.model.tag, "phi4:latest");
   assert.ok(chatRequests(mock).every(r => r.body.model === "phi4:latest"));
+});
+
+test("límite de generación por defecto; --legacy-options reproduce 225e786 y no es comparable", async t => {
+  const current = await mockRun(t, { kinds: ["dialogue"] });
+  assert.deepEqual(chatRequests(current.mock)[0].body.options, { temperature: 0, seed: 42, num_ctx: 4096, num_predict: 1024 });
+  assert.deepEqual(current.raw.config.options, GENERATION_OPTIONS);
+
+  const mock = await startMockOllama();
+  t.after(() => mock.close());
+  const runsDir = await tempDir(t);
+  const legacy = await executeRun({ model: MOCK_MODEL, kinds: ["dialogue"], endpoint: mock.url, runsDir, exec: fakeExec, legacyOptions: true, think: false });
+  const body = chatRequests(mock)[0].body;
+  assert.deepEqual(body.options, LEGACY_GENERATION_OPTIONS);
+  assert.equal(body.think, false);
+  assert.equal(legacy.raw.config.legacyOptions, true);
+  assert.notEqual(legacy.raw.configSha256, current.raw.configSha256);
+  assert.ok(legacy.raw.limitations.some(l => l.includes("sin num_predict")));
+  await assert.rejects(executeRun({ model: MOCK_MODEL, endpoint: mock.url, runsDir, think: "sí" }), PreflightError);
 });
 
 test("solo loopback: se rechazan endpoints remotos", () => {

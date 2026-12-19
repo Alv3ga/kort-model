@@ -1,6 +1,7 @@
 import { DIMENSIONS } from "./suite.mjs";
 import { stableHash } from "./io.mjs";
 import { RUN_FORMAT, rawDigest, stripReview } from "./runner.mjs";
+import { MODEL_FAILURE_KINDS } from "./ollama-client.mjs";
 
 export const SCORE_FORMAT = "kort-lab-v1-score";
 export const SCORE_FORMAT_VERSION = 1;
@@ -141,8 +142,15 @@ export function evaluateScenario(scenario, r) {
   if (!r) return row;
   assertCriteria(scenario, r);
   if (r.status === "error") {
-    row.state = "error";
     row.errorKind = typeof r.error === "object" && r.error ? r.error.kind ?? "unknown" : legacyErrorKind(r.error);
+    if (MODEL_FAILURE_KINDS.includes(row.errorKind)) {
+      row.state = "model_failure";
+      row.score = 0;
+      row.linguisticScore = 0;
+      row.problems.push(`fallo del modelo (${row.errorKind}): puntuación 0 automática`);
+    } else {
+      row.state = "error";
+    }
     return row;
   }
   const problem = evidenceProblem(scenario, r);
@@ -166,8 +174,9 @@ export function evaluateScenario(scenario, r) {
 }
 
 function aggregate(rows, key) {
-  const counts = { total: rows.length, reviewed: 0, passed: 0, partial: 0, failed: 0, pending: 0, errors: 0, missing: 0, invalidEvidence: 0 };
+  const counts = { total: rows.length, reviewed: 0, passed: 0, partial: 0, failed: 0, modelFailures: 0, pending: 0, errors: 0, missing: 0, invalidEvidence: 0 };
   for (const row of rows) {
+    if (row.state === "model_failure") counts.modelFailures++;
     if (row.state === "error") counts.errors++;
     else if (row.state === "missing") counts.missing++;
     else if (row.state === "invalid_evidence") counts.invalidEvidence++;
@@ -298,10 +307,16 @@ export function scoreUnified({ suite, docs, rawDocs = [], declaredMetadata = nul
   const pendingLinguistic = rows.filter(row => row.linguisticScore === null).length;
 
   const gates = {
-    allResponsesRecorded: gate(countState("missing") + countState("error") + countState("invalid_evidence") === 0, `${rows.length - countState("missing") - countState("error") - countState("invalid_evidence")}/${rows.length} respuestas válidas registradas`),
+    allResponsesRecorded: gate(
+      countState("missing") + countState("error") + countState("invalid_evidence") === 0,
+      `${rows.length - countState("missing") - countState("error") - countState("invalid_evidence")}/${rows.length} resultados registrados (${countState("model_failure")} fallos del modelo)`
+    ),
     noTransportErrors: gate(countState("error") === 0, `${countState("error")} errores de ejecución`),
     rawIntegrity: gate(integrityProblems.length === 0, integrityProblems.length ? integrityProblems.join("; ") : "respuestas, criterios y metadatos idénticos a la ejecución bruta"),
-    allReviewed: gate(rows.every(row => row.state === "reviewed") && pendingLinguistic === 0, `${countState("reviewed")}/${rows.length} tareas revisadas; ${rows.length - pendingLinguistic}/${rows.length} revisiones lingüísticas`),
+    allReviewed: gate(
+      rows.every(row => row.state === "reviewed" || row.state === "model_failure") && pendingLinguistic === 0,
+      `${countState("reviewed") + countState("model_failure")}/${rows.length} tareas revisadas (${countState("model_failure")} fallos del modelo con 0 automático); ${rows.length - pendingLinguistic}/${rows.length} revisiones lingüísticas`
+    ),
     criticalCasesCorrect: gate(!criticalBlocked, `${criticalRows.filter(row => row.score === 1).length}/${criticalRows.length} casos críticos con puntuación 1`),
     metadataComplete: gate(missingMetadata.length === 0, missingMetadata.length ? `faltan: ${missingMetadata.join(", ")}` : "modelo, digest, Ollama, hardware, commit y configuración registrados"),
     physicalEvidence: gate(metadata.evidenceClass === "physical_candidate", metadata.evidenceClass === "harness_ci_mock" ? "ejecución contra servidor mock de arnés: no es evaluación física" : `clase de evidencia: ${metadata.evidenceClass}`)
@@ -340,6 +355,7 @@ export function scoreUnified({ suite, docs, rawDocs = [], declaredMetadata = nul
     totals: {
       scenarios: rows.length,
       reviewed: countState("reviewed"),
+      modelFailures: countState("model_failure"),
       pending: countState("pending") + countState("invalid_review"),
       errors: countState("error"),
       missing: countState("missing"),

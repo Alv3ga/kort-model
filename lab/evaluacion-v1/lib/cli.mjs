@@ -10,6 +10,8 @@ const RUN_OPTIONS = {
   "runs-dir": { type: "string" },
   output: { type: "string" },
   mock: { type: "boolean" },
+  think: { type: "string" },
+  "legacy-options": { type: "boolean" },
   help: { type: "boolean", short: "h" }
 };
 
@@ -18,6 +20,12 @@ function parsePositiveInt(value, name) {
   const number = Number(value);
   if (!Number.isInteger(number) || number < 1) throw new PreflightError(`${name} debe ser un entero positivo`);
   return number;
+}
+
+function parseThink(value) {
+  if (value === undefined) return undefined;
+  if (value === "true" || value === "false") return value === "true";
+  throw new PreflightError("--think debe ser true o false");
 }
 
 export function parseRunArgs(argv, { allowLegacyOutput = false } = {}) {
@@ -31,6 +39,8 @@ export function parseRunArgs(argv, { allowLegacyOutput = false } = {}) {
     model,
     endpoint: values.endpoint ?? DEFAULT_ENDPOINT,
     timeoutMs: parsePositiveInt(values["timeout-ms"], "--timeout-ms") ?? DEFAULT_TIMEOUT_MS,
+    think: parseThink(values.think),
+    legacyOptions: values["legacy-options"] === true,
     runsDir: values["runs-dir"] ? path.resolve(values["runs-dir"]) : path.join(REPO_DIR, "runs", values.mock ? "lab-v1-mock" : "lab-v1"),
     output: values.output ?? (allowLegacyOutput ? positionals[1] : undefined)
   };
@@ -55,6 +65,8 @@ export async function runCli({ argv, kinds, usage, allowLegacyOutput = false }) 
       kinds,
       endpoint,
       timeoutMs: args.timeoutMs,
+      think: args.think,
+      legacyOptions: args.legacyOptions,
       runsDir: args.runsDir,
       rawPath: args.output,
       log: message => console.log(message)
@@ -65,7 +77,7 @@ export async function runCli({ argv, kinds, usage, allowLegacyOutput = false }) 
     if (result.ledgerPath) {
       console.log(`Registro: ${result.ledgerPath}${result.historicalReference ? " (primera ejecución: referencia histórica)" : ""}`);
     }
-    console.log(`${summary.recorded}/${summary.total} respuestas registradas · ${summary.errors} errores${summary.errors ? " " + JSON.stringify(summary.errorsByKind) : ""}`);
+    console.log(`${summary.recorded}/${summary.total} respuestas registradas · ${summary.modelFailures} fallos del modelo · ${summary.errors} errores de ejecución${summary.errors + summary.modelFailures ? " " + JSON.stringify(summary.errorsByKind) : ""}`);
     console.log("Siguiente paso: revisión humana del fichero de revisión y después score.mjs. Ninguna capacidad de runtime queda verificada por esta ejecución.");
     return result.exitCode;
   } catch (error) {

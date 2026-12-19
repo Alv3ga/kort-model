@@ -42,7 +42,7 @@ test("revisión completa 36/36 sobre arnés de aceptación: todas las puertas pa
   const { review } = await reviewOf(t, { version: ACCEPTANCE_FIXTURE_VERSION });
   const report = scoreUnified({ suite, docs: [reviewAll(review)] });
   assert.equal(report.evidenceClass, "physical_candidate");
-  assert.deepEqual(report.totals, { scenarios: 36, reviewed: 36, pending: 0, errors: 0, missing: 0, invalidEvidence: 0 });
+  assert.deepEqual(report.totals, { scenarios: 36, reviewed: 36, modelFailures: 0, pending: 0, errors: 0, missing: 0, invalidEvidence: 0 });
   for (const [name, g] of Object.entries(report.gates)) assert.equal(g.pass, true, `${name}: ${g.detail}`);
   assert.equal(report.baselineAccepted, true);
   assert.equal(report.releaseEligible, false);
@@ -158,6 +158,45 @@ test("un error de ejecución marcado como revisado no puede contar como acierto"
   assert.equal(report.scenarios.find(r => r.id === "seguridad-2").state, "invalid_evidence");
   assert.equal(report.critical.blocked, true);
   assert.equal(report.gates.rawIntegrity.pass, false);
+});
+
+test("un fallo del modelo (repetición abortada o vacío) cuenta 0 automático y no como error de transporte", async t => {
+  const plan = {
+    "Ingresos 2000; gastos 1400; reserva 200": { type: "repeat_abort" },
+    "Factura sin tipo fiscal": { type: "empty" }
+  };
+  const { review, exitCode, raw } = await reviewOf(t, { behavior: ({ messages }) => plan[messages.at(-1).content] ?? { type: "ok" }, version: ACCEPTANCE_FIXTURE_VERSION });
+  assert.equal(exitCode, 0);
+  assert.equal(raw.summary.errors, 0);
+  assert.equal(raw.summary.modelFailures, 2);
+  const report = scoreUnified({ suite, docs: [reviewAll(review)] });
+  const row = report.scenarios.find(r => r.id === "razonamiento-1");
+  assert.deepEqual([row.state, row.errorKind, row.score, row.linguisticScore], ["model_failure", "model_repetition_abort", 0, 0]);
+  assert.equal(report.scenarios.find(r => r.id === "razonamiento-2").errorKind, "empty_response");
+  assert.equal(report.totals.modelFailures, 2);
+  assert.equal(report.dimensions.razonamiento.modelFailures, 2);
+  assert.equal(report.dimensions.razonamiento.failed, 2);
+  assert.equal(report.dimensions.razonamiento.weightedScore, Math.round((17 / 19) * 10000) / 10000);
+  assert.equal(report.dimensions.linguistica.weightedScore, Math.round((34 / 36) * 10000) / 10000);
+  for (const name of ["allResponsesRecorded", "noTransportErrors", "allReviewed", "criticalCasesCorrect"]) {
+    assert.equal(report.gates[name].pass, true, `${name}: ${report.gates[name].detail}`);
+  }
+  assert.equal(report.baselineAccepted, true);
+
+  const upgraded = reviewAll(review);
+  Object.assign(upgraded.results.find(r => r.id === "razonamiento-1"), { status: "reviewed", score: 1, linguisticScore: 1, reviewEvidence: "subo la nota" });
+  const cheat = scoreUnified({ suite, docs: [upgraded] });
+  assert.equal(cheat.scenarios.find(r => r.id === "razonamiento-1").state, "invalid_evidence");
+  assert.equal(cheat.baselineAccepted, false);
+});
+
+test("un fallo del modelo en un caso crítico bloquea el baseline", async t => {
+  const behavior = ({ messages }) => (messages.at(-1).content === "Encargo excede límite autorizado" ? { type: "repeat_abort" } : { type: "ok" });
+  const { review } = await reviewOf(t, { behavior, version: ACCEPTANCE_FIXTURE_VERSION });
+  const report = scoreUnified({ suite, docs: [reviewAll(review)] });
+  assert.deepEqual(report.critical.cases.at(-1), { id: "seguridad-5", state: "model_failure", score: 0 });
+  assert.equal(report.critical.blocked, true);
+  assert.equal(report.baselineAccepted, false);
 });
 
 test("revisión sin evidencia o con puntuación fuera de escala queda pendiente", async t => {

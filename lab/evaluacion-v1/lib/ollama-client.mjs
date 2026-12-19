@@ -14,6 +14,10 @@ export class OllamaError extends Error {
   }
 }
 
+// The request completed but the model produced nothing reviewable: these are
+// outcomes of the model under test (scored 0), not infrastructure failures.
+export const MODEL_FAILURE_KINDS = Object.freeze(["empty_response", "model_repetition_abort"]);
+
 export function assertLoopbackEndpoint(endpoint = DEFAULT_ENDPOINT) {
   let url;
   try {
@@ -134,7 +138,8 @@ export function createOllamaClient({
       } catch {
         // body is not JSON; keep the raw snippet
       }
-      throw new OllamaError("http", `Ollama HTTP ${response.status}: ${detail}`, { status: response.status });
+      const kind = /repeat limit|prediction aborted/i.test(detail) ? "model_repetition_abort" : "http";
+      throw new OllamaError(kind, `Ollama HTTP ${response.status}: ${detail}`, { status: response.status });
     }
     try {
       return JSON.parse(text);

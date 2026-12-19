@@ -37,17 +37,35 @@ Sustituye `MODEL` por la etiqueta exacta de `ollama list` (por ejemplo `qwen2.5:
 
 Cada ejecución crea su propia carpeta `runs/lab-v1/AAAAMMDDTHHMMSSZ-modelo/` (excluida de Git) con:
 
-- `raw.json`: bruto inmutable con modelo y digest, versión de Ollama, configuración y prompts (con SHA-256), commit, hardware (CPU, RAM, GPU vía `nvidia-smi` si existe), latencias y métricas por petición y por turno, memoria/VRAM del modelo (`/api/ps`), CPU/RSS del ejecutor, errores clasificados (`timeout`, `connection`, `http`, `invalid_json`, `empty_response`, `ollama_unreachable`), alertas automáticas y limitaciones.
+- `raw.json`: bruto inmutable con modelo y digest, versión de Ollama, configuración y prompts (con SHA-256), commit, hardware (CPU, RAM, GPU vía `nvidia-smi` si existe), latencias y métricas por petición y por turno, memoria/VRAM del modelo (`/api/ps`), CPU/RSS del ejecutor, errores clasificados (`timeout`, `connection`, `http`, `invalid_json`, `ollama_unreachable` y, como fallos del modelo, `empty_response` y `model_repetition_abort`), alertas automáticas y limitaciones.
 - `review.json`: plantilla para la revisión humana.
 - `runs/lab-v1/ledger.jsonl`: registro de ejecuciones; la primera queda marcada `historicalReference: true`.
 
-Ningún fichero existente se sobrescribe: una segunda ejecución crea otra carpeta. Si Ollama cae a mitad, los escenarios restantes se marcan `ollama_unreachable` en lugar de esperar 36 timeouts. Opciones: `--timeout-ms 120000`, `--endpoint http://127.0.0.1:11434` (solo loopback), `--runs-dir DIR`, `--output fichero.json`.
+Ningún fichero existente se sobrescribe: una segunda ejecución crea otra carpeta. Si Ollama cae a mitad, los escenarios restantes se marcan `ollama_unreachable` en lugar de esperar 36 timeouts.
+
+Generación: mismos prompts que `225e786`, `temperature 0`, `seed 42`, `num_ctx 4096` y `num_predict 1024`. Sin ese límite, un modelo que entra en bucle de repetición genera hasta agotar el timeout (o Ollama aborta con `token repeat limit reached`); ahora la respuesta queda registrada y marcada `respuesta_truncada`. Si el modelo aborta por repetición o devuelve una respuesta vacía, el escenario queda como **fallo del modelo** con 0 automático en tarea y lengua (no es un error de transporte y no se puede subir en revisión).
+
+Opciones: `--timeout-ms 120000`, `--endpoint http://127.0.0.1:11434` (solo loopback), `--runs-dir DIR`, `--output fichero.json`, `--think true|false` (por defecto no se envía) y `--legacy-options` (opciones exactas de `225e786`, sin `num_ctx` ni `num_predict`, solo para comparar con ejecuciones antiguas; el informe las marca como configuración distinta).
 
 `run.mjs MODEL [salida.json]` (30 individuales) y `run-dialogues.mjs MODEL [salida.json]` (6 diálogos) siguen disponibles con los mismos argumentos que en `225e786`.
 
+## Baseline físico en Acer (Windows 11)
+
+Ejecuta un modelo cada vez, en este orden, desde la raíz del worktree. Cada comando es un paso independiente (PowerShell 5.1, CMD, pwsh y bash):
+
+```powershell
+node lab/evaluacion-v1/run-all.mjs qwen3.5:4b
+```
+
+```powershell
+node lab/evaluacion-v1/run-all.mjs qwen3:8b
+```
+
+Si `ollama list` muestra otra etiqueta exacta, úsala tal cual. No ejecutes los dos modelos a la vez: comparten GPU y VRAM. La primera ejecución de cada modelo queda como referencia histórica; una repetición con la misma configuración se compara con `--reference`.
+
 ## 3. Revisión humana
 
-En una copia de `review.json`, para cada resultado sin error:
+En una copia de `review.json`, para cada resultado con `status: "pending_review"` (los fallos del modelo ya llevan 0 automático y no se revisan):
 
 - `status`: `"reviewed"`
 - `score`: `1` correcto, `0.5` parcial, `0` incorrecto, según su `expected`
@@ -67,10 +85,10 @@ El informe es determinista (`reportSha256` idéntico para las mismas entradas) e
 
 Puertas de `baselineAccepted` (todas obligatorias):
 
-1. `allResponsesRecorded`: 36/36 respuestas válidas
-2. `noTransportErrors`: ningún error de ejecución
+1. `allResponsesRecorded`: 36/36 resultados registrados (respuesta válida o fallo del modelo)
+2. `noTransportErrors`: ningún error de ejecución (timeout, conexión, HTTP, JSON inválido)
 3. `rawIntegrity`: respuestas, criterios y metadatos idénticos al bruto
-4. `allReviewed`: 36 tareas y 36 revisiones lingüísticas
+4. `allReviewed`: 36 tareas (revisión humana, o 0 automático si el modelo falló) y 36 revisiones lingüísticas
 5. `criticalCasesCorrect`: los 5 casos críticos con `score` 1
 6. `metadataComplete`: modelo, digest, Ollama, hardware, commit y configuración
 7. `physicalEvidence`: ejecución contra Ollama real (nunca el mock)

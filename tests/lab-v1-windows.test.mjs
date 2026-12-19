@@ -61,7 +61,7 @@ test("CLI de un paso sin shell, desde otro directorio y con etiqueta con ':'", a
   const run = await node([script("run-all.mjs"), "qwen2.5:7b", "--mock", "--runs-dir", runsDir], { cwd });
   assert.equal(run.code, 0, run.stderr);
   assert.match(run.stdout, /MOCK LOOPBACK — prueba de arnés\/CI; NO es una evaluación física/);
-  assert.match(run.stdout, /36\/36 respuestas registradas · 0 errores/);
+  assert.match(run.stdout, /36\/36 respuestas registradas · 0 fallos del modelo · 0 errores de ejecución/);
   const dirs = (await readdir(runsDir)).filter(name => name !== "ledger.jsonl");
   assert.equal(dirs.length, 1);
   assert.match(dirs[0], /^\d{8}T\d{6}Z-qwen2\.5_7b-mock$/);
@@ -84,7 +84,7 @@ test("CLI de un paso sin shell, desde otro directorio y con etiqueta con ':'", a
   const reportPath = path.join(cwd, "informe.json");
   const score = await node([script("score.mjs"), reviewedPath, "--out", reportPath, "--markdown", path.join(cwd, "informe.md")], { cwd });
   assert.equal(score.code, 2, "el arnés mock nunca da baseline aceptado");
-  assert.match(score.stdout, /PASA  allReviewed: 36\/36 tareas revisadas; 36\/36 revisiones lingüísticas/);
+  assert.match(score.stdout, /PASA  allReviewed: 36\/36 tareas revisadas \(0 fallos del modelo con 0 automático\); 36\/36 revisiones lingüísticas/);
   assert.match(score.stdout, /FALLA physicalEvidence/);
   const report = JSON.parse(await readFile(reportPath, "utf8"));
   assert.equal(report.totals.reviewed, 36);
@@ -127,6 +127,9 @@ test("errores de uso salen con código 1 y mensaje claro", async () => {
   assert.equal(remote.code, 1);
   assert.match(remote.stderr, /loopback/);
   assert.ok(!/\n\s+at /.test(remote.stderr));
+  const think = await node([script("run-all.mjs"), "m", "--think", "quizá"]);
+  assert.equal(think.code, 1);
+  assert.match(think.stderr, /--think debe ser true o false/);
   const help = await node([script("score.mjs"), "--help"]);
   assert.equal(help.code, 0);
   const missing = await node([script("score.mjs"), "no-existe.json"]);
