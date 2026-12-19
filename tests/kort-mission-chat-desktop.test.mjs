@@ -201,12 +201,21 @@ test("[UNIT/MOCK] flujo conversacional completo Desktop -> Loopback -> Kort -> F
     const appRes = await controller.approvePendingMission(view1.mission.missionId);
     assert.equal(appRes.ok, true);
 
-    // 3. Desktop polls live updates until completed -> result appears automatically in Kort's bubble
+    // 3. Desktop polls live updates until a terminal state. The ledger write of
+    // COMPLETED and the founder memory persist happen after VERIFYING; a fixed
+    // 40×25 ms window races on Windows when rename/read or I/O is slower.
+    const terminal = new Set([
+      MISSION_STATE.COMPLETED,
+      MISSION_STATE.FAILED,
+      MISSION_STATE.BLOCKED,
+      MISSION_STATE.CANCELLED
+    ]);
+    const deadline = Date.now() + 15_000;
     let finalView = controller.getView();
-    for (let i = 0; i < 40; i += 1) {
+    while (Date.now() < deadline) {
       await controller.pollMissionUpdates();
       finalView = controller.getView();
-      if (finalView.mission?.state === MISSION_STATE.COMPLETED) break;
+      if (terminal.has(finalView.mission?.state)) break;
       await new Promise((r) => setTimeout(r, 25));
     }
 
@@ -221,7 +230,11 @@ test("[UNIT/MOCK] flujo conversacional completo Desktop -> Loopback -> Kort -> F
     );
 
     // 4. Verified summary persisted in Kort memory under namespace 'founder'
-    const memories = memory.list({ namespace: "founder" });
+    let memories = memory.list({ namespace: "founder" });
+    while (Date.now() < deadline && memories.length !== 1) {
+      await new Promise((r) => setTimeout(r, 25));
+      memories = memory.list({ namespace: "founder" });
+    }
     assert.equal(memories.length, 1);
     assert.match(memories[0].valor, /thread_chat_e2e_01/);
   } finally {
