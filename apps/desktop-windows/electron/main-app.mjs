@@ -8,7 +8,7 @@ import {
   ensureKortServeSupervised,
   stopKortServeSupervisor,
 } from "../lib/kort-serve-supervisor.mjs";
-import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net } from "electron";
+import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net, globalShortcut } from "electron";
 import { kortAssetRequestToFileUrl } from "../lib/kort-asset-protocol.mjs";
 import { TRAY_ICON_DATA_URL } from "./tray-icon.mjs";
 import { createCompanionController } from "../lib/companion-controller.mjs";
@@ -18,6 +18,7 @@ import { createSettingsStore } from "../lib/persist-settings.mjs";
 import { computeInteractiveRegions, pointInRegions } from "../lib/placeholder-visual.mjs";
 import { resolveAvatarAssetBundle, spriteIdForCompanionState } from "../lib/avatar-assets.mjs";
 import { createVoiceDesktopBridge } from "../lib/voice-desktop-bridge.mjs";
+import { createAnnotationOverlay } from "./annotation-overlay.mjs";
 import { desktopUiString, trayLanguageLabels } from "../lib/i18n-ui.mjs";
 import {
   computeWindowPlacement,
@@ -26,6 +27,8 @@ import {
 
 const { resolveMonitorWorkArea } = await importKort("src/desktop-companion/position.mjs");
 const { resolveLanguage } = await importKort("src/i18n/index.mjs");
+const { createUiaReader } = await importKort("src/desktop-guide/uia-reader.mjs");
+const { createGuideStopController } = await importKort("src/desktop-guide/stop-controller.mjs");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = getKortRuntimeRoot();
@@ -65,6 +68,10 @@ let clickThroughEnabled = config.clickThroughDefault;
 let returnHomeTimer = null;
 let appearanceTimer = null;
 let voiceBridge = null;
+let annotationOverlay = null;
+let guideStop = null;
+let uiaReader = null;
+let lastMicActive = false;
 let appQuitting = false;
 /** @type {import("node:child_process").ChildProcess | null} */
 let kortServeChild = null;
@@ -143,6 +150,8 @@ function pushView() {
       layoutOffset: placement.layoutOffset,
       windowBounds: placement.bounds,
     },
+    micActive: lastMicActive === true && voiceBridge?.getMicStatus?.().micActive === true,
+    voice: voiceBridge?.getMicStatus?.() ?? { micActive: false, localOnly: true },
     config: {
       model: config.model,
       alwaysOnTop: config.alwaysOnTop,
@@ -236,7 +245,15 @@ async function initController() {
     onAfterSend: () => pushView(),
   });
   controller.companion.position.snapToHome();
-  voiceBridge = createVoiceDesktopBridge({ useMocks: true });
+  voiceBridge = createVoiceDesktopBridge({
+    useMocks: process.env.KORT_VOICE_MOCKS === "1",
+    privacy: { localOnly: true, allowCloudAudio: false },
+  });
+  uiaReader = createUiaReader({
+    mode: process.platform === "win32" ? "native" : "fixture",
+  });
+  annotationOverlay = createAnnotationOverlay({ BrowserWindow });
+  guideStop = createGuideStopController({ overlay: annotationOverlay });
   const avatarBundle = await resolveAvatarAssetBundle();
   controller.setViewExtras({
     avatar: avatarBundle,
@@ -411,10 +428,14 @@ async function createWindow() {
     },
   });
   mainWindow.on("close", (event) => {
+    releaseDesktopMicrophone("window_close");
     if (config.closeToTray && !appQuitting) {
       event.preventDefault();
       hideMainWindow();
     }
+  });
+  mainWindow.on("closed", () => {
+    releaseDesktopMicrophone("window_closed");
   });
   syncWindowToCompanion();
   mainWindow.setAlwaysOnTop(config.alwaysOnTop, "floating");
@@ -540,27 +561,95 @@ function registerIpc() {
   });
   ipcMain.handle("kort:voicePushStart", (event) => {
     assertTrustedIpcSender(event);
+    const speaking = voiceBridge?.session?.getState?.() === "speaking";
+    if (speaking) {
+      voiceBridge?.bargeIn({ resume: "listening" });
+      lastMicActive = voiceBridge?.getMicStatus?.().micActive === true;
+      mainWindow?.webContents.send("kort:mic-release", { reason: "barge_in", micActive: false });
+    }
     const ok = voiceBridge?.pushToTalkStart() ?? false;
+    lastMicActive = ok === true && voiceBridge?.getMicStatus?.().micActive === true;
     if (ok) {
       controller?.companion.onUserAttention();
       pushView();
     }
-    return { ok };
+    return { ok, micActive: lastMicActive, localOnly: true };
   });
   ipcMain.handle("kort:voicePushEnd", async (event, payload) => {
     assertTrustedIpcSender(event);
+    releaseDesktopMicrophone("ptt_end");
     const bytes = payload?.audio ? new Uint8Array(payload.audio) : new Uint8Array(0);
     const utter = await voiceBridge?.completeUtterance(bytes, { alreadyListening: true });
-    if (!utter?.ok) return utter ?? { ok: false };
+    lastMicActive = false;
+    if (!utter?.ok) {
+      pushView();
+      return utter ?? { ok: false, micActive: false };
+    }
     if (utter.routed?.kind === "operating_mode") {
       controller?.companion.presentReply(utter.routed.text ?? utter.text);
       pushView();
-      return utter;
+      return { ...utter, micActive: false };
     }
     await controller?.sendQuickReply(utter.text, { via: "voice" });
     pushView();
-    return utter;
+    return { ...utter, micActive: false };
   });
+  ipcMain.handle("kort:voicePushCancel", (event) => {
+    assertTrustedIpcSender(event);
+    voiceBridge?.pushToTalkCancel();
+    releaseDesktopMicrophone("ptt_cancel");
+    pushView();
+    return { ok: true, micActive: false };
+  });
+  ipcMain.handle("kort:voiceBargeIn", (event) => {
+    assertTrustedIpcSender(event);
+    const result = voiceBridge?.bargeIn({ resume: "idle" }) ?? { ok: false };
+    releaseDesktopMicrophone("barge_in");
+    pushView();
+    return { ...result, micActive: false };
+  });
+  ipcMain.on("kort:micState", (event, payload) => {
+    if (event.senderFrame?.url !== mainWindow?.webContents.mainFrame.url) return;
+    lastMicActive = payload?.micActive === true && voiceBridge?.session?.isMicrophoneOpen?.() === true;
+    if (payload?.micActive !== true) lastMicActive = false;
+  });
+  ipcMain.on("kort:escape", (event) => {
+    if (event.senderFrame?.url !== mainWindow?.webContents.mainFrame.url) return;
+    const note = guideStop?.noteEscape?.();
+    if (note?.stopped) applyGuideStop("double_escape");
+  });
+  ipcMain.handle("kort:guideStop", (event) => {
+    assertTrustedIpcSender(event);
+    return applyGuideStop("STOP");
+  });
+  ipcMain.handle("kort:uiaRead", async (event) => {
+    assertTrustedIpcSender(event);
+    return uiaReader?.readTree() ?? null;
+  });
+  ipcMain.handle("kort:overlayShow", (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (guideStop?.isStopped?.()) return { ok: false, reason: "stopped" };
+    const annotation = annotationOverlay?.show(payload ?? {});
+    return { ok: true, annotation };
+  });
+}
+
+function releaseDesktopMicrophone(reason) {
+  lastMicActive = false;
+  if (reason === "window_close" || reason === "window_closed" || reason === "guide_stop" || reason === "error") {
+    voiceBridge?.reset?.();
+  }
+  mainWindow?.webContents.send("kort:mic-release", { reason, micActive: false });
+}
+
+function applyGuideStop(reason) {
+  const result = guideStop?.signalStop?.(reason) ?? { ok: true, elapsedMs: 0 };
+  annotationOverlay?.clear(reason);
+  voiceBridge?.bargeIn({ resume: "idle" });
+  releaseDesktopMicrophone("guide_stop");
+  mainWindow?.webContents.send("kort:guide-stop", { reason, micActive: false });
+  pushView();
+  return result;
 }
 
 function onDisplayMetricsChanged() {
@@ -597,6 +686,13 @@ app.whenReady().then(async () => {
     }
   }
   await createWindow();
+  try {
+    globalShortcut.register("CommandOrControl+Alt+Escape", () => {
+      applyGuideStop("ctrl_alt_escape");
+    });
+  } catch {
+    /* el atajo puede no estar disponible en CI sin display */
+  }
   screen.on("display-metrics-changed", onDisplayMetricsChanged);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -615,6 +711,13 @@ app.on("before-quit", () => {
     kortServeChild = null;
   }
   voiceBridge = null;
+  annotationOverlay?.destroy?.();
+  annotationOverlay = null;
+  try {
+    globalShortcut.unregisterAll();
+  } catch {
+    /* sin atajos registrados */
+  }
 });
 
 app.on("window-all-closed", () => {

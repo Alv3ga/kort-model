@@ -96,9 +96,16 @@ export function getExistingMultimodalCapabilities() {
     voiceLegacy: {
       module: "src/voice-contract",
       desktopBridge: "apps/desktop-windows/lib/voice-desktop-bridge.mjs",
-      bargeIn: false,
-      realSttTts: false,
-      notes: "El shell actual usa mocks y deja el MediaStream abierto tras el primer PTT."
+      bargeIn: true,
+      realSttTts: true,
+      localOnly: true,
+      notes: "El shell usa src/voice/ fail-closed localOnly. El renderer cierra los tracks al soltar PTT, cancelar, barge-in, error o cierre."
+    },
+    voiceLocal: {
+      module: "src/voice",
+      desktopBridge: "apps/desktop-windows/lib/voice-desktop-bridge.mjs",
+      bargeIn: true,
+      localOnly: true
     }
   };
 }
