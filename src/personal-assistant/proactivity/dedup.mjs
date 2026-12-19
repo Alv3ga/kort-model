@@ -18,6 +18,17 @@ export function createDedupRegistry({ cooldownMs = 15 * 60 * 1000 } = {}) {
     },
     reset() {
       lastSeen.clear();
+    },
+    exportState() {
+      return { cooldownMs, lastSeen: [...lastSeen.entries()] };
+    },
+    loadState(snapshot) {
+      lastSeen.clear();
+      for (const entry of snapshot?.lastSeen ?? []) {
+        if (!Array.isArray(entry) || entry.length < 2) continue;
+        const [key, at] = entry;
+        if (typeof key === "string" && Number.isFinite(at)) lastSeen.set(key, at);
+      }
     }
   };
 }
