@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
-import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isUntrustedData, assertNoInstructionLeak } from "../src/personal-assistant/security/untrusted-data.mjs";
@@ -20,7 +20,7 @@ test("allowlist rechaza path traversal fuera de raíz", async () => {
   await writeFile(path.join(outside, "forbidden.md"), "no autorizado");
   await assert.rejects(resolveAllowlistedPath(path.join(outside, "forbidden.md"), [root]), /allowlist/i);
   const ok = await resolveAllowlistedPath(path.join(inside, "ok.md"), [root]);
-  assert.equal(ok.absolute, path.join(inside, "ok.md"));
+  assert.equal(ok.absolute, await realpath(path.join(inside, "ok.md")));
 });
 
 test("symlink que escapa de allowlist es rechazado", async () => {
