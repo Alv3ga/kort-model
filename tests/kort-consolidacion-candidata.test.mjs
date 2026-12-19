@@ -111,18 +111,18 @@ test("trabajos persistentes se listan tras crear un job en el mismo motor", asyn
   await input.memory.close();
 });
 
-test("enrutado diario: qwen3:8b primario, qwen3.5:4b fallback, keep_alive controlado", async () => {
-  assert.equal(DAILY_PRIMARY_MODEL, "qwen3:8b");
+test("enrutado diario: qwen3.5:4b primario, qwen3:8b solo bajo demanda, keep_alive controlado", async () => {
+  assert.equal(DAILY_PRIMARY_MODEL, "qwen3.5:4b");
   assert.equal(DAILY_FALLBACK_MODEL, "qwen3.5:4b");
   assert.equal(resolveDailyModel({ installed: ["qwen3.5:4b"] }), "qwen3.5:4b");
-  assert.equal(resolveDailyModel({ installed: ["qwen3:8b", "qwen3.5:4b"] }), "qwen3:8b");
+  assert.equal(resolveDailyModel({ installed: ["qwen3:8b", "qwen3.5:4b"] }), "qwen3.5:4b");
   assert.equal(assertKeepAlive(DEFAULT_KEEP_ALIVE), "5m");
   assert.throws(() => assertKeepAlive(-1), /infinito/);
   const desktop = loadDesktopConfig({});
-  assert.equal(desktop.model, "qwen3:8b");
+  assert.equal(desktop.model, "qwen3.5:4b");
 
   const provider = await createDailyOllamaProvider({
-    requestedModel: "qwen3:8b",
+    requestedModel: "qwen3.5:4b",
     fetchImpl: async (url) => {
       if (String(url).endsWith("/api/tags")) {
         return {

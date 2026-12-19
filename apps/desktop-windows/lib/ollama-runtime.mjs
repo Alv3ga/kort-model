@@ -35,7 +35,7 @@ export async function probeOllamaOrOffline(config, fetchImpl = fetch) {
 
 export function kortServeArgsForOllama(config, online, env = process.env) {
   const args = ["--serve", "--port", String(config.kortPort), "--model", config.model, "--home", resolveKortHome(env)];
-  // El runtime diario enruta qwen3:8b → qwen3.5:4b; KORT_MODEL_ROUTER=0 lo desactiva.
+  // El runtime diario usa qwen3.5:4b; qwen3:8b solo bajo demanda. KORT_MODEL_ROUTER=0 lo desactiva.
   if (!online) args.push("--no-model");
   return args;
 }

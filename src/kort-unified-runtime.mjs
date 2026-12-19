@@ -33,6 +33,12 @@ import {
   assertIsolatedBindHost,
   createIsolatedDeviceFabric
 } from "./device-sync/index.mjs";
+import { describeLocalRoutingPolicy } from "./llm/local-model-router.mjs";
+import { GUARDIAN_COVERED_FAILURES } from "./llm/deterministic-guardian.mjs";
+import {
+  DESIGN_SYSTEM_STATES,
+  STATE_PRIORITY_ORDER
+} from "./kort-identity/state-event-contract.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MOTION_DIR = path.join(ROOT, "apps/desktop-windows/assets/kort-original/motion");
@@ -136,6 +142,16 @@ export async function listUnifiedCapabilities() {
     privacy: {
       deletionLevel: DELETION_LEVEL,
       forensicDestruction: FORENSIC_DESTRUCTION
+    },
+    llm: {
+      ...describeLocalRoutingPolicy(),
+      guardianFailures: [...GUARDIAN_COVERED_FAILURES]
+    },
+    stateEvents: {
+      canonicalStates: [...DESIGN_SYSTEM_STATES],
+      priorityOrder: [...STATE_PRIORITY_ORDER],
+      realSignalRequired: true,
+      endpoints: ["GET /estado-kort", "GET /eventos-estado"]
     },
     subsystems,
     activeCount: subsystems.filter((item) => item.active).length
