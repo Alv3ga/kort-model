@@ -42,6 +42,25 @@ function fakeInventory() {
   };
 }
 
+async function waitForCompletedMission(controller, memory, { timeoutMs = 20000, intervalMs = 25 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let view = controller.getView();
+  while (Date.now() <= deadline) {
+    await controller.pollMissionUpdates();
+    view = controller.getView();
+    const founderMemories = memory.list({ namespace: "founder" });
+    if (
+      view.mission?.state === MISSION_STATE.COMPLETED &&
+      founderMemories.length === 1 &&
+      /COMPLETADA/.test(view.bubble?.text ?? "")
+    ) {
+      return view;
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  return view;
+}
+
 function fakeFolAuthority(events) {
   return {
     info: { available: true, mode: "fol_test_double" },
@@ -202,14 +221,7 @@ test("[UNIT/MOCK] flujo conversacional completo Desktop -> Loopback -> Kort -> F
     assert.equal(appRes.ok, true);
 
     // 3. Desktop polls live updates until completed -> result appears automatically in Kort's bubble
-    let finalView = controller.getView();
-    for (let i = 0; i < 40; i += 1) {
-      await controller.pollMissionUpdates();
-      finalView = controller.getView();
-      if (finalView.mission?.state === MISSION_STATE.COMPLETED) break;
-      await new Promise((r) => setTimeout(r, 25));
-    }
-
+    const finalView = await waitForCompletedMission(controller, memory);
     assert.equal(finalView.mission.state, MISSION_STATE.COMPLETED);
     assert.equal(finalView.mission.folRunId, "0123456789abcdef0123456789abcdef");
     assert.equal(finalView.mission.folVerifiedByCli, true);

@@ -3,11 +3,18 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { acquireWriter, writeAtomic } from "./durable-file.mjs";
 import { DEFAULT_DOMAIN, assertDomainId } from "./domains/skill-packs.mjs";
+import {
+  RULE_PURGE_REDACTED as PRIVACY_REDACTED,
+  cleanupPurgeTmpFiles,
+  contentContainsAnyNeedle,
+  markPurgeJournal,
+  readPurgeJournal
+} from "./memory-privacy.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 import { isSealed, openText, sealText } from "./seal.mjs";
 
 const FILE = "reglas-procedimentales.json";
-export const RULE_PURGE_REDACTED = "[purga-datos-aplicacion]";
+export const RULE_PURGE_REDACTED = PRIVACY_REDACTED;
 
 function emptyState() {
   return { version: 1, rules: [], receipts: [] };
@@ -68,9 +75,20 @@ export async function openProceduralRules(dir, options = {}) {
   let sealed = false;
   try {
     await mkdir(dir, { recursive: true });
+    await cleanupPurgeTmpFiles(dir);
     const loaded = await load(file, key);
     state = loaded.state;
     sealed = loaded.sealed;
+    const journal = await readPurgeJournal(dir, key);
+    if (journal && !journal.rulesDone) {
+      state = scrubRulesState(state, journal.needles);
+      const persist = options.persist ?? (async (value) => {
+        const json = JSON.stringify(value, null, 2) + "\n";
+        await writeAtomic(file, sealed ? sealText(json, key, "reglas-procedimentales") : json);
+      });
+      await persist(state);
+      await markPurgeJournal(dir, { rulesDone: true }, key);
+    }
   } catch (error) {
     await claim.release();
     throw error;
@@ -244,6 +262,47 @@ export async function openProceduralRules(dir, options = {}) {
         });
         return { rule, receipt: confirmed };
       });
+    },
+    scrubNeedles(needles) {
+      return claim.exclusive(async () => {
+        const next = scrubRulesState(state, needles);
+        await commit(next);
+        await markPurgeJournal(dir, { rulesDone: true }, key);
+        return next;
+      });
     }
+  };
+}
+
+function ruleLeaksNeedles(rule, needles) {
+  if (contentContainsAnyNeedle(rule.trigger, needles) || contentContainsAnyNeedle(rule.instruction, needles)) {
+    return true;
+  }
+  return (rule.historial ?? []).some((entry) => contentContainsAnyNeedle(entry.instruction ?? entry.valor ?? "", needles));
+}
+
+function scrubRulesState(current, needles) {
+  const leakedIds = new Set(current.rules.filter((rule) => ruleLeaksNeedles(rule, needles)).map((rule) => rule.id));
+  return {
+    ...current,
+    rules: current.rules.map((rule) => {
+      if (!leakedIds.has(rule.id)) return rule;
+      return {
+        ...rule,
+        trigger: RULE_PURGE_REDACTED,
+        instruction: RULE_PURGE_REDACTED,
+        estado: "purga_aplicacion",
+        historial: (rule.historial ?? []).map((entry) => ({
+          ...entry,
+          instruction: RULE_PURGE_REDACTED
+        }))
+      };
+    }),
+    receipts: current.receipts.map((item) => {
+      if (leakedIds.has(item.recuerdoId) || contentContainsAnyNeedle(item.detalle ?? "", needles)) {
+        return { ...item, detalle: RULE_PURGE_REDACTED };
+      }
+      return item;
+    })
   };
 }
