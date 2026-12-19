@@ -30,3 +30,16 @@ jobs:
       - run: node scripts/harness.mjs
       - run: node scripts/eval-provider-contract.mjs
       - run: node scripts/benchmark-ollama-acer.mjs --mock --no-write
+
+  synthetic-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node --test "tests/*.test.mjs" "tests/personal-assistant/*.test.mjs"
+      - run: node --test "tests/kort-v2-*.test.mjs"
+      - run: node --test "tests/kort-v2-1-*.test.mjs" "tests/personal-assistant/google-http-readonly.test.mjs"
+      - run: node --check scripts/kort.mjs
+      - run: node --check scripts/harness.mjs
