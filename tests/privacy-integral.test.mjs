@@ -56,6 +56,41 @@ async function seedHome(home) {
   await rag.ingestFile(path.join(docs, "nota-ajena.md"), "personal");
   rag.close();
 
+  // Node 20 CI no tiene node:sqlite ni embeddings persistidos: el fallback JSON
+  // debe existir para que la purga de documento sea verificable en disco.
+  await writeFile(
+    path.join(home, "rag", "rag-vectors.json"),
+    JSON.stringify(
+      {
+        version: 1,
+        vectors: [
+          {
+            chunkId: "syn-topic",
+            namespace: "personal",
+            filePath: docPath,
+            lang: "es",
+            page: 1,
+            section: "chunk-0",
+            body: `Documento derivado con ${TOPIC}`,
+            vector: [0.1, 0.2]
+          },
+          {
+            chunkId: "syn-other",
+            namespace: "personal",
+            filePath: path.join(docs, "nota-ajena.md"),
+            lang: "es",
+            page: 1,
+            section: "chunk-0",
+            body: `Documento ajeno con ${OTHER}`,
+            vector: [0.3, 0.4]
+          }
+        ]
+      },
+      null,
+      2
+    ) + "\n"
+  );
+
   const jobs = await createKortJobsEngine({
     dataDir: path.join(home, "jobs"),
     preferSqlite: true
