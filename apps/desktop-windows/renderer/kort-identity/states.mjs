@@ -66,6 +66,10 @@ const WINDOWS_TO_CANONICAL = Object.freeze({
   conversacion: "respuesta",
   curiosidad: "escucha",
   notificacion: "reposo",
+  acompanamiento: "respuesta",
+  aviso: "reposo",
+  resultados: "respuesta",
+  regreso_casa: "regreso",
 });
 
 const KORTIA_TO_CANONICAL = Object.freeze({
@@ -172,6 +176,24 @@ export function normalizeToCanonical(input, source = "auto") {
   if (WINDOWS_TO_CANONICAL[key]) return WINDOWS_TO_CANONICAL[key];
   if (KORTIA_TO_CANONICAL[key]) return KORTIA_TO_CANONICAL[key];
   return "reposo";
+}
+
+/** Capacidades de presencia pedidas por la UI → estado real del motor Windows. */
+export const PRESENCE_CAPABILITY_TO_ENGINE = Object.freeze({
+  reposo: "reposo",
+  escucha: "escucha",
+  pensamiento: "pensamiento",
+  conversacion: "conversacion",
+  acompanamiento: "conversacion",
+  ejecucion: "ejecucion",
+  aviso: "notificacion",
+  resultados: "respuesta",
+  regreso_casa: "regreso",
+});
+
+export function engineStateFromPresenceCapability(capability) {
+  const key = String(capability ?? "").trim();
+  return PRESENCE_CAPABILITY_TO_ENGINE[key] ?? null;
 }
 
 export function exportStateMappings() {

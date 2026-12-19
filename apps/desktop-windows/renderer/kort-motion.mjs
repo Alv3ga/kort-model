@@ -11,12 +11,18 @@ export const MOTIONS = Object.freeze({
   regreso: { file: "regreso", frames: 56, interval: 26, loop: false },
 });
 
-/** V28 no trae hoja `ejecucion`; se aliasa a pensamiento, nunca a reposo. */
+/** V28 no trae hoja `ejecucion`; se aliasa a pensamiento, nunca a reposo.
+ * Nombres de capacidad (acompañamiento, aviso, resultados, regreso a casa)
+ * apuntan a hojas ya existentes; no introducen assets ni identidad nueva. */
 export const MOTION_ALIASES = Object.freeze({
   ejecucion: "pensamiento",
   conversacion: "respuesta",
   notificacion: "respuesta",
   retirada: "regreso",
+  acompanamiento: "respuesta",
+  aviso: "respuesta",
+  resultados: "respuesta",
+  regreso_casa: "regreso",
 });
 
 export function motionState(state) {

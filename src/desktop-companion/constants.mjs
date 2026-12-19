@@ -13,9 +13,13 @@ export const COMPANION_STATES = Object.freeze([
   "regreso",
 ]);
 
-/** Alias de UI: retirada ordenada hacia la casita (mismo motor que `regreso`). */
+/** Alias de UI: nombres de capacidad → estado real del motor. */
 export const COMPANION_STATE_UI_ALIAS = Object.freeze({
   retirada: "regreso",
+  acompanamiento: "conversacion",
+  aviso: "notificacion",
+  resultados: "respuesta",
+  regreso_casa: "regreso",
 });
 
 /** La identidad visual final no está aprobada; el shell no debe cargar assets definitivos. */
