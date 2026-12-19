@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { importKort, getKortRuntimeRoot } from "../lib/kort-runtime-resolver.mjs";
 import { resolveKortHome } from "../lib/kort-home.mjs";
@@ -30,6 +31,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = getKortRuntimeRoot();
 const WINDOW_W = DESKTOP_WINDOW_SIZE.width;
 const WINDOW_H = DESKTOP_WINDOW_SIZE.height;
+const ORIGINAL_ICON_ICO = path.join(__dirname, "../assets/kort-original/Kort.ico");
+const ORIGINAL_ICON_PNG = path.join(__dirname, "../assets/kort-original/Kort-icon.png");
+
+function loadOriginalNativeImage(filePath) {
+  if (!existsSync(filePath)) return null;
+  const image = nativeImage.createFromPath(filePath);
+  return image.isEmpty() ? null : image;
+}
+
+function resolveWindowIcon() {
+  return loadOriginalNativeImage(ORIGINAL_ICON_ICO) ?? loadOriginalNativeImage(ORIGINAL_ICON_PNG) ?? undefined;
+}
+
+function resolveTrayIcon() {
+  const png = loadOriginalNativeImage(ORIGINAL_ICON_PNG);
+  if (png) return png.resize({ width: 16, height: 16 });
+  const ico = loadOriginalNativeImage(ORIGINAL_ICON_ICO);
+  if (ico) return ico.resize({ width: 16, height: 16 });
+  return nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+}
 
 let lastLayoutOffset = { x: 0, y: 0 };
 
@@ -363,7 +384,7 @@ function buildTrayMenu() {
 
 function ensureTray() {
   if (!config.trayEnabled || tray) return;
-  const icon = nativeImage.createFromDataURL(TRAY_ICON_DATA_URL);
+  const icon = resolveTrayIcon();
   tray = new Tray(icon);
   tray.setToolTip(desktopUiString("desktop.tray.title", uiLanguage));
   tray.setContextMenu(buildTrayMenu());
@@ -375,6 +396,7 @@ async function createWindow() {
   mainWindow = new BrowserWindow({
     width: WINDOW_W,
     height: WINDOW_H,
+    icon: resolveWindowIcon(),
     frame: false,
     transparent: true,
     resizable: false,

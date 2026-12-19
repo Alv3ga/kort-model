@@ -1,6 +1,6 @@
 import { registerKortAvatarElement } from "./kort-identity/kort-avatar-element.mjs";
 import { normalizeToCanonical } from "./kort-identity/states.mjs";
-import { attachKortMotion } from "./kort-motion.mjs";
+import { MOTIONS, attachKortMotion, motionAssetUrl, motionState } from "./kort-motion.mjs";
 
 registerKortAvatarElement("kort-avatar");
 
@@ -43,20 +43,30 @@ let pttEl = null;
 /** @type {HTMLElement | null} */
 let silentEl = null;
 
+const SPRITE_ID_TO_STATE = Object.freeze({
+  sprite_reposo: "reposo",
+  sprite_escucha: "escucha",
+  sprite_pensamiento: "pensamiento",
+  sprite_ejecucion: "ejecucion",
+  sprite_respuesta: "respuesta",
+  sprite_curiosidad: "curiosidad",
+  sprite_documento: "recepcion_documento",
+  sprite_aparicion_sheet: "aparicion",
+  sprite_retirada_sheet: "regreso",
+  sprite_conversacion: "conversacion",
+  sprite_notificacion: "notificacion",
+});
+
+function motionUrlForSpriteId(spriteId) {
+  const state = SPRITE_ID_TO_STATE[spriteId] ?? "reposo";
+  const sheet = MOTIONS[motionState(state)]?.file ?? "reposo";
+  return motionAssetUrl(sheet);
+}
+
 /** Rutas base cuando no hay bundle del proceso principal (p. ej. preview.html). */
-export const FALLBACK_SPRITE_PATHS = {
-  sprite_reposo: "../assets/companion-v1/avatar-reposo.svg",
-  sprite_escucha: "../assets/companion-v1/avatar-escucha.svg",
-  sprite_pensamiento: "../assets/companion-v1/avatar-pensamiento.svg",
-  sprite_ejecucion: "../assets/companion-v1/avatar-pensamiento.svg",
-  sprite_respuesta: "../assets/companion-v1/avatar-conversacion.svg",
-  sprite_curiosidad: "../assets/companion-v1/avatar-conversacion.svg",
-  sprite_documento: "../assets/companion-v1/avatar-conversacion.svg",
-  sprite_aparicion_sheet: "../assets/companion-v1/avatar-aparicion.svg",
-  sprite_retirada_sheet: "../assets/companion-v1/avatar-regreso.svg",
-  sprite_conversacion: "../assets/companion-v1/avatar-conversacion.svg",
-  sprite_notificacion: "../assets/companion-v1/avatar-notificacion.svg",
-};
+export const FALLBACK_SPRITE_PATHS = Object.freeze(
+  Object.fromEntries(Object.keys(SPRITE_ID_TO_STATE).map((id) => [id, motionUrlForSpriteId(id)])),
+);
 
 let dragging = false;
 let lastX = 0;
@@ -73,11 +83,9 @@ let shellBound = false;
 let kortMotion = null;
 
 export function spritePathFromView(view, spriteId) {
-  const fromOriginal = view?.avatar?.sprites?.[spriteId]?.fileUrl;
-  if (fromOriginal) return fromOriginal;
-  const fromBundle = view?.avatar?.companionV1?.sprites?.[spriteId]?.rendererPath;
-  if (fromBundle) return fromBundle;
-  return FALLBACK_SPRITE_PATHS[spriteId] ?? FALLBACK_SPRITE_PATHS.sprite_reposo;
+  const state = view?.state ?? SPRITE_ID_TO_STATE[spriteId] ?? "reposo";
+  const sheet = MOTIONS[motionState(state)]?.file ?? "reposo";
+  return motionAssetUrl(sheet);
 }
 
 function applyKortAvatar(view, spriteUrl) {
@@ -107,24 +115,14 @@ function applyAvatarVisual(view) {
   if (!avatarEl || !avatarSpriteEl || !avatarTagEl || !appEl) return;
   const spriteId = view.avatarSpriteId ?? "sprite_reposo";
   const spriteUrl = spritePathFromView(view, spriteId);
-  const useMotionLayer =
-    kortMotion &&
-    (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial");
-  if (useMotionLayer) {
+  if (kortMotion) {
     kortMotion.apply(view);
-  } else {
-    if (spriteUrl && spriteId !== lastSpriteId) {
-      avatarSpriteEl.src = spriteUrl;
-      lastSpriteId = spriteId;
-    }
+  } else if (spriteUrl && spriteId !== lastSpriteId) {
+    avatarSpriteEl.src = spriteUrl;
+    lastSpriteId = spriteId;
     avatarSpriteEl.classList.remove("hidden");
-    if (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial") {
-      avatarEl.classList.add("original-active");
-      avatarTagEl.textContent = view.avatar.tier === "original_complete" ? "ORIGINAL" : "ORIGINAL*";
-    } else {
-      avatarEl.classList.remove("original-active");
-      avatarTagEl.textContent = "COMPANION V1";
-    }
+    avatarEl.classList.add("original-active");
+    avatarTagEl.textContent = "ORIGINAL · REVISIÓN";
   }
   applyKortAvatar(view, spriteUrl);
 
@@ -139,7 +137,7 @@ function applyAvatarVisual(view) {
   const casitaPath =
     view.avatar?.casita?.fileUrl ??
     view.avatar?.casita?.rendererPath ??
-    view.avatar?.companionV1?.casita?.rendererPath;
+    "../assets/kort-original/environment/casita.png";
   const casitaImg = casitaEl?.querySelector(".casita-art");
   if (casitaImg && casitaPath && casitaImg.getAttribute("src") !== casitaPath) {
     casitaImg.setAttribute("src", casitaPath);

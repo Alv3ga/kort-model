@@ -17,6 +17,7 @@ extraResources:
       - "**/*"
 asar: true
 win:
+  icon: assets/kort-original/Kort.ico
   signAndEditExecutable: false
   target:
     - target: portable
@@ -29,6 +30,8 @@ win:
 portable:
   artifactName: Kort-Desktop-${version}-portable-${arch}.exe
 nsis:
+  installerIcon: assets/kort-original/Kort.ico
+  uninstallerIcon: assets/kort-original/Kort.ico
   oneClick: false
   allowToChangeInstallationDirectory: true
   artifactName: Kort-Desktop-${version}-setup-${arch}.${ext}

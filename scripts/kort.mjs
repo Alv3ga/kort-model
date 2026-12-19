@@ -298,14 +298,16 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     const address = server.address();
     console.log(`Conversación local en http://127.0.0.1:${address.port}`);
     console.log("Credencial local preparada en el perfil. El valor no se muestra.");
+    await kortiaFinance.refreshWealthOsConnection();
     if (!kortiaFinance.wealthOsConfigured) {
       console.log(
-        "Aviso: WealthOs no descubierto (KORT_WEALTHOS_URL o %TEMP%/wealthos-kortia-bridge.json) — POST /kortia/factura responderá WEALTHOS_UNAVAILABLE (fail-closed)."
+        "Aviso: WealthOs no descubierto al arrancar (KORT_WEALTHOS_URL, %TEMP%/wealthos-kortia-bridge.json o 127.0.0.1:4319). Cada factura reintentará el descubrimiento; si sigue ausente, POST /kortia/factura responderá WEALTHOS_UNAVAILABLE (fail-closed)."
       );
     } else {
       console.log(`Puente WealthOs cálculo: ${kortiaFinance.wealthOsPreviewEndpoint}`);
       console.log(`Puente WealthOs registro: ${kortiaFinance.wealthOsRegisterEndpoint}`);
     }
+    console.log("WealthOs se redescubre en cada factura y en /kortia/health; no queda fijado al arranque.");
     return;
   }
 

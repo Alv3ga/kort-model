@@ -28,7 +28,7 @@ Los ficheros existían; el ejecutable diario (`scripts/kort.mjs --serve` y Kort 
 | Calendar solo lectura | adaptadores fixture + HTTP readonly | No | Intent `lee mi agenda` + `GET /agenda`. Default: fixtures |
 | Trabajos persistentes | `src/jobs/kort-jobs.mjs` usado por misiones | Sin listado de usuario ni `listJobs` | `listJobs` + intent `trabajos persistentes` + `GET /trabajos` |
 | Enrutado de modelos | `think: false` ya en `ollama-client`; default `qwen3.5:4b`; router opt-in; sin `keep_alive` | Parcial | Primario `qwen3:8b`, fallback co-residente `qwen3.5:4b`, `keep_alive` `5m` (se rechaza `-1`), router diario activo salvo `KORT_MODEL_ROUTER=0` |
-| Identidad visual | PNG originales + `kort-asset://motion/*.png` + un renderer `kort-motion.mjs` | Sí en #41 | Se conserva. Sin avatares nuevos ni segundo renderer |
+| Identidad visual | PNG originales + `kort-asset://motion/*.png` + un renderer `kort-motion.mjs` | Parcial: `ejecucion` caía a `reposo`; fallback PLACEHOLDER; tres capas | Cierre 19/12: un solo renderer sobre `kort-asset://motion/*.png`; `ejecucion` aliasa pensamiento |
 | Puente WealthOs PR #131 | `127.0.0.1:4319` `/api/kort/*` | Sí | Se conserva. El cálculo fiscal sigue en WealthOs |
 
 PR #42 permanece en su rama de laboratorio. Esta candidata incorpora el hallazgo (`think: false`, presupuesto de generación ya existente) al cliente Ollama del producto.
@@ -68,7 +68,7 @@ Dependencias de seguridad que no se relajan: allowlist de solo lectura, `wrapUnt
 | Calendar readonly | Sí (fixtures) | Lectura de fixtures y conflictos sintéticos | OAuth real `calendar.readonly` |
 | Jobs persistentes | Sí | Crear, listar, reabrir el mismo `--home` | SQLite en disco + reinicio del portable |
 | Enrutado 8B/4B + `think: false` + `keep_alive` | Sí | Mocks `/api/tags` y cuerpo `/api/chat` | Latencia, VRAM y co-residencia reales en Acer 8 GB |
-| PNG `kort-asset://motion/*.png` | Ya en #41, conservado | Tests de protocolo y assets | DPI, bandeja, `.ico` |
+| PNG `kort-asset://motion/*.png` | Unificado; `ejecucion` mapeado | Tests de protocolo, motion y cierres | DPI y bandeja en Acer |
 | WealthOs `127.0.0.1:4319` | Ya en #41, conservado | Doble de contrato 200/401/403/409/503 | WealthOs Tauri + Lucía abiertos |
 | Portable Windows | Pipeline existente | `Kort-Desktop-0.1.1-portable-x64.exe` generado en esta VM | Doble clic, SmartScreen, Ollama real |
 
@@ -76,18 +76,19 @@ Dependencias de seguridad que no se relajan: allowlist de solo lectura, `wrapUnt
 
 | Comando | Resultado |
 |---------|-----------|
-| `node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs` | **302 tests, 301 pass, 1 skipped, 0 fail** |
+| `node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs` | **310 tests, 309 pass, 1 skipped, 0 fail** |
 | `node --test tests/kort-consolidacion-candidata.test.mjs` | pass |
+| `node --test tests/kort-auditoria-cierres-2026-12-19.test.mjs` | pass |
 | `node scripts/harness.mjs` | 7/7 |
 | `node scripts/eval-provider-contract.mjs` | fallos 0 |
 | `node scripts/benchmark-ollama-acer.mjs --mock --no-write` | mock OK |
-| `KORT_SKIP_NSIS=1 CSC_IDENTITY_AUTO_DISCOVERY=false node apps/desktop-windows/scripts/build-windows.mjs` | portable generado |
+| `KORT_SKIP_NSIS=1 CSC_IDENTITY_AUTO_DISCOVERY=false node apps/desktop-windows/scripts/build-windows.mjs` | portable generado; sync de identidad ejecutado |
 
 Artefacto VM (no se versiona; `dist/` está en `.gitignore`):
 
 - Ruta: `dist/desktop-windows/Kort-Desktop-0.1.1-portable-x64.exe`
-- Tamaño: 72 MiB
-- SHA-256: `d8f48c31ab5b1f7a6852ffc53ef6c08f527e56a14f453910f81ecf001c3fb6c9`
+- Tamaño: 71.5 MiB
+- SHA-256: `e92022ca5f20dca35414eaf85738c3397a06c00728daf5fac36e833abd848867`
 - Firma Authenticode: omitida (`CSC_IDENTITY_AUTO_DISCOVERY=false`)
 - El runtime staged incluye `src/runtime/daily-capabilities.mjs`, `src/rag/` y `src/jobs/`
 
@@ -125,7 +126,57 @@ Comandos de lectura diaria (sintéticos hasta OAuth):
 7. **PR #42 no fusionado**: el laboratorio longitudinal sigue fuera de esta rama a propósito, para no crear un segundo producto.
 8. **`main` divergente**: esta candidata no se rebasa sobre `main`; el PR es revisable contra la base #41. Fusionar a `main` queda fuera de este mandato.
 
-## 8. Fuera de alcance (cumplido)
+## 8. Cierres quirúrgicos de la auditoría Antigravity (19/12/2026)
+
+Hallazgos aplicados sobre `b220ce6f` en esta misma rama candidata. Sin auto-merge.
+
+| # | Cierre | Estado |
+|---|--------|--------|
+| 1 | `companion-controller.mjs` vuelve a llamar `beginExecution()` tras `beginThinking()`; las notificaciones no interrumpen `ejecucion` | Aplicado |
+| 2 | `build-windows.mjs` ejecuta `sync-kort-identity-renderer.mjs` antes de stage/empaquetado | Aplicado |
+| 3 | `renderer/kort-motion.mjs` mapea `ejecucion` → hoja `pensamiento` (`kort-asset://motion/pensamiento.png`); se elimina el fallback a `PLACEHOLDER`; el shell Windows pinta solo PNG originales de movimiento; `kort-avatar` permanece como contrato de estado, oculto cuando el PNG original está activo | Aplicado |
+| 4 | `electron-builder.yml` usa `assets/kort-original/Kort.ico`; `main-app.mjs` usa `Kort.ico` / `Kort-icon.png` en ventana y bandeja | Aplicado |
+| 5 | WealthOs se redescubre en cada health/preview/registro: `%TEMP%/wealthos-kortia-bridge.json` y, si no hay URL, `127.0.0.1:4319`. `wealthOsUrl: ""` sigue fail-closed | Aplicado |
+| 6 | `.github/workflows/synthetic.yml` conserva la suite Linux/Windows del producto e incorpora el job `Kort Lab v1 · Windows` de PR #42 (`8d0c6d5a`) solo si existen `lab/evaluacion-v1/*` | Aplicado |
+| 7 | Capacidades ya existentes quedan expuestas y documentadas; Gmail/Calendar siguen en fixtures hasta OAuth del propietario | Aplicado |
+
+Los 13 PNG de `apps/desktop-windows/assets/preview-captures/` se retiraron: ningún test de la suite los leía (`tests/capture-preview-states.mjs` solo los escribe si hay Playwright).
+
+## 9. Exposición limpia de capacidades ya cableadas
+
+Defaults seguros. Esta sección no activa datos reales.
+
+### Enrutador multi-modelo (`KORT_MODEL_ROUTER`)
+
+- Activo por defecto en `scripts/kort.mjs --serve` y en Kort Desktop.
+- `KORT_MODEL_ROUTER=0` vuelve al proveedor Ollama de un solo modelo.
+- `think: false` en cada `/api/chat`.
+- Primario `qwen3:8b`; co-residente de respaldo `qwen3.5:4b` si el primario no está instalado.
+- `keep_alive` por defecto `5m`; se rechaza `-1`.
+- Ollama solo en `127.0.0.1:11434`.
+
+### Trabajos persistentes (`kort_jobs`)
+
+- Motor: `src/jobs/kort-jobs.mjs`.
+- Comando de conversación: `trabajos persistentes`.
+- Panel loopback de solo lectura: `GET /trabajos` en `127.0.0.1:8794` con la credencial local.
+- Las mutaciones siguen fail-closed; reanudar un job `waiting_human` exige `humanAuthAt`.
+
+### Carpetas RAG (`src/rag/`)
+
+- Raíz por defecto: `<KORT_HOME>/rag-docs` (perfil privado: `%USERPROFILE%\.kort-local\rag-docs`).
+- Raíces extra: `KORT_RAG_ROOTS` (allowlist; path traversal rechazado).
+- Comandos: `indexa documentos locales` y `busca en documentos <consulta>`.
+- Loopback: `POST /documentos/buscar`.
+- Las citas entran al chat como datos no fiables (`untrusted_data`).
+
+### Gmail / Calendar
+
+- Default: fixtures sintéticos (`lee mi correo`, `lee mi agenda`, `GET /correo`, `GET /agenda`).
+- Live solo con `KORT_GOOGLE_MODE=live` **y** almacén de credenciales.
+- El propietario activa OAuth real únicamente con `node scripts/setup-personal-oauth.mjs --apply`. Hasta entonces no hay buzón ni calendario reales.
+
+## 10. Fuera de alcance (cumplido)
 
 - Sin arquitecturas paralelas ni segundo renderer.
 - Sin fusión automática.

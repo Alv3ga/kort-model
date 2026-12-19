@@ -1,6 +1,7 @@
 import {
   DEFAULT_WEALTHOS_INVOICE_PATH,
   DEFAULT_WEALTHOS_REGISTER_PATH,
+  DEFAULT_WEALTHOS_URL,
   LUCIA_SYNTHETIC_PROFILE_ID,
   WEALTHOS_BAD_REQUEST,
   WEALTHOS_FORBIDDEN,
@@ -79,50 +80,52 @@ function mapHttpFailure(status, body) {
 
 /**
  * Cliente HTTP hacia el puente loopback real de WealthOs (PR #131).
- * Cálculo y registro van a rutas distintas. El token Bearer se relee del
- * fichero de descubrimiento en cada petición (token efímero).
+ * Cálculo y registro van a rutas distintas. URL y token se redescubren en
+ * cada petición: fichero `%TEMP%/wealthos-kortia-bridge.json` y, si hace
+ * falta, `127.0.0.1:4319`. `wealthOsUrl: ""` desactiva el puente (fail-closed).
  */
 export function createWealthOsFinanceClient(options = {}) {
   const env = options.env ?? process.env;
-  const configuredUrl = String(options.wealthOsUrl ?? options.baseUrl ?? "").trim();
+  const explicitOff = options.wealthOsUrl === "" || options.baseUrl === "";
+  const configuredUrl = explicitOff ? "" : String(options.wealthOsUrl ?? options.baseUrl ?? "").trim();
   const invoicePath = resolveWealthOsInvoicePath(env, options.invoicePath ?? DEFAULT_WEALTHOS_INVOICE_PATH);
   const registerPath = resolveWealthOsRegisterPath(env, options.registerPath ?? DEFAULT_WEALTHOS_REGISTER_PATH);
   const discoveryPath = options.discoveryPath ?? defaultWealthOsDiscoveryPath(env);
   const staticToken = String(options.credential ?? options.token ?? resolveWealthOsTokenFromEnv(env) ?? "").trim() || null;
   const profileId = options.profileId ?? options.profile?.id ?? LUCIA_SYNTHETIC_PROFILE_ID;
   const fetchImpl = options.fetchImpl ?? fetch;
+  const allowDefaultLoopback = options.allowDefaultLoopback !== false;
+  let lastResolvedUrl = configuredUrl || String(options.initialUrl ?? "").trim() || null;
 
-  if (!configuredUrl) {
-    const unavailable = () => {
-      throw wealthOsError(
+  function unavailable(message) {
+    throw wealthOsError(
+      message ??
         "WealthOs no está accesible: configure KORT_WEALTHOS_URL o abra WealthOs (fichero de descubrimiento) (fail-closed).",
-        WEALTHOS_UNAVAILABLE
-      );
-    };
-    return {
-      configured: false,
-      invoicePath,
-      registerPath,
-      async health() {
-        unavailable();
-      },
-      async previewInvoiceImpact() {
-        unavailable();
-      },
-      async registerInvoice() {
-        unavailable();
-      },
-      async delegateInvoiceImpact() {
-        unavailable();
-      }
-    };
+      WEALTHOS_UNAVAILABLE
+    );
   }
 
   async function resolveTarget() {
-    const discovered = await readWealthOsDiscovery(discoveryPath);
-    const baseUrl = configuredUrl;
-    const token = staticToken || discovered?.token || null;
-    return { baseUrl, token, discovered };
+    if (explicitOff) unavailable();
+    const connection = await resolveWealthOsConnection({
+      wealthOsUrl: configuredUrl || undefined,
+      credential: staticToken,
+      token: staticToken,
+      env,
+      discoveryPath
+    });
+    let baseUrl = connection.url;
+    let token = staticToken || connection.token || null;
+    if (!baseUrl && allowDefaultLoopback) {
+      baseUrl = DEFAULT_WEALTHOS_URL;
+    }
+    if (!baseUrl) unavailable();
+    if (connection.url) lastResolvedUrl = connection.url;
+    return { baseUrl, token, discovered: connection.discovered };
+  }
+
+  function markReachable(baseUrl) {
+    lastResolvedUrl = baseUrl;
   }
 
   function requestHeaders(token) {
@@ -156,6 +159,7 @@ export function createWealthOsFinanceClient(options = {}) {
     if (!body || typeof body !== "object") {
       throw wealthOsError("WealthOs devolvió JSON inválido (fail-closed).", WEALTHOS_UNAVAILABLE);
     }
+    markReachable(baseUrl);
     return { body, endpoint, status: response.status };
   }
 
@@ -165,17 +169,29 @@ export function createWealthOsFinanceClient(options = {}) {
     return { normalized, requestBody };
   }
 
-  const previewEndpoint = wealthOsEndpoint(configuredUrl, invoicePath);
-  const registerEndpoint = wealthOsEndpoint(configuredUrl, registerPath);
+  function endpointFor(routePath) {
+    const baseUrl = lastResolvedUrl || configuredUrl;
+    if (!baseUrl) return null;
+    return wealthOsEndpoint(baseUrl, routePath);
+  }
 
   return {
-    configured: true,
-    endpoint: registerEndpoint,
-    previewEndpoint,
-    registerEndpoint,
+    get configured() {
+      return !explicitOff && Boolean(lastResolvedUrl || configuredUrl);
+    },
+    get endpoint() {
+      return endpointFor(registerPath);
+    },
+    get previewEndpoint() {
+      return endpointFor(invoicePath);
+    },
+    get registerEndpoint() {
+      return endpointFor(registerPath);
+    },
     invoicePath,
     registerPath,
     discoveryPath,
+    resolveTarget,
 
     async health() {
       const { baseUrl } = await resolveTarget();
@@ -193,6 +209,7 @@ export function createWealthOsFinanceClient(options = {}) {
       }
       const body = await readJsonSafe(response);
       if (!response.ok) throw mapHttpFailure(response.status, body);
+      markReachable(baseUrl);
       return body;
     },
 

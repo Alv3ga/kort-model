@@ -210,7 +210,12 @@ html.reduce-motion-manual *::after {
 }
 
 .avatar.original-active .avatar-sprite {
-  opacity: 0;
+  opacity: 1;
+}
+
+.app.kort-original-render .kort-avatar-embed,
+.avatar.original-active .kort-avatar-embed {
+  visibility: hidden;
 }
 
 .state-conversacion .avatar-sprite {

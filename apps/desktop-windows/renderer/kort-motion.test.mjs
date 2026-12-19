@@ -8,6 +8,7 @@ test('All eight existing companion states have a visual contract',()=>{
  assert.equal(Object.keys(MOTIONS).length,8);
  for(const [state,m] of Object.entries(MOTIONS)){assert.equal(motionState(state),state);assert(m.frames>0&&m.interval>0)}
  assert.equal(motionState('notificacion'),'respuesta');assert.equal(motionState('retirada'),'regreso');assert.equal(motionState('../../file'),'reposo');
+ assert.equal(motionState('ejecucion'),'pensamiento');assert.notEqual(motionState('ejecucion'),'reposo');
 });
 test('Appearance and return terminate; idle loops; reduced motion uses deterministic frame',()=>{
  assert.equal(frameAt(MOTIONS.aparicion,0),0);assert.equal(frameAt(MOTIONS.aparicion,3000),55);
