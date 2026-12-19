@@ -4,12 +4,11 @@ import { cloneFixtureTree, SYNTHETIC_UIA_FIXTURE } from "./uia-fixture.mjs";
 
 export const UIA_SOURCE = "windows_screen_uia";
 
-const POWERSHELL_UIA_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-$root = [System.Windows.Automation.AutomationElement]::RootElement
-$focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+function psQuote(value) {
+  return `'${String(value ?? "").replace(/'/g, "''")}'`;
+}
+
+const POWERSHELL_FOCUSED_WINDOW_SELECT = `$focused = [System.Windows.Automation.AutomationElement]::FocusedElement
 $window = $focused
 $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
 while ($window -ne $null) {
@@ -17,7 +16,37 @@ while ($window -ne $null) {
   if ($parent -eq $null -or $parent -eq $root) { break }
   $window = $parent
 }
-if ($window -eq $null) { $window = $focused }
+if ($window -eq $null) { $window = $focused }`;
+
+function selectWindowByTitle(targetWindowTitle) {
+  const focusedFallback = POWERSHELL_FOCUSED_WINDOW_SELECT.split("\n")
+    .map((line) => `  ${line}`)
+    .join("\n");
+  return `$targetTitle = ${psQuote(targetWindowTitle)}
+$window = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $targetTitle)))
+if ($window -eq $null) {
+${focusedFallback}
+} else {
+  $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+}`;
+}
+
+/**
+ * Script PowerShell del lector UIA. Sin targetWindowTitle usa FocusedElement.
+ * Con targetWindowTitle busca primero esa ventana de nivel superior.
+ */
+export function buildNativeUiaReadTreeScript(options = {}) {
+  const targetWindowTitle =
+    typeof options.targetWindowTitle === "string" ? options.targetWindowTitle.trim() : "";
+  const windowSelect = targetWindowTitle
+    ? selectWindowByTitle(targetWindowTitle)
+    : POWERSHELL_FOCUSED_WINDOW_SELECT;
+  return `
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$root = [System.Windows.Automation.AutomationElement]::RootElement
+${windowSelect}
 function Get-ProcName([int]$targetPid) {
   try { return (Get-Process -Id $targetPid -ErrorAction Stop).ProcessName } catch { return '' }
 }
@@ -55,6 +84,9 @@ Walk $window 0
   nodes = $nodes
 } | ConvertTo-Json -Compress -Depth 6
 `.trim();
+}
+
+const POWERSHELL_UIA_SCRIPT = buildNativeUiaReadTreeScript();
 
 function asText(value) {
   if (value == null) return "";
@@ -155,7 +187,14 @@ async function readNativeWindowsTree(options = {}) {
   const timeoutMs = options.timeoutMs ?? 8_000;
   const child = spawnImpl(
     "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", POWERSHELL_UIA_SCRIPT],
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-Command",
+      buildNativeUiaReadTreeScript(options),
+    ],
     { windowsHide: true },
   );
   const result = await collectStdout(child, timeoutMs);
@@ -226,4 +265,4 @@ export function createUiaReader(options = {}) {
   };
 }
 
-export { SYNTHETIC_UIA_FIXTURE, POWERSHELL_UIA_SCRIPT };
+export { SYNTHETIC_UIA_FIXTURE, POWERSHELL_UIA_SCRIPT, readNativeWindowsTree };

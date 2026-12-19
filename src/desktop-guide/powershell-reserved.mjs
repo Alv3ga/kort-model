@@ -1,4 +1,4 @@
-import { POWERSHELL_UIA_SCRIPT } from "./uia-reader.mjs";
+import { POWERSHELL_UIA_SCRIPT, buildNativeUiaReadTreeScript } from "./uia-reader.mjs";
 import {
   SYNTHETIC_WINDOW_PS,
   buildNativeUiaInvokeScript,
@@ -19,6 +19,10 @@ export const POWERSHELL_RESERVED_VARIABLES = Object.freeze([
 export function listDesktopGuidePowerShellScripts() {
   return [
     { id: "uia-reader", script: POWERSHELL_UIA_SCRIPT },
+    {
+      id: "uia-reader-target-window",
+      script: buildNativeUiaReadTreeScript({ targetWindowTitle: "Kort prueba sintética" }),
+    },
     { id: "uia-read-value", script: buildNativeUiaReadValueScript("kort-synth-input") },
     { id: "uia-set-value", script: buildNativeUiaSetValueScript("kort-synth-input", "sintetico-ok") },
     { id: "uia-invoke", script: buildNativeUiaInvokeScript("kort-synth-apply") },

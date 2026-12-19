@@ -48,6 +48,15 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+const SYNTHETIC_WINDOW_TITLE = "Kort prueba sintética";
+
+function physicalReaderOptions(mode) {
+  if (mode === "physical" && process.platform === "win32") {
+    return { mode: "native", targetWindowTitle: SYNTHETIC_WINDOW_TITLE };
+  }
+  return { mode: "fixture" };
+}
+
 function startSyntheticWindow() {
   return spawn(
     "powershell.exe",
@@ -80,9 +89,7 @@ function stopSyntheticWindow(child) {
 }
 
 async function case1GuideReadOnly(mode) {
-  const reader = createUiaReader({
-    mode: mode === "physical" && process.platform === "win32" ? "native" : "fixture",
-  });
+  const reader = createUiaReader(physicalReaderOptions(mode));
   const overlay = createAnnotationOverlay({ ttlMs: 5_000 });
   const stop = createGuideStopController({ overlay });
   const tree = await reader.readTree();
@@ -120,9 +127,7 @@ async function case1GuideReadOnly(mode) {
 }
 
 async function case2AuthorizedTask(mode) {
-  const reader = createUiaReader({
-    mode: mode === "physical" && process.platform === "win32" ? "native" : "fixture",
-  });
+  const reader = createUiaReader(physicalReaderOptions(mode));
   const stop = createGuideStopController();
   const actor =
     mode === "physical" && process.platform === "win32"
@@ -292,7 +297,7 @@ async function main() {
   try {
     if (mode === "physical" && process.platform === "win32") {
       synthChild = startSyntheticWindow();
-      const reader = createUiaReader({ mode: "native" });
+      const reader = createUiaReader(physicalReaderOptions(mode));
       await waitForSyntheticInput(reader);
     }
     results.push(await case1GuideReadOnly(mode));

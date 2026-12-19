@@ -25,7 +25,10 @@ import {
   findReservedPowerShellBindings,
   listDesktopGuidePowerShellScripts,
 } from "../src/desktop-guide/powershell-reserved.mjs";
-import { POWERSHELL_UIA_SCRIPT } from "../src/desktop-guide/uia-reader.mjs";
+import {
+  POWERSHELL_UIA_SCRIPT,
+  buildNativeUiaReadTreeScript,
+} from "../src/desktop-guide/uia-reader.mjs";
 import { SYNTHETIC_WINDOW_PS } from "../src/desktop-guide/native-uia-actor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -206,4 +209,63 @@ test("ventana sintética WPF publica AutomationId y el modo físico la arranca y
   assert.match(physical, /finally/);
   assert.match(physical, /synthChild\.kill\(\)|child\.kill\(\)/);
   assert.match(physical, /"-STA"/);
+  assert.match(physical, /targetWindowTitle: SYNTHETIC_WINDOW_TITLE/);
+  assert.match(physical, /Kort prueba sintética/);
+});
+
+test("script UIA nativo busca targetWindowTitle antes de FocusedElement", async () => {
+  const titled = buildNativeUiaReadTreeScript({ targetWindowTitle: "Kort prueba sintética" });
+  assert.match(titled, /\$targetTitle = 'Kort prueba sintética'/);
+  assert.match(
+    titled,
+    /\$root\.FindFirst\(\[System\.Windows\.Automation\.TreeScope\]::Children, \(New-Object System\.Windows\.Automation\.PropertyCondition\(\[System\.Windows\.Automation\.AutomationElement\]::NameProperty, \$targetTitle\)\)\)/,
+  );
+  const findAt = titled.indexOf("$root.FindFirst");
+  const focusedAt = titled.indexOf("FocusedElement");
+  assert.equal(findAt >= 0 && focusedAt > findAt, true);
+  assert.match(titled, /if \(\$window -eq \$null\) \{/);
+  assert.deepEqual(findReservedPowerShellBindings(titled), []);
+
+  const fallback = buildNativeUiaReadTreeScript();
+  assert.equal(fallback, POWERSHELL_UIA_SCRIPT);
+  assert.equal(fallback.includes("$targetTitle"), false);
+  assert.equal(fallback.includes("FindFirst"), false);
+  assert.match(fallback, /FocusedElement/);
+
+  let captured = "";
+  const spawnImpl = (_command, args) => {
+    captured = args.at(-1);
+    return {
+      stdout: {
+        on(event, cb) {
+          if (event === "data") {
+            queueMicrotask(() =>
+              cb(
+                Buffer.from(
+                  JSON.stringify({
+                    processName: "KortSynthTest",
+                    windowTitle: "Kort prueba sintética",
+                    dpiScale: 1,
+                    nodes: [],
+                  }),
+                ),
+              ),
+            );
+          }
+        },
+      },
+      stderr: { on() {} },
+      on(event, cb) {
+        if (event === "close") queueMicrotask(() => cb(0));
+      },
+    };
+  };
+  const reader = createUiaReader({
+    mode: "native",
+    platform: "win32",
+    spawnImpl,
+    targetWindowTitle: "Kort prueba sintética",
+  });
+  await reader.readTree();
+  assert.equal(captured, titled);
 });
