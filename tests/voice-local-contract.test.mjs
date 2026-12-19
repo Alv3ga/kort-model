@@ -230,7 +230,8 @@ test("pipeline multimodal lee documentos locales y verifica imágenes sin OCR", 
   assert.equal(caps.documents.ragAllowlist, true);
   assert.equal(caps.images.ocr, false);
   assert.equal(caps.images.desktopDropReadsContent, false);
-  assert.equal(caps.voiceLegacy.bargeIn, false);
+  assert.equal(caps.voiceLegacy.bargeIn, true);
+  assert.equal(caps.voiceLocal.localOnly, true);
 
   const root = await mkdtemp(path.join(tmpdir(), "kort-voice-mm-"));
   const txt = path.join(root, "nota.txt");

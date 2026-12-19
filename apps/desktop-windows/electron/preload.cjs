@@ -18,6 +18,20 @@ contextBridge.exposeInMainWorld("kortDesktop", {
   receiveDocument: (meta) => ipcRenderer.invoke("kort:receiveDocument", meta),
   voicePushStart: () => ipcRenderer.invoke("kort:voicePushStart"),
   voicePushEnd: (audio) => ipcRenderer.invoke("kort:voicePushEnd", { audio: audio ? Array.from(audio) : [] }),
+  voicePushCancel: () => ipcRenderer.invoke("kort:voicePushCancel"),
+  voiceBargeIn: () => ipcRenderer.invoke("kort:voiceBargeIn"),
+  reportMicState: (payload) => ipcRenderer.send("kort:micState", payload ?? { micActive: false }),
+  noteEscape: () => ipcRenderer.send("kort:escape"),
+  onMicRelease: (handler) => {
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on("kort:mic-release", listener);
+    return () => ipcRenderer.removeListener("kort:mic-release", listener);
+  },
+  onGuideStop: (handler) => {
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on("kort:guide-stop", listener);
+    return () => ipcRenderer.removeListener("kort:guide-stop", listener);
+  },
   onViewUpdate: (handler) => {
     const listener = (_event, payload) => handler(payload);
     ipcRenderer.on("kort:view", listener);

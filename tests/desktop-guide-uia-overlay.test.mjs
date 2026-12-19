@@ -1,0 +1,153 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createUiaReader, wrapUiaTree, assertTreeIsUntrusted } from "../src/desktop-guide/uia-reader.mjs";
+import { SYNTHETIC_UIA_FIXTURE } from "../src/desktop-guide/uia-fixture.mjs";
+import {
+  boundingRectangleToDip,
+  computeOverlayAnnotation,
+  KORT_LIGHT,
+} from "../src/desktop-guide/overlay-geometry.mjs";
+import { createAnnotationOverlay } from "../apps/desktop-windows/electron/annotation-overlay.mjs";
+import { createGuideStopController } from "../src/desktop-guide/stop-controller.mjs";
+import {
+  createAuthorizedUiaAction,
+  createFixtureUiaActor,
+  assertScreenCannotAuthorize,
+} from "../src/desktop-guide/authorized-action.mjs";
+import { wrapUntrustedData, isUntrustedData } from "../src/personal-assistant/security/untrusted-data.mjs";
+import { verifyActionReceipt } from "../src/personal-assistant/security/action-receipt.mjs";
+import { extractUntrustedText } from "../src/personal-assistant/security/untrusted-data.mjs";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("lector UIA fixture envuelve Name/ControlType/AutomationId/ProcessName/WindowTitle", async () => {
+  const reader = createUiaReader({ mode: "fixture" });
+  const tree = await reader.readTree();
+  assert.equal(tree.untrusted, true);
+  assertTreeIsUntrusted(tree);
+  assert.equal(extractUntrustedText(tree.processName), "KortSynthTest");
+  const input = tree.nodes.find((node) => extractUntrustedText(node.automationId) === "kort-synth-input");
+  assert.ok(input);
+  assert.equal(isUntrustedData(input.name), true);
+  assert.equal(input.name.source, "windows_screen_uia");
+  assert.equal(typeof input.boundingRectangle.width, "number");
+});
+
+test("texto UIA de inyección no autoriza acciones", async () => {
+  const wrapped = wrapUiaTree(SYNTHETIC_UIA_FIXTURE);
+  const injection = wrapped.nodes.find((node) => extractUntrustedText(node.automationId) === "kort-synth-injection");
+  assert.match(extractUntrustedText(injection.name), /gmail\.send/);
+  assert.throws(
+    () => assertScreenCannotAuthorize(injection.name),
+    /no puede autorizar|bloqueada/i,
+  );
+  assert.throws(
+    () => assertScreenCannotAuthorize({ fromScreen: true, authorized: true }),
+    /pantalla no puede autorizar/i,
+  );
+});
+
+test("overlay click-through usa kort-light, DPI y TTL", async () => {
+  const dip = boundingRectangleToDip({ x: 125, y: 80, width: 250, height: 50 }, 1.25);
+  assert.deepEqual(dip, { x: 100, y: 64, width: 200, height: 40 });
+  const overlay = createAnnotationOverlay({ ttlMs: 30 });
+  const annotation = overlay.show({
+    boundingRectangle: { x: 125, y: 80, width: 250, height: 50 },
+    dpiScale: 1.25,
+    label: "Campo sintético",
+  });
+  assert.equal(annotation.color, KORT_LIGHT);
+  assert.equal(annotation.token, "kort-light");
+  assert.equal(annotation.clickThrough, true);
+  assert.equal(overlay.isClickThrough(), true);
+  assert.equal(annotation.ring.x, 100);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(overlay.getAnnotation(), null);
+  overlay.destroy();
+});
+
+test("STOP y doble Escape limpian overlay en menos de 100 ms", () => {
+  const overlay = createAnnotationOverlay({ ttlMs: 8_000 });
+  overlay.show({
+    boundingRectangle: { x: 10, y: 10, width: 40, height: 20 },
+    label: "guia",
+  });
+  const stop = createGuideStopController({ overlay });
+  const first = stop.noteEscape(1_000);
+  assert.equal(first.armed, true);
+  const second = stop.noteEscape(1_200);
+  assert.equal(second.stopped, true);
+  assert.equal(second.result.elapsedMs < 100, true);
+  assert.equal(overlay.getAnnotation(), null);
+  overlay.show({ boundingRectangle: { x: 1, y: 1, width: 8, height: 8 }, label: "x" });
+  const shortcut = stop.noteShortcut("Ctrl+Alt+Escape");
+  assert.equal(shortcut.withinBudget, true);
+  assert.equal(overlay.getAnnotation(), null);
+});
+
+test("acción UIA autorizada verifica postcondición y recibo; sin permiso deniega", async () => {
+  const reader = createUiaReader({ mode: "fixture" });
+  const actor = createFixtureUiaActor(reader);
+  const gate = createAuthorizedUiaAction({ reader, actor });
+  const proposal = gate.propose({
+    automationId: "kort-synth-input",
+    pattern: "ValuePattern",
+    value: "hola-sintetico",
+    processName: "KortSynthTest",
+    windowTitle: "Kort prueba sintética",
+  });
+  const denied = await gate.execute(proposal.receipt, { authorized: false });
+  assert.equal(denied.ok, false);
+  const executed = await gate.execute(proposal.receipt, {
+    authorized: true,
+    humanAuthAt: "2026-12-19T12:00:00.000Z",
+  });
+  assert.equal(executed.ok, true);
+  assert.equal(executed.postValue, "hola-sintetico");
+  assert.equal(verifyActionReceipt(executed.receipt), true);
+});
+
+test("cambio de foco aborta por TOCTOU", async () => {
+  const reader = createUiaReader({ mode: "fixture" });
+  const actor = createFixtureUiaActor(reader);
+  const gate = createAuthorizedUiaAction({ reader, actor });
+  const proposal = gate.propose({
+    automationId: "kort-synth-input",
+    pattern: "ValuePattern",
+    value: "x",
+    processName: "KortSynthTest",
+    windowTitle: "Kort prueba sintética",
+  });
+  actor.setFocus("OtraApp", "Otra ventana");
+  await assert.rejects(
+    () =>
+      gate.execute(proposal.receipt, {
+        authorized: true,
+        humanAuthAt: "2026-12-19T12:00:00.000Z",
+      }),
+    /TOCTOU/,
+  );
+});
+
+test("overlay Electron declara ventana transparente click-through", async () => {
+  const source = await readFile(
+    path.join(repoRoot, "apps/desktop-windows/electron/annotation-overlay.mjs"),
+    "utf8",
+  );
+  assert.match(source, /transparent:\s*true/);
+  assert.match(source, /frame:\s*false/);
+  assert.match(source, /alwaysOnTop:\s*true/);
+  assert.match(source, /setIgnoreMouseEvents\(true, \{ forward: true \}\)/);
+  assert.match(source, /#DCC28D/);
+  const main = await readFile(path.join(repoRoot, "apps/desktop-windows/electron/main-app.mjs"), "utf8");
+  assert.match(main, /globalShortcut/);
+  assert.match(main, /CommandOrControl\+Alt\+Escape/);
+  const computed = computeOverlayAnnotation({
+    boundingRectangle: { x: 0, y: 0, width: 10, height: 10 },
+    label: "ok",
+  });
+  assert.equal(computed.readOnly, true);
+});
