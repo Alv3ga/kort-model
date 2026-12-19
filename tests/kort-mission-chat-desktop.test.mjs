@@ -206,7 +206,8 @@ test("[UNIT/MOCK] flujo conversacional completo Desktop -> Loopback -> Kort -> F
     for (let i = 0; i < 40; i += 1) {
       await controller.pollMissionUpdates();
       finalView = controller.getView();
-      if (finalView.mission?.state === MISSION_STATE.COMPLETED) break;
+      const founderMemories = memory.list({ namespace: "founder" });
+      if (finalView.mission?.state === MISSION_STATE.COMPLETED && founderMemories.length === 1) break;
       await new Promise((r) => setTimeout(r, 25));
     }
 
