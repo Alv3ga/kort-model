@@ -16,7 +16,8 @@ Este documento no sustituye a las verificaciones de PR #34, #35, #36, #37 ni #38
 | Consolidación desktop #34+#36 | **#37** `cursor/kort-desktop-consolidacion-34-36-d50d` | Shell Electron endurecido (`sandbox: true`, `assertTrustedIpcSender`, `kort-asset://`, sin `../../../src/` en runtime empaquetado) |
 | Director Kort → Founder + finanzas Kortia | **#38** `cursor/kort-director-founder-kortia-v1-4aaa` | `director-bridge`, `kortia-finance-bridge`, `GET /director/estado`, `POST /kortia/factura` |
 | **Integrada ejecutable (este PR)** | `cursor/kort-integrada-ejecutable-37-38` | #37 + #38 en una sola rama lista para Acer |
-| Reconciliación fiscal WealthOs | PR **#129** / **#130** (repos WealthOs, no mergeados aquí) | Contraste futuro de IRPF/liquidez con `TaxCoreEngine` / `MonthlyFinancialTruth`; Kortia v1 es ledger local determinista |
+| Reconciliación fiscal WealthOs | PR **#129** / **#130** (repos WealthOs, no mergeados aquí) | Kort delega en `KORT_WEALTHOS_URL` (loopback); ver también `acer-guia-rapida-v2.md` |
+| Guía rápida Acer V2 (PNG + WealthOs) | Rama hija `cursor/kort-integrada-v2-assets-wealthos-dae0` | `docs/verificacion/acer-guia-rapida-v2.md` |
 
 ## Checkout y arranque en Acer (Windows 11)
 

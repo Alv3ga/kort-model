@@ -1,5 +1,6 @@
 import { registerKortAvatarElement } from "./kort-identity/kort-avatar-element.mjs";
 import { normalizeToCanonical } from "./kort-identity/states.mjs";
+import { attachKortMotion } from "./kort-motion.mjs";
 
 registerKortAvatarElement("kort-avatar");
 
@@ -68,6 +69,8 @@ let sendInFlight = false;
 let currentPendingMissionId = null;
 let lastSpriteId = "";
 let shellBound = false;
+/** @type {ReturnType<typeof attachKortMotion> | null} */
+let kortMotion = null;
 
 export function spritePathFromView(view, spriteId) {
   const fromOriginal = view?.avatar?.sprites?.[spriteId]?.fileUrl;
@@ -104,20 +107,26 @@ function applyAvatarVisual(view) {
   if (!avatarEl || !avatarSpriteEl || !avatarTagEl || !appEl) return;
   const spriteId = view.avatarSpriteId ?? "sprite_reposo";
   const spriteUrl = spritePathFromView(view, spriteId);
-  if (spriteUrl && spriteId !== lastSpriteId) {
-    avatarSpriteEl.src = spriteUrl;
-    lastSpriteId = spriteId;
-  }
-  avatarSpriteEl.classList.remove("hidden");
-  applyKortAvatar(view, spriteUrl);
-
-  if (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial") {
-    avatarEl.classList.add("original-active");
-    avatarTagEl.textContent = view.avatar.tier === "original_complete" ? "ORIGINAL" : "ORIGINAL*";
+  const useMotionLayer =
+    kortMotion &&
+    (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial");
+  if (useMotionLayer) {
+    kortMotion.apply(view);
   } else {
-    avatarEl.classList.remove("original-active");
-    avatarTagEl.textContent = "COMPANION V1";
+    if (spriteUrl && spriteId !== lastSpriteId) {
+      avatarSpriteEl.src = spriteUrl;
+      lastSpriteId = spriteId;
+    }
+    avatarSpriteEl.classList.remove("hidden");
+    if (view.avatar?.tier === "original_complete" || view.avatar?.tier === "original_partial") {
+      avatarEl.classList.add("original-active");
+      avatarTagEl.textContent = view.avatar.tier === "original_complete" ? "ORIGINAL" : "ORIGINAL*";
+    } else {
+      avatarEl.classList.remove("original-active");
+      avatarTagEl.textContent = "COMPANION V1";
+    }
   }
+  applyKortAvatar(view, spriteUrl);
 
   const showCasita =
     view.state === "aparicion" ||
@@ -127,7 +136,10 @@ function applyAvatarVisual(view) {
   appEl.classList.toggle("at-home", Boolean(view.atHome));
   appEl.classList.toggle("casita-visible", showCasita);
 
-  const casitaPath = view.avatar?.casita?.rendererPath ?? view.avatar?.companionV1?.casita?.rendererPath;
+  const casitaPath =
+    view.avatar?.casita?.fileUrl ??
+    view.avatar?.casita?.rendererPath ??
+    view.avatar?.companionV1?.casita?.rendererPath;
   const casitaImg = casitaEl?.querySelector(".casita-art");
   if (casitaImg && casitaPath && casitaImg.getAttribute("src") !== casitaPath) {
     casitaImg.setAttribute("src", casitaPath);
@@ -282,6 +294,15 @@ export function bindDesktopShell() {
   silentEl = document.getElementById("silent-toggle");
   if (!appEl) return false;
   shellBound = true;
+
+  if (avatarSpriteEl && avatarEl && avatarTagEl) {
+    kortMotion = attachKortMotion({
+      app: appEl,
+      avatar: avatarEl,
+      img: avatarSpriteEl,
+      tag: avatarTagEl,
+    });
+  }
 
   if (window.kortDesktop) {
     window.kortDesktop.onViewUpdate(applyView);

@@ -22,6 +22,7 @@ import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 import { createKortDirectorBridge } from "../src/mission/director-bridge.mjs";
 import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
+import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-contract.mjs";
 import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -114,7 +115,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     repoName: "Alv3ga/kort-model"
   });
   const kortiaFinance = await createKortiaFinanceBridge({
-    dataDir: path.join(home, "kortia-finance")
+    dataDir: path.join(home, "kortia-finance"),
+    env: process.env
   });
   let deliveredObserver = null;
   const loadFounder = () => {
@@ -200,15 +202,44 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           });
           return { contexto: context, pendiente: pending };
         },
+        previewKortiaInvoice: async (payload = {}) => {
+          const invoice = payload.factura ?? payload.invoice ?? payload;
+          try {
+            const preview = await kortiaFinance.previewInvoice(invoice);
+            return {
+              ok: true,
+              operacion: "compute",
+              persisted: null,
+              texto: preview.explanation,
+              kortia: {
+                sourceId: preview.sourceId,
+                invoiceId: preview.invoiceId,
+                deltas: preview.deltas,
+                trace: preview.trace,
+                registration: preview.registration,
+                operation: preview.operation
+              }
+            };
+          } catch (error) {
+            error.status = httpStatusForWealthOsError(error);
+            throw error;
+          }
+        },
         incorporateKortiaInvoice: async (payload = {}) => {
           const invoice = payload.factura ?? payload.invoice ?? payload;
-          const incorporated = await kortiaFinance.incorporateInvoice(invoice);
-          return {
-            ok: true,
-            texto: incorporated.explanation,
-            kortia: incorporated.kortiaPayload,
-            reciboFacturaSha256: incorporated.receipt.receiptSha256
-          };
+          try {
+            const incorporated = await kortiaFinance.incorporateInvoice(invoice);
+            return {
+              ok: true,
+              texto: incorporated.explanation,
+              kortia: incorporated.kortiaPayload,
+              reciboFacturaSha256: incorporated.receipt.receiptSha256,
+              registration: incorporated.registration ?? incorporated.receipt.registration ?? null
+            };
+          } catch (error) {
+            error.status = httpStatusForWealthOsError(error);
+            throw error;
+          }
         },
         turn: async (text, options = {}) => {
           const language = resolveLanguage(options.language ?? options.idioma ?? "es");
@@ -234,6 +265,14 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     const address = server.address();
     console.log(`Conversación local en http://127.0.0.1:${address.port}`);
     console.log("Credencial local preparada en el perfil. El valor no se muestra.");
+    if (!kortiaFinance.wealthOsConfigured) {
+      console.log(
+        "Aviso: WealthOs no descubierto (KORT_WEALTHOS_URL o %TEMP%/wealthos-kortia-bridge.json) — POST /kortia/factura responderá WEALTHOS_UNAVAILABLE (fail-closed)."
+      );
+    } else {
+      console.log(`Puente WealthOs cálculo: ${kortiaFinance.wealthOsPreviewEndpoint}`);
+      console.log(`Puente WealthOs registro: ${kortiaFinance.wealthOsRegisterEndpoint}`);
+    }
     return;
   }
 

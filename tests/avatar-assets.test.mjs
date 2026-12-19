@@ -6,12 +6,12 @@ import {
   ORIGINAL_ASSETS_DIR,
 } from "../apps/desktop-windows/lib/avatar-assets.mjs";
 
-test("adaptador avatar: sin sprites originales → fallback provisional trazable", async () => {
+test("adaptador avatar: PNG originales vía kort-asset con fallback trazable", async () => {
   const bundle = await resolveAvatarAssetBundle();
   assert.equal(bundle.visualIdentityStatus, "PENDING_HUMAN_APPROVAL");
-  assert.equal(bundle.tier, "provisional_fallback");
+  assert.equal(bundle.tier, "original_complete");
   assert.ok(bundle.avatarAssetTrace.length >= 1);
-  assert.ok(bundle.avatarAssetTrace.some((t) => t.kind === "original_missing"));
+  assert.ok(bundle.sprites.sprite_reposo?.fileUrl?.startsWith("kort-asset://"));
   assert.equal(spriteIdForCompanionState("regreso"), "sprite_retirada_sheet");
 });
 

@@ -25,6 +25,8 @@ import {
 } from "../src/mission/index.mjs";
 import { createKortLoopbackClient } from "../apps/desktop-windows/lib/kort-loopback-client.mjs";
 import { createCompanionController } from "../apps/desktop-windows/lib/companion-controller.mjs";
+import { createKortiaBridgeWithWealthOsStub } from "./helpers/wealthos-bridge-fixture.mjs";
+import { startWealthOsStubServer } from "../src/mission/wealthos-stub-server.mjs";
 
 const execFileAsync = promisify(execFileCb);
 
@@ -283,8 +285,11 @@ test("integrada ejecutable: director con repo git real, fail-closed y persistenc
     repoRoot,
     repoName: "Alv3ga/kort-model"
   });
+  const wealthOsStub = await startWealthOsStubServer();
   const kortiaFinance1 = await createKortiaFinanceBridge({
-    dataDir: path.join(dataHome, "kortia-finance")
+    dataDir: path.join(dataHome, "kortia-finance"),
+    wealthOsUrl: wealthOsStub.baseUrl,
+    wealthOsCredential: wealthOsStub.token
   });
 
   const assessed = await directorBridge1.assessAndPropose({
@@ -350,7 +355,9 @@ test("integrada ejecutable: director con repo git real, fail-closed y persistenc
     repoName: "Alv3ga/kort-model"
   });
   const kortiaFinance2 = await createKortiaFinanceBridge({
-    dataDir: path.join(dataHome, "kortia-finance")
+    dataDir: path.join(dataHome, "kortia-finance"),
+    wealthOsUrl: wealthOsStub.baseUrl,
+    wealthOsCredential: wealthOsStub.token
   });
 
   const completed = await directorBridge2.continueAfterApproval({
@@ -413,6 +420,7 @@ test("integrada ejecutable: director con repo git real, fail-closed y persistenc
   missionRuntime2.close();
   await memory2.close();
   await session2.close();
+  await wealthOsStub.close();
 });
 
 test("integrada ejecutable: Desktop loopback, #mission-approve y director/kortia coexisten", async () => {
@@ -447,8 +455,11 @@ test("integrada ejecutable: Desktop loopback, #mission-approve y director/kortia
     repoRoot,
     repoName: "Alv3ga/kort-model"
   });
+  const wealthOsStubDesktop = await startWealthOsStubServer();
   const kortiaFinance = await createKortiaFinanceBridge({
-    dataDir: path.join(dataHome, "kortia-finance")
+    dataDir: path.join(dataHome, "kortia-finance"),
+    wealthOsUrl: wealthOsStubDesktop.baseUrl,
+    wealthOsCredential: wealthOsStubDesktop.token
   });
 
   const stack = await startKortStack({
@@ -519,5 +530,6 @@ test("integrada ejecutable: Desktop loopback, #mission-approve y director/kortia
     missionRuntime.close();
     await memory.close();
     await session.close();
+    await wealthOsStubDesktop.close();
   }
 });

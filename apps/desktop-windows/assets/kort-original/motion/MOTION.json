@@ -1,0 +1,56 @@
+{
+  "source_sha256": "2f4c17a3cc2abdb76c3fa55b0c555e6f3f19925ca384375a99c3d845634e1a6c",
+  "frame_width": 96,
+  "frame_height": 110,
+  "house_composited": true,
+  "states": {
+    "reposo": {
+      "file": "motion/reposo.png",
+      "frames": 8,
+      "interval_ms": 300,
+      "loop": true
+    },
+    "aparicion": {
+      "file": "motion/aparicion.png",
+      "frames": 56,
+      "interval_ms": 30,
+      "loop": false
+    },
+    "curiosidad": {
+      "file": "motion/curiosidad.png",
+      "frames": 8,
+      "interval_ms": 130,
+      "loop": true
+    },
+    "escucha": {
+      "file": "motion/escucha.png",
+      "frames": 4,
+      "interval_ms": 420,
+      "loop": true
+    },
+    "pensamiento": {
+      "file": "motion/pensamiento.png",
+      "frames": 6,
+      "interval_ms": 270,
+      "loop": true
+    },
+    "respuesta": {
+      "file": "motion/respuesta.png",
+      "frames": 8,
+      "interval_ms": 150,
+      "loop": true
+    },
+    "recepcion_documento": {
+      "file": "motion/recepcion_documento.png",
+      "frames": 7,
+      "interval_ms": 135,
+      "loop": false
+    },
+    "regreso": {
+      "file": "motion/regreso.png",
+      "frames": 56,
+      "interval_ms": 26,
+      "loop": false
+    }
+  }
+}

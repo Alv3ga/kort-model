@@ -64,7 +64,10 @@ test("companion v1 SVG enlazado y pendiente de aprobación humana", async () => 
   assert.ok(bundle.sprites.sprite_reposo?.rendererPath);
   const avatarBundle = await resolveAvatarAssetBundle();
   assert.equal(avatarBundle.visualIdentityStatus, "PENDING_HUMAN_APPROVAL");
-  assert.equal(avatarBundle.tier, "provisional_fallback");
+  assert.ok(
+    avatarBundle.tier === "original_complete" || avatarBundle.tier === "original_partial",
+    `se esperaban PNG originales, obtuvo ${avatarBundle.tier}`
+  );
   assert.ok(avatarBundle.companionV1?.complete);
 });
 

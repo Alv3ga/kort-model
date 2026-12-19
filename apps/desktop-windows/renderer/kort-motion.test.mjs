@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {MOTIONS,motionState,frameAt,motionAssetUrl} from './kort-motion.mjs';
+import {access} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+test('All eight existing companion states have a visual contract',()=>{
+ assert.equal(Object.keys(MOTIONS).length,8);
+ for(const [state,m] of Object.entries(MOTIONS)){assert.equal(motionState(state),state);assert(m.frames>0&&m.interval>0)}
+ assert.equal(motionState('notificacion'),'respuesta');assert.equal(motionState('retirada'),'regreso');assert.equal(motionState('../../file'),'reposo');
+});
+test('Appearance and return terminate; idle loops; reduced motion uses deterministic frame',()=>{
+ assert.equal(frameAt(MOTIONS.aparicion,0),0);assert.equal(frameAt(MOTIONS.aparicion,3000),55);
+ assert.equal(frameAt(MOTIONS.regreso,4000),55);assert.equal(frameAt(MOTIONS.reposo,2400),0);
+ assert.equal(frameAt(MOTIONS.aparicion,0,true),55);assert.equal(frameAt(MOTIONS.escucha,3000,true),0);
+});
+test('motion sheets exist and fixture URLs stay relative without kortDesktop',async()=>{
+ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../assets/kort-original/motion');
+ for(const spec of Object.values(MOTIONS)){
+  await access(path.join(root,spec.file+'.png'));
+  assert.match(motionAssetUrl(spec.file),new RegExp('motion/'+spec.file+'\\.png$'));
+ }
+});

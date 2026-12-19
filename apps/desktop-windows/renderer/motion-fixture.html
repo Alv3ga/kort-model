@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Prueba aislada del renderer de Kort</title>
+<link rel="stylesheet" href="kort-motion.css">
+<style>body{background:#e5ebe0}#app{position:relative;width:360px;height:320px;background:#d6e0d4}#avatar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:96px;height:110px}.avatar-sprite{position:absolute}.hidden{display:none}.avatar-body{position:absolute;inset:10px;background:#83ad96}.avatar-tag{position:absolute;bottom:0}.original-active .avatar-body,.original-active .avatar-tag{opacity:0}.casita{position:absolute;bottom:4px;right:24px;width:72px;height:48px;background:#355748}</style>
+<div id="app" class="app"><div class="casita"></div><div id="avatar" class="avatar"><img id="avatar-sprite" class="avatar-sprite hidden"><div class="avatar-body"></div><span class="avatar-tag">PLACEHOLDER</span></div></div>
+<script type="module">
+import {attachKortMotion} from './kort-motion.mjs';
+const m=attachKortMotion({app:document.querySelector('#app'),avatar:document.querySelector('#avatar'),img:document.querySelector('#avatar-sprite'),tag:document.querySelector('.avatar-tag')});
+window.update=(state,tier='original_complete')=>m.apply({state,avatar:{tier}});
+window.update('reposo')
+</script>

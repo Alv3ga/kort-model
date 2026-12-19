@@ -1,149 +1,29 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { scanSensitiveData, sha256Json } from "./mission-contract.mjs";
+import { sha256Json } from "./mission-contract.mjs";
+import { validateInvoiceInput } from "./invoice-input.mjs";
+import {
+  createWealthOsFinanceClient,
+  resolveWealthOsConnection
+} from "./wealthos-finance-client.mjs";
+import {
+  WEALTHOS_INVOICE_CONFLICT,
+  WEALTHOS_UNAVAILABLE
+} from "./wealthos-invoice-contract.mjs";
 
 const LEDGER_SCHEMA = "kortia-finance-ledger-v1";
 const RECEIPT_SCHEMA = "kortia-invoice-receipt-v1";
 
-function canonicalize(value) {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map(canonicalize);
-  const sorted = {};
-  for (const key of Object.keys(value).sort()) {
-    sorted[key] = canonicalize(value[key]);
-  }
-  return sorted;
-}
-
-function assertIntCents(name, value) {
-  if (!Number.isInteger(value)) {
-    throw new Error(`${name} debe ser un entero en céntimos (fail-closed)`);
-  }
-}
-
-function assertBps(name, value) {
-  if (!Number.isInteger(value) || value < 0 || value > 10000) {
-    throw new Error(`${name} debe ser basis points entre 0 y 10000`);
-  }
-}
-
-export function validateInvoiceInput(input) {
-  if (!input || typeof input !== "object") {
-    throw new Error("Factura inválida: se esperaba objeto estructurado");
-  }
-  const baseImposableCents = input.baseImposableCents;
-  assertIntCents("baseImposableCents", baseImposableCents);
-  if (baseImposableCents < 0) throw new Error("baseImposableCents no puede ser negativa");
-
-  const vatRateBps =
-    typeof input.vatRateBps === "number" ? input.vatRateBps : 2100;
-  assertBps("vatRateBps", vatRateBps);
-
-  const irpfRetentionBps =
-    typeof input.irpfRetentionBps === "number" ? input.irpfRetentionBps : 0;
-  assertBps("irpfRetentionBps", irpfRetentionBps);
-
-  const category = String(input.category ?? "gasto_general").trim();
-  if (!category) throw new Error("La categoría de factura es obligatoria");
-
-  const deductible = input.deductible !== false;
-  const date = String(input.date ?? "").trim();
-  if (!date || !Number.isFinite(Date.parse(date))) {
-    throw new Error("La factura requiere fecha ISO válida (date)");
-  }
-  const currency = String(input.currency ?? "EUR").trim().toUpperCase();
-  if (currency !== "EUR") {
-    throw new Error("Solo EUR soportado en el puente determinista v1 (fail-closed)");
-  }
-  const documentSourceId = String(input.documentSourceId ?? input.sourceId ?? "").trim();
-  if (!documentSourceId) {
-    throw new Error("documentSourceId / sourceId obligatorio para trazabilidad");
-  }
-
-  const findings = scanSensitiveData(JSON.stringify(input));
-  if (findings.length > 0) {
-    const err = new Error(
-      `BLOQUEO_PRIVACIDAD: datos sensibles en factura (${findings.join(", ")})`
-    );
-    err.code = "SENSITIVE_DATA_LEAK_BLOCKED";
-    err.findings = findings;
-    throw err;
-  }
-
-  return {
-    baseImposableCents,
-    vatRateBps,
-    irpfRetentionBps,
-    category,
-    deductible,
-    date,
-    currency,
-    documentSourceId,
-    documentOrigin: String(input.documentOrigin ?? "usuario_estructurado").trim()
-  };
-}
+export { validateInvoiceInput } from "./invoice-input.mjs";
 
 /**
- * Cálculo 100 % determinista y auditable (sin LLM).
- * IRPF marginal es configurable y se etiqueta como estimación local, no WealthOs.
+ * @deprecated Kort no calcula impuestos localmente; usar WealthOs vía createKortiaFinanceBridge.
  */
-export function computeInvoiceImpact(invoice, config = {}) {
-  const normalized = validateInvoiceInput(invoice);
-  const marginalIrpfBps =
-    typeof config.marginalIrpfBps === "number" ? config.marginalIrpfBps : 3700;
-  assertBps("marginalIrpfBps", marginalIrpfBps);
-
-  const vatAmountCents = Math.round(
-    (normalized.baseImposableCents * normalized.vatRateBps) / 10000
+export function computeInvoiceImpact() {
+  throw new Error(
+    "computeInvoiceImpact eliminado: delegación obligatoria a WealthOs (KORT_WEALTHOS_URL loopback)."
   );
-  const grossCents = normalized.baseImposableCents + vatAmountCents;
-  const irpfRetentionCents = Math.round(
-    (normalized.baseImposableCents * normalized.irpfRetentionBps) / 10000
-  );
-  const netPaidCents = grossCents - irpfRetentionCents;
-
-  const deductibleExpenseCents = normalized.deductible ? normalized.baseImposableCents : 0;
-  const nonDeductibleExpenseCents = normalized.deductible ? 0 : normalized.baseImposableCents;
-
-  const vatSupportedCents = vatAmountCents;
-  const estimatedIrpfImpactCents = Math.round(
-    (deductibleExpenseCents * marginalIrpfBps) / 10000
-  );
-
-  const monthKey = normalized.date.slice(0, 7);
-
-  return {
-    schema: "kortia-invoice-impact-v1",
-    engine: "deterministic_local_v1",
-    wealthOsDelegationReady: true,
-    labels: {
-      irpf: "estimacion_determinista_marginal_local_no_wealthos",
-      iva: "iva_soportado_liquidacion_local",
-      liquidez: "caja_neta_inmediata"
-    },
-    monthKey,
-    expenses: {
-      deductibleExpenseCents,
-      nonDeductibleExpenseCents,
-      monthlyDeltaCents: deductibleExpenseCents + nonDeductibleExpenseCents
-    },
-    taxes: {
-      vatSupportedCents,
-      vatRateBps: normalized.vatRateBps,
-      irpfRetentionCents,
-      estimatedIrpfImpactCents,
-      marginalIrpfBps,
-      estimatedIrpfDisclaimer:
-        "Estimación IRPF determinista según tipo marginal configurable; contrastar con WealthOs TaxCoreEngine."
-    },
-    liquidity: {
-      immediateNetCashDeltaCents: -netPaidCents,
-      netPaidCents,
-      grossCents
-    },
-    invoice: normalized
-  };
 }
 
 function formatEuro(cents) {
@@ -154,15 +34,21 @@ function formatEuro(cents) {
   }).format(value);
 }
 
-export function formatInvoiceImpactExplanation(impact) {
+export function formatInvoiceImpactExplanation(impact, meta = {}) {
   const inv = impact.invoice;
-  return [
+  const engineLabel = meta.engineVersion ?? impact.engine ?? "wealthos";
+  const lines = [];
+  if (meta.explanation || impact.wealthOsExplanation) {
+    lines.push(meta.explanation || impact.wealthOsExplanation);
+  }
+  lines.push(
     `Factura incorporada (${inv.documentSourceId}) · ${inv.date} · ${inv.category}.`,
+    `Motor: ${engineLabel} (delegado WealthOs POST /api/kort/invoice-register, sin cálculo fiscal local en Kort).`,
     `Gastos: deducible ${formatEuro(impact.expenses.deductibleExpenseCents)} · no deducible ${formatEuro(impact.expenses.nonDeductibleExpenseCents)} · delta mensual ${formatEuro(impact.expenses.monthlyDeltaCents)}.`,
-    `Impuestos (determinista local): IVA soportado ${formatEuro(impact.taxes.vatSupportedCents)} (${impact.taxes.vatRateBps / 100} %) · retención IRPF ${formatEuro(impact.taxes.irpfRetentionCents)} · impacto IRPF estimado ${formatEuro(impact.taxes.estimatedIrpfImpactCents)} (${impact.taxes.marginalIrpfBps / 100} % marginal, ${impact.labels.irpf}).`,
-    `Liquidez: salida neta inmediata ${formatEuro(-impact.liquidity.immediateNetCashDeltaCents)} · bruto ${formatEuro(impact.liquidity.grossCents)}.`,
-    "Listo para sincronizar payload estructurado con la vista Kortia / WealthOs MonthlyFinancialTruth."
-  ].join("\n");
+    `Impuestos (WealthOs): IVA neto ${formatEuro(impact.taxes.vatSupportedCents)} · reserva IRPF ${formatEuro(impact.taxes.estimatedIrpfImpactCents)}.`,
+    `Liquidez: delta mensual ${formatEuro(impact.liquidity.immediateNetCashDeltaCents)} · bruto ${formatEuro(impact.liquidity.grossCents)}.`
+  );
+  return lines.join("\n");
 }
 
 async function atomicWriteJson(filePath, payload) {
@@ -189,10 +75,18 @@ async function readLedger(ledgerPath) {
   }
 }
 
-function buildReceipt(invoice, impact) {
+function buildReceipt(invoice, impact, meta) {
   const body = {
     schema: RECEIPT_SCHEMA,
-    sourceId: invoice.documentSourceId,
+    sourceId: meta.sourceId,
+    invoiceId: invoice.documentSourceId,
+    engineVersion: meta.engineVersion,
+    wealthOsEndpoint: meta.wealthOsEndpoint ?? null,
+    explanation: meta.explanation ?? null,
+    deltas: meta.deltas ?? impact.deltas ?? null,
+    trace: meta.trace ?? impact.trace ?? [],
+    registration: meta.registration ?? null,
+    persisted: meta.persisted ?? null,
     invoice,
     impact: {
       expenses: impact.expenses,
@@ -211,33 +105,138 @@ function buildReceipt(invoice, impact) {
 export async function createKortiaFinanceBridge(options = {}) {
   const dataDir = path.resolve(options.dataDir ?? ".");
   const ledgerPath = path.join(dataDir, "kortia-finance-ledger.json");
-  const marginalIrpfBps = options.marginalIrpfBps ?? 3700;
+  const connection = await resolveWealthOsConnection({
+    wealthOsUrl: options.wealthOsUrl,
+    credential: options.wealthOsCredential,
+    token: options.wealthOsToken,
+    env: options.env,
+    discoveryPath: options.discoveryPath
+  });
+  const wealthOs = createWealthOsFinanceClient({
+    wealthOsUrl: connection.url,
+    fetchImpl: options.fetchImpl,
+    credential: connection.token ?? options.wealthOsCredential,
+    env: options.env,
+    discoveryPath: options.discoveryPath,
+    invoicePath: options.invoicePath,
+    registerPath: options.registerPath,
+    profileId: options.profileId
+  });
+
+  function rethrowWealthOs(error) {
+    if (error?.code) {
+      const wrapped = new Error(error.message);
+      wrapped.code = error.code;
+      wrapped.httpStatus = error.httpStatus;
+      wrapped.remoteError = error.remoteError;
+      wrapped.conflictFields = error.conflictFields;
+      wrapped.invoiceId = error.invoiceId;
+      wrapped.retrySafe = error.retrySafe;
+      throw wrapped;
+    }
+    throw error;
+  }
 
   return {
     dataDir,
     ledgerPath,
+    wealthOsConfigured: wealthOs.configured,
+    wealthOsEndpoint: wealthOs.registerEndpoint ?? wealthOs.endpoint ?? null,
+    wealthOsPreviewEndpoint: wealthOs.previewEndpoint ?? null,
+    wealthOsRegisterEndpoint: wealthOs.registerEndpoint ?? null,
 
-    computeImpact(invoice) {
-      return computeInvoiceImpact(invoice, { marginalIrpfBps });
+    async health() {
+      try {
+        return await wealthOs.health();
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
+    },
+
+    async computeImpact(invoice) {
+      try {
+        const preview = await wealthOs.previewInvoiceImpact(invoice);
+        return preview.impact;
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
+    },
+
+    async previewInvoice(invoice) {
+      try {
+        return await wealthOs.previewInvoiceImpact(invoice);
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
     },
 
     async incorporateInvoice(invoice) {
-      const impact = computeInvoiceImpact(invoice, { marginalIrpfBps });
-      const receipt = buildReceipt(impact.invoice, impact);
+      let delegated;
+      try {
+        delegated = await wealthOs.registerInvoice(invoice);
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
+
+      const { impact, engineVersion, sourceId, explanation, deltas, trace, registration, persisted } =
+        delegated;
+
+      const receipt = buildReceipt(impact.invoice, impact, {
+        sourceId,
+        engineVersion,
+        explanation,
+        deltas,
+        trace,
+        registration,
+        persisted,
+        wealthOsEndpoint: wealthOs.registerEndpoint ?? wealthOs.endpoint
+      });
       const ledger = await readLedger(ledgerPath);
 
       const duplicate = ledger.entries.find((e) => e.sourceId === receipt.sourceId);
       if (duplicate) {
+        if (registration === "idempotent_replay") {
+          const monthProjection = ledger.monthTotals[duplicate.monthKey] ?? null;
+          return {
+            impact: duplicate.impact,
+            receipt: duplicate.receipt,
+            engineVersion: duplicate.engineVersion,
+            monthProjection,
+            registration: "idempotent_replay",
+            kortiaPayload: {
+              schema: "kortia-finance-update-v1",
+              sourceId: duplicate.sourceId,
+              engineVersion: duplicate.engineVersion,
+              receiptSha256: duplicate.receiptSha256,
+              monthKey: duplicate.monthKey,
+              expenses: duplicate.impact.expenses,
+              taxes: duplicate.impact.taxes,
+              liquidity: {
+                ...duplicate.impact.liquidity,
+                projectedMonthNetCashDeltaCents: monthProjection?.netCashDeltaCents ?? 0
+              },
+              monthTotals: monthProjection,
+              delegatedFrom: "wealthos",
+              registration: "idempotent_replay"
+            },
+            explanation: formatInvoiceImpactExplanation(duplicate.impact, {
+              engineVersion: duplicate.engineVersion,
+              explanation: duplicate.receipt?.explanation
+            })
+          };
+        }
         const err = new Error(
           `BLOQUEO_IDEMPOTENCIA: factura ya incorporada (${receipt.sourceId})`
         );
-        err.code = "DUPLICATE_INVOICE";
+        err.code = WEALTHOS_INVOICE_CONFLICT;
+        err.httpStatus = 409;
         err.existing = duplicate;
         throw err;
       }
 
       const entry = {
         sourceId: receipt.sourceId,
+        engineVersion,
         receiptSha256: receipt.receiptSha256,
         monthKey: impact.monthKey,
         impact,
@@ -263,13 +262,17 @@ export async function createKortiaFinanceBridge(options = {}) {
       await atomicWriteJson(ledgerPath, ledger);
 
       const monthProjection = { ...month };
+      const explanationMeta = { engineVersion };
       return {
         impact,
         receipt,
+        engineVersion,
         monthProjection,
+        registration: registration ?? "created",
         kortiaPayload: {
           schema: "kortia-finance-update-v1",
           sourceId: receipt.sourceId,
+          engineVersion,
           receiptSha256: receipt.receiptSha256,
           monthKey: impact.monthKey,
           expenses: impact.expenses,
@@ -278,9 +281,14 @@ export async function createKortiaFinanceBridge(options = {}) {
             ...impact.liquidity,
             projectedMonthNetCashDeltaCents: monthProjection.netCashDeltaCents
           },
-          monthTotals: monthProjection
+          monthTotals: monthProjection,
+          delegatedFrom: "wealthos",
+          registration: registration ?? "created"
         },
-        explanation: formatInvoiceImpactExplanation(impact)
+        explanation: formatInvoiceImpactExplanation(impact, {
+          ...explanationMeta,
+          explanation
+        })
       };
     },
 
