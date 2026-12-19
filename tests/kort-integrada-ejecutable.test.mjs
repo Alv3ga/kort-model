@@ -498,7 +498,8 @@ test("integrada ejecutable: Desktop loopback, #mission-approve y director/kortia
     const approve = await controller.approvePendingMission(view.mission.missionId);
     assert.equal(approve.ok, true);
 
-    for (let i = 0; i < 40; i += 1) {
+    const deadline = Date.now() + 20000;
+    while (Date.now() <= deadline) {
       await controller.pollMissionUpdates();
       view = controller.getView();
       if (view.mission?.state === MISSION_STATE.COMPLETED) break;

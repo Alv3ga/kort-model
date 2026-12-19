@@ -14,31 +14,62 @@ import {
 } from "./mission-contract.mjs";
 import { selectMissionProvider } from "./provider-router.mjs";
 
+function isTransientFsError(error) {
+  return error?.code === "EPERM" || error?.code === "EBUSY" || error?.code === "EACCES" || error?.code === "EEXIST";
+}
+
+async function sleep(ms) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function renameWithRetry(from, to) {
+  let lastError;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!isTransientFsError(error) || attempt === 7) throw error;
+      await sleep(15 * (attempt + 1));
+    }
+  }
+  throw lastError;
+}
+
 async function atomicWriteJson(filePath, payload) {
   await mkdir(path.dirname(filePath), { recursive: true });
   const tmp = `${filePath}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(tmp, JSON.stringify(payload, null, 2), "utf8");
-  await rename(tmp, filePath);
+  await renameWithRetry(tmp, filePath);
 }
 
 async function readLedger(ledgerPath) {
-  try {
-    const raw = await readFile(ledgerPath, "utf8");
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") {
-      throw new Error("Ledger de misiones corrupto (fail-closed)");
+  let lastError;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      const raw = await readFile(ledgerPath, "utf8");
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") {
+        throw new Error("Ledger de misiones corrupto (fail-closed)");
+      }
+      return {
+        schema: parsed.schema ?? "kort-mission-ledger-v1",
+        missions: parsed.missions ?? {},
+        byIdempotencyKey: parsed.byIdempotencyKey ?? {}
+      };
+    } catch (error) {
+      lastError = error;
+      if (error?.code === "ENOENT") {
+        return { schema: "kort-mission-ledger-v1", missions: {}, byIdempotencyKey: {} };
+      }
+      if ((!isTransientFsError(error) && !(error instanceof SyntaxError)) || attempt === 7) {
+        throw error;
+      }
+      await sleep(15 * (attempt + 1));
     }
-    return {
-      schema: parsed.schema ?? "kort-mission-ledger-v1",
-      missions: parsed.missions ?? {},
-      byIdempotencyKey: parsed.byIdempotencyKey ?? {}
-    };
-  } catch (error) {
-    if (error?.code === "ENOENT") {
-      return { schema: "kort-mission-ledger-v1", missions: {}, byIdempotencyKey: {} };
-    }
-    throw error;
   }
+  throw lastError;
 }
 
 function buildFolEvidenceEnvelope(record, repoName) {
@@ -83,6 +114,15 @@ export async function createMissionOrchestrator(options = {}) {
   const requireFolAuthority = options.requireFolAuthority === true;
   const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
   const nowFn = options.now ?? (() => Date.now());
+  let ledgerChain = Promise.resolve();
+  const withLedgerLock = (work) => {
+    const run = ledgerChain.then(work, work);
+    ledgerChain = run.then(
+      () => {},
+      () => {}
+    );
+    return run;
+  };
 
   function addReceipt(record, fromState, toState, detail = {}) {
     const body = {
@@ -98,11 +138,11 @@ export async function createMissionOrchestrator(options = {}) {
   }
 
   async function loadAll() {
-    return readLedger(ledgerPath);
+    return withLedgerLock(() => readLedger(ledgerPath));
   }
 
   async function saveAll(ledger) {
-    await atomicWriteJson(ledgerPath, ledger);
+    await withLedgerLock(() => atomicWriteJson(ledgerPath, ledger));
   }
 
   async function getMission(missionId) {
