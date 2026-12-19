@@ -180,9 +180,12 @@ test("descubrimiento wealthos-kortia-bridge.json aporta URL y token", async () =
   });
   assert.equal(bridge.wealthOsConfigured, true);
   assert.match(bridge.wealthOsPreviewEndpoint, /\/api\/kort\/invoice-impact$/);
-  const preview = await bridge.previewInvoice(invoice);
-  assert.equal(preview.operation, "compute");
-  await stub.close();
+  try {
+    const preview = await bridge.previewInvoice(invoice);
+    assert.equal(preview.operation, "compute");
+  } finally {
+    await stub.close();
+  }
 });
 
 test("recibo local sobrevive al reinicio tras registro autorizado", async () => {

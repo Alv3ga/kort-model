@@ -130,7 +130,7 @@ export function createCompanionController(options = {}) {
       return { ok: false, reason: "not_in_regreso" };
     },
     tryDisplayNextNotification(at = now()) {
-      if (companion.getState() === "pensamiento") {
+      if (companion.getState() === "pensamiento" || companion.getState() === "ejecucion") {
         return { displayed: false, reason: "thinking_interrupt_blocked" };
       }
       const display = companion.notifications.popForDisplay(at);
@@ -148,7 +148,7 @@ export function createCompanionController(options = {}) {
     },
     /** Procesa cola de avisos ya encolados (rate limit / anti-spam del motor). */
     tickProactiveQueue(at = now()) {
-      if (companion.getState() === "pensamiento") {
+      if (companion.getState() === "pensamiento" || companion.getState() === "ejecucion") {
         return { flushed: false, reason: "thinking_interrupt_blocked" };
       }
       if (at - lastQueueFlush < flushIntervalMs && companion.getState() !== "reposo") {
@@ -180,6 +180,8 @@ export function createCompanionController(options = {}) {
         onAfterSend?.();
         return { ok: false, reason: "thinking_blocked", think };
       }
+      companion.beginExecution();
+      onBeforeSend?.();
       if (unifiedBridge) {
         const personalTurn = await unifiedBridge.handlePersonalDesktopText(trimmed);
         if (personalTurn) {

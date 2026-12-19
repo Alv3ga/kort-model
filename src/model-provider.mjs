@@ -1,5 +1,11 @@
-import { pickModelForTier, routeToTier } from "./model-router.mjs";
-import { assertLoopback, ollamaChat } from "./ollama-client.mjs";
+import {
+  DAILY_FALLBACK_MODEL,
+  DAILY_PRIMARY_MODEL,
+  pickModelForTier,
+  resolveDailyModel,
+  routeToTier
+} from "./model-router.mjs";
+import { DEFAULT_KEEP_ALIVE, assertKeepAlive, assertLoopback, ollamaChat } from "./ollama-client.mjs";
 
 export const DEFAULT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434";
 
@@ -31,10 +37,12 @@ export function createOllamaProvider({
   fetchImpl = fetch,
   timeoutMs = 120000,
   stream = false,
-  onToken = null
+  onToken = null,
+  keepAlive = DEFAULT_KEEP_ALIVE
 } = {}) {
   if (!model || typeof model !== "string") throw new Error("Falta el nombre del modelo");
   assertLoopback(endpoint);
+  const keep_alive = assertKeepAlive(keepAlive);
   return {
     id: `ollama:${model}`,
     kind: "ollama",
@@ -44,6 +52,7 @@ export function createOllamaProvider({
     timeoutMs,
     stream,
     onToken,
+    keepAlive: keep_alive,
     async complete(messages, options = {}) {
       const useStream = options.stream ?? stream;
       const useModel = options.model ?? model;
@@ -54,7 +63,8 @@ export function createOllamaProvider({
         fetchImpl,
         timeoutMs,
         stream: useStream,
-        onToken: options.onToken ?? onToken
+        onToken: options.onToken ?? onToken,
+        keepAlive: options.keepAlive ?? keep_alive
       });
     }
   };
@@ -68,10 +78,12 @@ export function createRoutedOllamaProvider({
   fetchImpl = fetch,
   timeoutMs = 120000,
   models = undefined,
-  stream = false
+  stream = false,
+  keepAlive = DEFAULT_KEEP_ALIVE
 } = {}) {
   assertLoopback(endpoint);
   const tierModels = models ?? undefined;
+  const keep_alive = assertKeepAlive(keepAlive);
   return {
     id: "ollama:routed",
     kind: "ollama-routed",
@@ -79,6 +91,7 @@ export function createRoutedOllamaProvider({
     fetchImpl,
     timeoutMs,
     stream,
+    keepAlive: keep_alive,
     async complete(messages, options = {}) {
       const userText =
         [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -93,7 +106,8 @@ export function createRoutedOllamaProvider({
         endpoint,
         fetchImpl,
         timeoutMs,
-        stream: options.stream ?? stream
+        stream: options.stream ?? stream,
+        keepAlive: options.keepAlive ?? keep_alive
       });
     },
     route(text, options = {}) {
@@ -125,25 +139,79 @@ export async function createRoutedOllamaProviderWithFallback({
   defaultModel,
   tier1Model = null,
   tier2Model = null,
-  stream = false
+  stream = false,
+  keepAlive = DEFAULT_KEEP_ALIVE
 } = {}) {
   if (!defaultModel) throw new Error("defaultModel obligatorio");
-  const tier1 = tier1Model || defaultModel;
-  let tier2 = tier2Model || pickModelForTier(2);
+  let installed = null;
   try {
-    const installed = await listInstalledOllamaModels(endpoint, fetchImpl);
-    if (!installed.has(tier2)) tier2 = tier1;
+    installed = await listInstalledOllamaModels(endpoint, fetchImpl);
   } catch {
-    tier2 = tier1;
+    installed = null;
   }
+  const resolvedDefault = resolveDailyModel({
+    requested: defaultModel,
+    installed,
+    primary: DAILY_PRIMARY_MODEL,
+    fallback: DAILY_FALLBACK_MODEL
+  });
+  const tier1 = resolveDailyModel({
+    requested: tier1Model || resolvedDefault,
+    installed,
+    primary: DAILY_PRIMARY_MODEL,
+    fallback: DAILY_FALLBACK_MODEL
+  });
+  const tier2 = resolveDailyModel({
+    requested: tier2Model || DAILY_PRIMARY_MODEL,
+    installed,
+    primary: DAILY_PRIMARY_MODEL,
+    fallback: tier1
+  });
   const routed = createRoutedOllamaProvider({
     endpoint,
     fetchImpl,
     timeoutMs,
     stream,
-    models: { 1: [tier1], 2: [tier2] }
+    keepAlive,
+    models: { 1: [tier1, DAILY_FALLBACK_MODEL], 2: [tier2, DAILY_FALLBACK_MODEL] }
   });
-  return { ...routed, defaultModel, tier1Model: tier1, tier2Model: tier2 };
+  return {
+    ...routed,
+    model: resolvedDefault,
+    defaultModel: resolvedDefault,
+    tier1Model: tier1,
+    tier2Model: tier2,
+    fallbackModel: DAILY_FALLBACK_MODEL
+  };
+}
+
+export async function createDailyOllamaProvider({
+  requestedModel = DAILY_PRIMARY_MODEL,
+  endpoint = DEFAULT_OLLAMA_ENDPOINT,
+  fetchImpl = fetch,
+  timeoutMs = 120000,
+  stream = false,
+  keepAlive = DEFAULT_KEEP_ALIVE,
+  router = true
+} = {}) {
+  if (router) {
+    return createRoutedOllamaProviderWithFallback({
+      endpoint,
+      fetchImpl,
+      timeoutMs,
+      defaultModel: requestedModel,
+      stream,
+      keepAlive
+    });
+  }
+  let installed = null;
+  try {
+    installed = await listInstalledOllamaModels(endpoint, fetchImpl);
+  } catch {
+    installed = null;
+  }
+  const model = resolveDailyModel({ requested: requestedModel, installed });
+  return createOllamaProvider({ model, endpoint, fetchImpl, timeoutMs, stream, keepAlive });
 }
 
 export async function probeOllamaProvider(provider, fetchImpl = provider.fetchImpl ?? fetch) {
@@ -151,7 +219,13 @@ export async function probeOllamaProvider(provider, fetchImpl = provider.fetchIm
   const response = await fetchImpl(`${provider.endpoint}/api/tags`, { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error(`Ollama /api/tags: HTTP ${response.status}`);
   const tags = await response.json();
-  const installed = tags.models?.find(item => item.name === provider.model);
-  if (!installed) throw new Error(`Modelo local ausente: ${provider.model}`);
-  return { digest: installed.digest ?? null, model: provider.model, endpoint: provider.endpoint };
+  const wanted = provider.model ?? provider.defaultModel;
+  const installed = tags.models?.find(item => item.name === wanted);
+  if (!installed) {
+    const fallbackName = provider.fallbackModel ?? null;
+    const fallback = fallbackName ? tags.models?.find(item => item.name === fallbackName) : null;
+    if (!fallback) throw new Error(`Modelo local ausente: ${wanted}`);
+    return { digest: fallback.digest ?? null, model: fallback.name, endpoint: provider.endpoint, fallback: true };
+  }
+  return { digest: installed.digest ?? null, model: installed.name, endpoint: provider.endpoint };
 }

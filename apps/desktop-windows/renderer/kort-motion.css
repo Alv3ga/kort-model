@@ -1,4 +1,5 @@
 /* Each original animation frame already contains the house. No duplicate or movement of the hit area. */
 .app.kort-original-render .casita { visibility: hidden; }
 .app.kort-original-render .avatar { overflow: hidden; opacity:1; transform:translateX(-50%); }
-.avatar.original-active .avatar-sprite { inset: 0 auto auto 0; max-width:none; object-fit:fill; object-position:left top; }
+.avatar.original-active .avatar-sprite { inset: 0 auto auto 0; max-width:none; object-fit:fill; object-position:left top; opacity:1; }
+.app.kort-original-render .kort-avatar-embed { visibility: hidden; }

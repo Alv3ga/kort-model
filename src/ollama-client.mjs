@@ -1,5 +1,25 @@
 const ENDPOINT = "http://127.0.0.1:11434";
 
+/** keep_alive controlado: ni inmediato (0) ni infinito (-1). */
+export const DEFAULT_KEEP_ALIVE = "5m";
+
+export function assertKeepAlive(value = DEFAULT_KEEP_ALIVE) {
+  const raw = value === undefined || value === null || value === "" ? DEFAULT_KEEP_ALIVE : value;
+  if (raw === -1 || raw === "-1" || String(raw).toLowerCase() === "forever") {
+    throw new Error("keep_alive infinito rechazado (fail-closed)");
+  }
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || raw < 0) throw new Error("keep_alive no válido");
+    return raw;
+  }
+  const text = String(raw).trim();
+  if (text === "0") return 0;
+  if (!/^\d+[smh]$/i.test(text) && !/^\d+$/.test(text)) {
+    throw new Error("keep_alive debe ser 0, segundos o duración Ns/Nm/Nh");
+  }
+  return text;
+}
+
 /** Normaliza salida del modelo eliminando bloques de pensamiento interno. */
 export function stripThinkingBlocks(text) {
   if (typeof text !== "string") return "";
@@ -30,9 +50,11 @@ export async function ollamaChat({
   fetchImpl = fetch,
   timeoutMs = 120000,
   stream = false,
-  onToken = null
+  onToken = null,
+  keepAlive = DEFAULT_KEEP_ALIVE
 }) {
   assertLoopback(endpoint);
+  const keep_alive = assertKeepAlive(keepAlive);
   const response = await fetchImpl(endpoint + "/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -40,6 +62,7 @@ export async function ollamaChat({
       model,
       stream: Boolean(stream),
       think: false,
+      keep_alive,
       messages,
       options: { temperature: 0.2, num_ctx: 4096, num_predict: 500 }
     }),

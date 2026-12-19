@@ -14,6 +14,8 @@ jobs:
       - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - run: node --test tests/kort-v2-*.test.mjs
       - run: node --test tests/kort-v2-1-*.test.mjs tests/personal-assistant/google-http-readonly.test.mjs
+      - run: node --test tests/kort-consolidacion-candidata.test.mjs
+      - run: node --test tests/kort-auditoria-cierres-2026-12-19.test.mjs
       - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
       - run: node --check scripts/start-kort-acer-unificado.mjs
       - run: node --check scripts/start-kort-desktop-windows.mjs
@@ -30,3 +32,54 @@ jobs:
       - run: node scripts/harness.mjs
       - run: node scripts/eval-provider-contract.mjs
       - run: node scripts/benchmark-ollama-acer.mjs --mock --no-write
+      - name: Kort Lab v1 · 36 escenarios contra mock loopback (arnés, no evaluación física)
+        if: hashFiles('lab/evaluacion-v1/run-all.mjs') != ''
+        run: node lab/evaluacion-v1/run-all.mjs --mock --runs-dir ${{ runner.temp }}/kort-lab-mock
+
+  windows:
+    name: Kort suite · Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Suite Node en Windows
+        shell: bash
+        run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
+      - name: Capacidades diarias consolidadas
+        shell: bash
+        run: node --test tests/kort-consolidacion-candidata.test.mjs
+      - name: Cierres de auditoría 19/12/2026
+        shell: bash
+        run: node --test tests/kort-auditoria-cierres-2026-12-19.test.mjs
+      - run: node --check apps/desktop-windows/scripts/launch-kort-serve.mjs
+      - run: node --check scripts/kort.mjs
+      - run: node --check scripts/start-kort-desktop-windows.mjs
+
+  lab-windows:
+    name: Kort Lab v1 · Windows (arnés mock)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Detectar laboratorio Kort Lab v1
+        id: lab
+        shell: bash
+        run: |
+          if [ -f lab/evaluacion-v1/self-test.mjs ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Kort Lab v1 no está en esta rama; el job queda compatible con PR #42."
+          fi
+      - name: Pruebas del laboratorio en Windows PowerShell 5.1
+        if: steps.lab.outputs.present == 'true'
+        shell: powershell
+        run: node lab/evaluacion-v1/self-test.mjs
+      - name: 36 escenarios contra mock loopback en CMD
+        if: steps.lab.outputs.present == 'true'
+        shell: cmd
+        run: node lab/evaluacion-v1/run-all.mjs qwen2.5:7b --mock --runs-dir runs/ci-mock

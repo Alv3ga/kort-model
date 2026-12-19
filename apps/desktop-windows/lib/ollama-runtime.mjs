@@ -2,16 +2,17 @@ import { importKort } from "./kort-runtime-resolver.mjs";
 import { resolveKortHome } from "./kort-home.mjs";
 
 const {
-  createOllamaProvider,
+  createDailyOllamaProvider,
   probeOllamaProvider,
   sanitizeProviderError,
 } = await importKort("src/model-provider.mjs");
 
 export async function buildOllamaProvider(config, fetchImpl = fetch) {
-  const provider = createOllamaProvider({
-    model: config.model,
+  const provider = await createDailyOllamaProvider({
+    requestedModel: config.model,
     endpoint: config.ollamaEndpoint,
     fetchImpl,
+    router: true,
   });
   return provider;
 }
@@ -34,6 +35,7 @@ export async function probeOllamaOrOffline(config, fetchImpl = fetch) {
 
 export function kortServeArgsForOllama(config, online, env = process.env) {
   const args = ["--serve", "--port", String(config.kortPort), "--model", config.model, "--home", resolveKortHome(env)];
+  // El runtime diario enruta qwen3:8b → qwen3.5:4b; KORT_MODEL_ROUTER=0 lo desactiva.
   if (!online) args.push("--no-model");
   return args;
 }

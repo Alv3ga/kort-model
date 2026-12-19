@@ -10,7 +10,11 @@ export function presentTurn(result) {
     ...(result.mission ? { mision: result.mission } : {}),
     ...(result.director ? { director: result.director } : {}),
     ...(result.kortia ? { kortia: result.kortia } : {}),
-    ...(result.receiptSha256 ? { reciboFacturaSha256: result.receiptSha256 } : {})
+    ...(result.receiptSha256 ? { reciboFacturaSha256: result.receiptSha256 } : {}),
+    ...(result.gmail ? { gmail: result.gmail } : {}),
+    ...(result.calendar ? { calendar: result.calendar } : {}),
+    ...(result.rag ? { rag: result.rag } : {}),
+    ...(result.jobs ? { trabajos: result.jobs } : {})
   };
 }
 
@@ -97,6 +101,27 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         } catch {
           return send(400, denied("Lectura no válida."));
         }
+      }
+      if (request.method === "GET" && url.pathname === "/correo") {
+        if (!handle.readGmail) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.readGmail()));
+      }
+      if (request.method === "GET" && url.pathname === "/agenda") {
+        if (!handle.readCalendar) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.readCalendar()));
+      }
+      if (request.method === "GET" && url.pathname === "/trabajos") {
+        if (!handle.listJobs) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listJobs()));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/buscar") {
+        if (!handle.searchDocuments) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        if (!payload || typeof payload.consulta !== "string" || !payload.consulta.trim()) {
+          return send(400, denied("Falta la consulta."));
+        }
+        return send(200, await exclusive(() => handle.searchDocuments(payload.consulta)));
       }
       if (request.method === "GET" && url.pathname === "/misiones") {
         if (!handle.listMissions) return send(404, denied("Ruta no disponible."));

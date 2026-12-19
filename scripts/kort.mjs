@@ -10,10 +10,12 @@ import { loadFounderStatus, observationFreshness, readingFromRows } from "../src
 import { openMemory } from "../src/memory-store.mjs";
 import { openProceduralRules } from "../src/procedural-rules-store.mjs";
 import {
+  createDailyOllamaProvider,
   createOllamaProvider,
-  createRoutedOllamaProviderWithFallback,
   providerChat
 } from "../src/model-provider.mjs";
+import { DAILY_PRIMARY_MODEL } from "../src/model-router.mjs";
+import { openDailyCapabilities } from "../src/runtime/daily-capabilities.mjs";
 import { openSession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
 import { resolveLanguage, resolveLocale } from "../src/i18n/index.mjs";
@@ -48,14 +50,13 @@ async function financeTextFor(lang) {
 
 async function buildModelProvider(modelName) {
   if (process.argv.includes("--no-model")) return null;
-  if (process.env.KORT_MODEL_ROUTER === "1") {
-    return createRoutedOllamaProviderWithFallback({
-      defaultModel: modelName,
-      tier1Model: process.env.KORT_TIER1_MODEL || null,
-      tier2Model: process.env.KORT_TIER2_MODEL || null
-    });
+  if (process.env.KORT_MODEL_ROUTER === "0") {
+    return createOllamaProvider({ model: modelName });
   }
-  return createOllamaProvider({ model: modelName });
+  return createDailyOllamaProvider({
+    requestedModel: modelName,
+    router: true
+  });
 }
 
 async function main() {
@@ -87,7 +88,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   }
   const envHome = process.env.KORT_HOME?.trim();
   const home = path.resolve(homeArgument || envHome || privateHome);
-  const model = argument("--model", "qwen3.5:4b");
+  const model = argument("--model", process.env.KORT_MODEL || DAILY_PRIMARY_MODEL);
   const sample = process.argv.includes("--sample");
   const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");
   const configuredObserver = process.env.KORT_OBSERVER || "";
@@ -102,6 +103,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
   const proceduralRules = await openProceduralRules(home, { seal });
+  const dailyCapabilities = await openDailyCapabilities({ home, env: process.env });
   const missionRepoRoot = process.env.KORT_MISSION_REPO || ROOT;
   const missionRuntime = await createKortMissionRuntime({
     dataDir: path.join(home, "missions"),
@@ -154,7 +156,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       locale,
       missionRuntime,
       directorBridge,
-      kortiaFinance
+      kortiaFinance,
+      dailyCapabilities
     });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
@@ -176,6 +179,35 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
         }),
         acceptObserver,
+        readGmail: async () => {
+          const snap = await dailyCapabilities.readGmail();
+          return {
+            fuente: snap.source,
+            modo: dailyCapabilities.googleMode,
+            aviso: dailyCapabilities.liveBlockedReason,
+            items: (snap.items ?? []).slice(0, 20).map((item) => ({
+              threadId: item.threadId ?? item.id ?? null,
+              subject: typeof item.subject === "string" ? item.subject : item.subject?.content ?? null
+            }))
+          };
+        },
+        readCalendar: async () => {
+          const snap = await dailyCapabilities.readCalendar();
+          return {
+            fuente: snap.source,
+            modo: dailyCapabilities.googleMode,
+            aviso: dailyCapabilities.liveBlockedReason,
+            conflictos: snap.conflicts ?? [],
+            items: (snap.items ?? []).slice(0, 30).map((evt) => ({
+              id: evt.id ?? null,
+              start: evt.start ?? null,
+              end: evt.end ?? null,
+              summary: typeof evt.summary === "string" ? evt.summary : evt.summary?.content ?? null
+            }))
+          };
+        },
+        searchDocuments: async (query) => dailyCapabilities.searchDocuments(query),
+        listJobs: async () => ({ trabajos: await dailyCapabilities.listJobs() }),
         listMissions: async () => missionRuntime.listSnapshot(),
         approveMission: async (payload = {}) => {
           const res = await missionRuntime.approveAndLaunch({
@@ -257,7 +289,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             locale,
             missionRuntime,
             directorBridge,
-            kortiaFinance
+            kortiaFinance,
+            dailyCapabilities
           });
         }
       }
@@ -265,14 +298,16 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     const address = server.address();
     console.log(`Conversación local en http://127.0.0.1:${address.port}`);
     console.log("Credencial local preparada en el perfil. El valor no se muestra.");
+    await kortiaFinance.refreshWealthOsConnection();
     if (!kortiaFinance.wealthOsConfigured) {
       console.log(
-        "Aviso: WealthOs no descubierto (KORT_WEALTHOS_URL o %TEMP%/wealthos-kortia-bridge.json) — POST /kortia/factura responderá WEALTHOS_UNAVAILABLE (fail-closed)."
+        "Aviso: WealthOs no descubierto al arrancar (KORT_WEALTHOS_URL, %TEMP%/wealthos-kortia-bridge.json o 127.0.0.1:4319). Cada factura reintentará el descubrimiento; si sigue ausente, POST /kortia/factura responderá WEALTHOS_UNAVAILABLE (fail-closed)."
       );
     } else {
       console.log(`Puente WealthOs cálculo: ${kortiaFinance.wealthOsPreviewEndpoint}`);
       console.log(`Puente WealthOs registro: ${kortiaFinance.wealthOsRegisterEndpoint}`);
     }
+    console.log("WealthOs se redescubre en cada factura y en /kortia/health; no queda fijado al arranque.");
     return;
   }
 
@@ -280,6 +315,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     const result = await turn(say);
     if (result.failed) process.exitCode = 1;
     missionRuntime.close();
+    dailyCapabilities.close();
     await proceduralRules.close();
     await memory.close();
     await session.close();
@@ -299,6 +335,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   } finally {
     rl.close();
     missionRuntime.close();
+    dailyCapabilities.close();
     await proceduralRules.close();
     await memory.close();
     await session.close();

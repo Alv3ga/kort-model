@@ -105,23 +105,44 @@ function buildReceipt(invoice, impact, meta) {
 export async function createKortiaFinanceBridge(options = {}) {
   const dataDir = path.resolve(options.dataDir ?? ".");
   const ledgerPath = path.join(dataDir, "kortia-finance-ledger.json");
-  const connection = await resolveWealthOsConnection({
+  const connectionOptions = {
     wealthOsUrl: options.wealthOsUrl,
     credential: options.wealthOsCredential,
     token: options.wealthOsToken,
     env: options.env,
     discoveryPath: options.discoveryPath
-  });
+  };
+  let connection = await resolveWealthOsConnection(connectionOptions);
   const wealthOs = createWealthOsFinanceClient({
-    wealthOsUrl: connection.url,
+    wealthOsUrl: options.wealthOsUrl,
+    initialUrl: connection.url,
     fetchImpl: options.fetchImpl,
-    credential: connection.token ?? options.wealthOsCredential,
+    credential: options.wealthOsCredential ?? options.wealthOsToken,
     env: options.env,
     discoveryPath: options.discoveryPath,
     invoicePath: options.invoicePath,
     registerPath: options.registerPath,
-    profileId: options.profileId
+    profileId: options.profileId,
+    allowDefaultLoopback: options.allowDefaultLoopback
   });
+
+  async function refreshWealthOsConnection() {
+    connection = await resolveWealthOsConnection(connectionOptions);
+    if (!connection.url && options.wealthOsUrl !== "") {
+      try {
+        await wealthOs.health();
+        const preview = wealthOs.previewEndpoint;
+        connection = {
+          url: preview ? new URL(preview).origin : connection.url,
+          token: connection.token,
+          discovered: connection.discovered
+        };
+      } catch {
+        /* fail-closed: el siguiente POST volverá a redescubrir */
+      }
+    }
+    return connection;
+  }
 
   function rethrowWealthOs(error) {
     if (error?.code) {
@@ -140,13 +161,23 @@ export async function createKortiaFinanceBridge(options = {}) {
   return {
     dataDir,
     ledgerPath,
-    wealthOsConfigured: wealthOs.configured,
-    wealthOsEndpoint: wealthOs.registerEndpoint ?? wealthOs.endpoint ?? null,
-    wealthOsPreviewEndpoint: wealthOs.previewEndpoint ?? null,
-    wealthOsRegisterEndpoint: wealthOs.registerEndpoint ?? null,
+    get wealthOsConfigured() {
+      return Boolean(connection.url) || wealthOs.configured;
+    },
+    get wealthOsEndpoint() {
+      return wealthOs.registerEndpoint ?? wealthOs.endpoint ?? null;
+    },
+    get wealthOsPreviewEndpoint() {
+      return wealthOs.previewEndpoint ?? null;
+    },
+    get wealthOsRegisterEndpoint() {
+      return wealthOs.registerEndpoint ?? null;
+    },
+    refreshWealthOsConnection,
 
     async health() {
       try {
+        await refreshWealthOsConnection();
         return await wealthOs.health();
       } catch (error) {
         rethrowWealthOs(error);
@@ -155,6 +186,7 @@ export async function createKortiaFinanceBridge(options = {}) {
 
     async computeImpact(invoice) {
       try {
+        await refreshWealthOsConnection();
         const preview = await wealthOs.previewInvoiceImpact(invoice);
         return preview.impact;
       } catch (error) {
@@ -164,6 +196,7 @@ export async function createKortiaFinanceBridge(options = {}) {
 
     async previewInvoice(invoice) {
       try {
+        await refreshWealthOsConnection();
         return await wealthOs.previewInvoiceImpact(invoice);
       } catch (error) {
         rethrowWealthOs(error);
@@ -173,6 +206,7 @@ export async function createKortiaFinanceBridge(options = {}) {
     async incorporateInvoice(invoice) {
       let delegated;
       try {
+        await refreshWealthOsConnection();
         delegated = await wealthOs.registerInvoice(invoice);
       } catch (error) {
         rethrowWealthOs(error);

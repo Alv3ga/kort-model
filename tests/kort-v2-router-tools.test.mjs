@@ -11,7 +11,8 @@ import {
 test("enrutamiento tier 0 para recuerda y tier 2 para consultas complejas", () => {
   assert.equal(routeToTier("recuerda mis llaves").tier, 0);
   assert.equal(routeToTier("analiza la arquitectura modular de Kort").tier, 2);
-  assert.equal(pickModelForTier(1), "qwen3.5:4b");
+  assert.equal(pickModelForTier(1), "qwen3:8b");
+  assert.equal(pickModelForTier(2), "qwen3:8b");
 });
 
 test("normaliza bloques redacted_thinking", () => {
