@@ -18,3 +18,4 @@ export {
 } from "./journal.mjs";
 export { resolvePrivacyPaths } from "./paths.mjs";
 export { contentContainsNeedle, uniqueNeedles } from "./needles.mjs";
+export { redactTrace, assertTraceHasNoSecrets } from "./trace.mjs";

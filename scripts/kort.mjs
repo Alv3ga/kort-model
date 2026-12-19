@@ -23,6 +23,8 @@ import { ensureCredential } from "../src/durable-file.mjs";
 import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 import { listUnifiedCapabilities } from "../src/kort-unified-runtime.mjs";
+import { createPrivacyCoordinator } from "../src/privacy/index.mjs";
+import { createDefaultKortStateMachine } from "../src/kort-identity/state-event-contract.mjs";
 import { createKortDirectorBridge } from "../src/mission/director-bridge.mjs";
 import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
 import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-contract.mjs";
@@ -105,6 +107,11 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const session = await openSession(home, { seal });
   const proceduralRules = await openProceduralRules(home, { seal });
   const dailyCapabilities = await openDailyCapabilities({ home, env: process.env });
+  const privacyCoordinator = await createPrivacyCoordinator({ home, seal });
+  const kortState = createDefaultKortStateMachine({
+    reducedMotion: process.env.KORT_DESKTOP_REDUCED_MOTION === "1",
+    noMolestar: process.env.KORT_NO_MOLESTAR === "1"
+  });
   const missionRepoRoot = process.env.KORT_MISSION_REPO || ROOT;
   const missionRuntime = await createKortMissionRuntime({
     dataDir: path.join(home, "missions"),
@@ -158,7 +165,16 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       missionRuntime,
       directorBridge,
       kortiaFinance,
-      dailyCapabilities
+      dailyCapabilities,
+      privacyCoordinator,
+      seal
+    });
+    kortState.applySignal({
+      state: "conversacion",
+      sourceEvent: "user_turn",
+      realSignal: true,
+      reason: "turno_conversacional",
+      canInterrupt: true
     });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
@@ -177,6 +193,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       handle: {
         exportMemory: async () => memory.exportAll(),
         listCapabilities: async () => listUnifiedCapabilities(),
+        getKortState: async () => kortState.snapshot(),
+        subscribeKortState: (listener) => kortState.subscribe(listener),
         recentSession: async () => ({
           mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
         }),
@@ -279,7 +297,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           const language = resolveLanguage(options.language ?? options.idioma ?? "es");
           const locale = resolveLocale(options.locale, language);
           const finances = await financeTextFor(language);
-          return reply({
+          const result = await reply({
             text,
             memory,
             session,
@@ -292,8 +310,18 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             missionRuntime,
             directorBridge,
             kortiaFinance,
-            dailyCapabilities
+            dailyCapabilities,
+            privacyCoordinator,
+            seal
           });
+          kortState.applySignal({
+            state: "conversacion",
+            sourceEvent: "http_conversar",
+            realSignal: true,
+            reason: "turno_http",
+            canInterrupt: true
+          });
+          return result;
         }
       }
     });
