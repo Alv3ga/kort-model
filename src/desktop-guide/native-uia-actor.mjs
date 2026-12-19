@@ -37,19 +37,8 @@ async function runPowerShell(script, options = {}) {
   return out;
 }
 
-/**
- * Actor UIA nativo acotado a allowlist de prueba. Solo Windows.
- */
-export function createNativeUiaActor(options = {}) {
-  const reader = options.reader;
-
-  return {
-    async readIdentity(automationId) {
-      const node = await reader.findByAutomationId(automationId);
-      return node ? extractPlainUiaIdentity(node) : null;
-    },
-    async readValue(automationId) {
-      const script = `
+export function buildNativeUiaReadValueScript(automationId) {
+  return `
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $id = ${psQuote(automationId)}
@@ -60,10 +49,10 @@ if ($el -eq $null) { throw "missing" }
 $vp = $null
 if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$vp)) { $vp.Current.Value } else { $el.Current.Name }
 `.trim();
-      return runPowerShell(script, options);
-    },
-    async setValue(automationId, value) {
-      const script = `
+}
+
+export function buildNativeUiaSetValueScript(automationId, value) {
+  return `
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $id = ${psQuote(automationId)}
@@ -76,11 +65,10 @@ $vp = $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
 $vp.SetValue($val)
 "ok"
 `.trim();
-      const out = await runPowerShell(script, options);
-      return out.includes("ok");
-    },
-    async invoke(automationId) {
-      const script = `
+}
+
+export function buildNativeUiaInvokeScript(automationId) {
+  return `
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $id = ${psQuote(automationId)}
@@ -92,7 +80,28 @@ $ip = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
 $ip.Invoke()
 "ok"
 `.trim();
-      const out = await runPowerShell(script, options);
+}
+
+/**
+ * Actor UIA nativo acotado a allowlist de prueba. Solo Windows.
+ */
+export function createNativeUiaActor(options = {}) {
+  const reader = options.reader;
+
+  return {
+    async readIdentity(automationId) {
+      const node = await reader.findByAutomationId(automationId);
+      return node ? extractPlainUiaIdentity(node) : null;
+    },
+    async readValue(automationId) {
+      return runPowerShell(buildNativeUiaReadValueScript(automationId), options);
+    },
+    async setValue(automationId, value) {
+      const out = await runPowerShell(buildNativeUiaSetValueScript(automationId, value), options);
+      return out.includes("ok");
+    },
+    async invoke(automationId) {
+      const out = await runPowerShell(buildNativeUiaInvokeScript(automationId), options);
       return out.includes("ok");
     },
   };
@@ -106,12 +115,12 @@ $form.Text = "Kort prueba sintética"
 $form.Width = 480
 $form.Height = 320
 $form.StartPosition = "CenterScreen"
-$input = New-Object System.Windows.Forms.TextBox
-$input.Left = 40
-$input.Top = 60
-$input.Width = 240
-$input.AccessibleName = "kort-synth-input"
-$input.Name = "kort-synth-input"
+$synthInput = New-Object System.Windows.Forms.TextBox
+$synthInput.Left = 40
+$synthInput.Top = 60
+$synthInput.Width = 240
+$synthInput.AccessibleName = "kort-synth-input"
+$synthInput.Name = "kort-synth-input"
 $status = New-Object System.Windows.Forms.Label
 $status.Left = 40
 $status.Top = 150
@@ -124,8 +133,8 @@ $btn.Top = 100
 $btn.Width = 120
 $btn.Text = "Aplicar sintético"
 $btn.Name = "kort-synth-apply"
-$btn.Add_Click({ $status.Text = "aplicado:" + $input.Text })
-$form.Controls.Add($input)
+$btn.Add_Click({ $status.Text = "aplicado:" + $synthInput.Text })
+$form.Controls.Add($synthInput)
 $form.Controls.Add($btn)
 $form.Controls.Add($status)
 [void]$form.ShowDialog()

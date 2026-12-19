@@ -20,6 +20,12 @@ import {
 import { wrapUntrustedData, isUntrustedData } from "../src/personal-assistant/security/untrusted-data.mjs";
 import { verifyActionReceipt } from "../src/personal-assistant/security/action-receipt.mjs";
 import { extractUntrustedText } from "../src/personal-assistant/security/untrusted-data.mjs";
+import {
+  POWERSHELL_RESERVED_VARIABLES,
+  findReservedPowerShellBindings,
+  listDesktopGuidePowerShellScripts,
+} from "../src/desktop-guide/powershell-reserved.mjs";
+import { POWERSHELL_UIA_SCRIPT } from "../src/desktop-guide/uia-reader.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -150,4 +156,30 @@ test("overlay Electron declara ventana transparente click-through", async () => 
     label: "ok",
   });
   assert.equal(computed.readOnly, true);
+});
+
+test("scripts PowerShell generados no declaran variables automáticas reservadas", async () => {
+  assert.deepEqual(
+    [...POWERSHELL_RESERVED_VARIABLES],
+    ["pid", "host", "input", "args", "home", "matches"],
+  );
+  assert.match(POWERSHELL_UIA_SCRIPT, /function Get-ProcName\(\[int\]\$targetPid\)/);
+  assert.equal(POWERSHELL_UIA_SCRIPT.includes("[int]$pid"), false);
+
+  const generated = listDesktopGuidePowerShellScripts();
+  assert.ok(generated.length >= 5);
+  for (const entry of generated) {
+    const hits = findReservedPowerShellBindings(entry.script);
+    assert.deepEqual(hits, [], `${entry.id} usa variables reservadas: ${JSON.stringify(hits)}`);
+  }
+
+  const stale = "function Get-ProcName([int]$pid) { Get-Process -Id $pid }";
+  const staleHits = findReservedPowerShellBindings(stale);
+  assert.ok(staleHits.some((hit) => hit.name === "pid" && hit.kind === "parameter"));
+
+  const staleInput = '$input = New-Object System.Windows.Forms.TextBox';
+  assert.ok(findReservedPowerShellBindings(staleInput).some((hit) => hit.name === "input"));
+
+  const physical = await readFile(path.join(repoRoot, "scripts/prueba-fisica-windows-3casos.mjs"), "utf8");
+  assert.deepEqual(findReservedPowerShellBindings(physical), []);
 });

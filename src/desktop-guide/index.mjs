@@ -24,3 +24,8 @@ export {
   assertScreenCannotAuthorize,
 } from "./authorized-action.mjs";
 export { createNativeUiaActor, SYNTHETIC_WINDOW_PS } from "./native-uia-actor.mjs";
+export {
+  POWERSHELL_RESERVED_VARIABLES,
+  listDesktopGuidePowerShellScripts,
+  findReservedPowerShellBindings,
+} from "./powershell-reserved.mjs";

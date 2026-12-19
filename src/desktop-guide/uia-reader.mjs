@@ -18,8 +18,8 @@ while ($window -ne $null) {
   $window = $parent
 }
 if ($window -eq $null) { $window = $focused }
-function Get-ProcName([int]$pid) {
-  try { return (Get-Process -Id $pid -ErrorAction Stop).ProcessName } catch { return '' }
+function Get-ProcName([int]$targetPid) {
+  try { return (Get-Process -Id $targetPid -ErrorAction Stop).ProcessName } catch { return '' }
 }
 $winTitle = [string]$window.Current.Name
 $winPid = [int]$window.Current.ProcessId
