@@ -35,6 +35,9 @@ jobs:
       - name: Kort Lab v1 · 36 escenarios contra mock loopback (arnés, no evaluación física)
         if: hashFiles('lab/evaluacion-v1/run-all.mjs') != ''
         run: node lab/evaluacion-v1/run-all.mjs --mock --runs-dir ${{ runner.temp }}/kort-lab-mock
+      - name: Kort Lab cualitativa · 8B vs 4B contra mock (arnés, no evaluación física)
+        if: hashFiles('lab/evaluacion-v1/evaluar.mjs') != ''
+        run: node lab/evaluacion-v1/evaluar.mjs --mock --comparar --runs-dir ${{ runner.temp }}/kort-lab-cualitativa
 
   windows:
     name: Kort suite · Windows
@@ -83,3 +86,11 @@ jobs:
         if: steps.lab.outputs.present == 'true'
         shell: cmd
         run: node lab/evaluacion-v1/run-all.mjs qwen2.5:7b --mock --runs-dir runs/ci-mock
+      - name: Pruebas cualitativas del laboratorio
+        if: steps.lab.outputs.present == 'true'
+        shell: powershell
+        run: node lab/evaluacion-v1/self-test-cualitativa.mjs
+      - name: Comparativa cualitativa mock 8B vs 4B
+        if: steps.lab.outputs.present == 'true'
+        shell: cmd
+        run: node lab/evaluacion-v1/evaluar.mjs --mock --comparar --runs-dir runs/ci-cualitativa
