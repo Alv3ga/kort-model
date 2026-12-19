@@ -108,34 +108,38 @@ export function createNativeUiaActor(options = {}) {
 }
 
 export const SYNTHETIC_WINDOW_PS = `
-Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
-$form = New-Object System.Windows.Forms.Form
-$form.Text = "Kort prueba sintética"
-$form.Width = 480
-$form.Height = 320
-$form.StartPosition = "CenterScreen"
-$synthInput = New-Object System.Windows.Forms.TextBox
-$synthInput.Left = 40
-$synthInput.Top = 60
-$synthInput.Width = 240
-$synthInput.AccessibleName = "kort-synth-input"
-$synthInput.Name = "kort-synth-input"
-$status = New-Object System.Windows.Forms.Label
-$status.Left = 40
-$status.Top = 150
-$status.Width = 300
-$status.Text = "pendiente"
-$status.Name = "kort-synth-status"
-$btn = New-Object System.Windows.Forms.Button
-$btn.Left = 40
-$btn.Top = 100
-$btn.Width = 120
-$btn.Text = "Aplicar sintético"
-$btn.Name = "kort-synth-apply"
-$btn.Add_Click({ $status.Text = "aplicado:" + $synthInput.Text })
-$form.Controls.Add($synthInput)
-$form.Controls.Add($btn)
-$form.Controls.Add($status)
-[void]$form.ShowDialog()
+Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+$synthWindow = New-Object System.Windows.Window
+$synthWindow.Title = "Kort prueba sintética"
+$synthWindow.Width = 480
+$synthWindow.Height = 320
+$synthWindow.Topmost = $true
+$synthWindow.WindowStartupLocation = "CenterScreen"
+$panel = New-Object System.Windows.Controls.StackPanel
+$panel.Margin = "16"
+$synthInput = New-Object System.Windows.Controls.TextBox
+$synthInput.Width = 280
+$synthInput.Height = 28
+[System.Windows.Automation.AutomationProperties]::SetAutomationId($synthInput, "kort-synth-input")
+$synthApply = New-Object System.Windows.Controls.Button
+$synthApply.Content = "Aplicar sintético"
+$synthApply.Width = 160
+$synthApply.Margin = "0,12,0,0"
+[System.Windows.Automation.AutomationProperties]::SetAutomationId($synthApply, "kort-synth-apply")
+$synthStatus = New-Object System.Windows.Controls.TextBlock
+$synthStatus.Text = "pendiente"
+$synthStatus.Margin = "0,12,0,0"
+[System.Windows.Automation.AutomationProperties]::SetAutomationId($synthStatus, "kort-synth-status")
+$synthApply.Add_Click({ $synthStatus.Text = "aplicado:" + $synthInput.Text })
+[void]$panel.Children.Add($synthInput)
+[void]$panel.Children.Add($synthApply)
+[void]$panel.Children.Add($synthStatus)
+$synthWindow.Content = $panel
+$synthWindow.Add_ContentRendered({
+  [void]$synthWindow.Activate()
+  [void]$synthInput.Focus()
+})
+[void]$synthWindow.ShowDialog()
 `.trim();

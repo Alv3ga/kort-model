@@ -4,6 +4,7 @@
  * --mode=fixture  → CI/Linux, sin hardware ni datos reales
  * --mode=physical → Windows 11, UIA nativo + WealthOs loopback si está vivo
  */
+import { spawn } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,7 +18,7 @@ import {
   createFixtureUiaActor,
   assertScreenCannotAuthorize,
 } from "../src/desktop-guide/authorized-action.mjs";
-import { createNativeUiaActor } from "../src/desktop-guide/native-uia-actor.mjs";
+import { createNativeUiaActor, SYNTHETIC_WINDOW_PS } from "../src/desktop-guide/native-uia-actor.mjs";
 import { wrapUntrustedData, isUntrustedData } from "../src/personal-assistant/security/untrusted-data.mjs";
 import { verifyActionReceipt } from "../src/personal-assistant/security/action-receipt.mjs";
 import { extractUntrustedText } from "../src/personal-assistant/security/untrusted-data.mjs";
@@ -45,6 +46,37 @@ function parseMode(argv) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+function startSyntheticWindow() {
+  return spawn(
+    "powershell.exe",
+    ["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-Command", SYNTHETIC_WINDOW_PS],
+    { windowsHide: false, stdio: "ignore" },
+  );
+}
+
+async function waitForSyntheticInput(reader, timeoutMs = 10_000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const node = await reader.findByAutomationId("kort-synth-input");
+      if (node) return node;
+    } catch {
+      /* la ventana WPF aún no está en el árbol UIA */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error("La ventana sintética no expuso AutomationId kort-synth-input");
+}
+
+function stopSyntheticWindow(child) {
+  if (!child) return;
+  try {
+    child.kill();
+  } catch {
+    /* already closed */
+  }
 }
 
 async function case1GuideReadOnly(mode) {
@@ -255,21 +287,31 @@ async function main() {
     process.exitCode = 2;
     return;
   }
+  let synthChild = null;
   const results = [];
-  results.push(await case1GuideReadOnly(mode));
-  results.push(await case2AuthorizedTask(mode));
-  results.push(await case3SyntheticFinance(mode));
-  const report = {
-    script: "prueba-fisica-windows-3casos",
-    mode,
-    syntheticOnly: true,
-    personalData: false,
-    extraCostEur: 0,
-    results,
-    ok: results.every((item) => item.ok === true),
-  };
-  console.log(JSON.stringify(report, null, 2));
-  if (!report.ok) process.exitCode = 1;
+  try {
+    if (mode === "physical" && process.platform === "win32") {
+      synthChild = startSyntheticWindow();
+      const reader = createUiaReader({ mode: "native" });
+      await waitForSyntheticInput(reader);
+    }
+    results.push(await case1GuideReadOnly(mode));
+    results.push(await case2AuthorizedTask(mode));
+    results.push(await case3SyntheticFinance(mode));
+    const report = {
+      script: "prueba-fisica-windows-3casos",
+      mode,
+      syntheticOnly: true,
+      personalData: false,
+      extraCostEur: 0,
+      results,
+      ok: results.every((item) => item.ok === true),
+    };
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+  } finally {
+    stopSyntheticWindow(synthChild);
+  }
 }
 
 const isDirect = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

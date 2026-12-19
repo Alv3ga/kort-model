@@ -26,6 +26,7 @@ import {
   listDesktopGuidePowerShellScripts,
 } from "../src/desktop-guide/powershell-reserved.mjs";
 import { POWERSHELL_UIA_SCRIPT } from "../src/desktop-guide/uia-reader.mjs";
+import { SYNTHETIC_WINDOW_PS } from "../src/desktop-guide/native-uia-actor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -182,4 +183,27 @@ test("scripts PowerShell generados no declaran variables automáticas reservadas
 
   const physical = await readFile(path.join(repoRoot, "scripts/prueba-fisica-windows-3casos.mjs"), "utf8");
   assert.deepEqual(findReservedPowerShellBindings(physical), []);
+});
+
+test("ventana sintética WPF publica AutomationId y el modo físico la arranca y cierra", async () => {
+  assert.match(SYNTHETIC_WINDOW_PS, /PresentationFramework/);
+  assert.match(SYNTHETIC_WINDOW_PS, /System\.Windows\.Window/);
+  assert.match(SYNTHETIC_WINDOW_PS, /Topmost = \$true/);
+  assert.match(SYNTHETIC_WINDOW_PS, /\$synthWindow\.Activate\(\)/);
+  assert.match(SYNTHETIC_WINDOW_PS, /\$synthInput\.Focus\(\)/);
+  assert.match(
+    SYNTHETIC_WINDOW_PS,
+    /AutomationProperties\]::SetAutomationId\(\$synthInput, "kort-synth-input"\)/,
+  );
+  assert.equal(SYNTHETIC_WINDOW_PS.includes("System.Windows.Forms"), false);
+  assert.deepEqual(findReservedPowerShellBindings(SYNTHETIC_WINDOW_PS), []);
+
+  const physical = await readFile(path.join(repoRoot, "scripts/prueba-fisica-windows-3casos.mjs"), "utf8");
+  assert.match(physical, /mode === "physical" && process\.platform === "win32"/);
+  assert.match(physical, /startSyntheticWindow\(\)/);
+  assert.match(physical, /waitForSyntheticInput/);
+  assert.match(physical, /findByAutomationId\("kort-synth-input"\)/);
+  assert.match(physical, /finally/);
+  assert.match(physical, /synthChild\.kill\(\)|child\.kill\(\)/);
+  assert.match(physical, /"-STA"/);
 });
