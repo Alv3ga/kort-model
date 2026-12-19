@@ -55,7 +55,7 @@ export function validateInvoiceInput(input) {
     throw err;
   }
 
-  return {
+  const normalized = {
     baseImposableCents,
     vatRateBps,
     irpfRetentionBps,
@@ -66,4 +66,29 @@ export function validateInvoiceInput(input) {
     documentSourceId,
     documentOrigin: String(input.documentOrigin ?? "usuario_estructurado").trim()
   };
+  if (typeof input.invoiceId === "string" && input.invoiceId.trim()) {
+    normalized.invoiceId = input.invoiceId.trim();
+  }
+  if (input.direction === "issued" || input.direction === "received") {
+    normalized.direction = input.direction;
+  }
+  if (typeof input.grossAmount === "number") {
+    normalized.grossAmount = input.grossAmount;
+  }
+  if (typeof input.vatRate === "number") {
+    normalized.vatRate = input.vatRate;
+  }
+  if (typeof input.deductibleIrpfPercent === "number") {
+    normalized.deductibleIrpfPercent = input.deductibleIrpfPercent;
+  }
+  if (input.isSyntheticFixture === true || input.isSyntheticFixture === false) {
+    normalized.isSyntheticFixture = input.isSyntheticFixture;
+  }
+  if (typeof input.label === "string" && input.label.trim()) {
+    normalized.label = input.label.trim();
+  }
+  if (typeof input.profileId === "string" && input.profileId.trim()) {
+    normalized.profileId = input.profileId.trim();
+  }
+  return normalized;
 }

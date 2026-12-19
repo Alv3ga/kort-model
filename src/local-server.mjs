@@ -118,6 +118,12 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!handle.directorStatus) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.directorStatus()));
       }
+      if (request.method === "POST" && url.pathname === "/kortia/factura/preview") {
+        if (!handle.previewKortiaInvoice) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 65536);
+        return send(200, await exclusive(() => handle.previewKortiaInvoice(payload)));
+      }
       if (request.method === "POST" && url.pathname === "/kortia/factura") {
         if (!handle.incorporateKortiaInvoice) return send(404, denied("Ruta no disponible."));
         if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
@@ -151,7 +157,13 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
       }
       return send(404, denied("Ruta no disponible."));
     } catch (error) {
-      if (!response.headersSent) send(error.status || 500, denied(error.status ? error.message : "No he podido completar la consulta local."));
+      if (!response.headersSent) {
+        const status = error.status || 500;
+        send(status, {
+          ...denied(error.status ? error.message : "No he podido completar la consulta local."),
+          ...(error.code ? { codigo: error.code } : {})
+        });
+      }
     }
   });
   return new Promise((resolve, reject) => {

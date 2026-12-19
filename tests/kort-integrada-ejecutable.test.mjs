@@ -288,7 +288,8 @@ test("integrada ejecutable: director con repo git real, fail-closed y persistenc
   const wealthOsStub = await startWealthOsStubServer();
   const kortiaFinance1 = await createKortiaFinanceBridge({
     dataDir: path.join(dataHome, "kortia-finance"),
-    wealthOsUrl: wealthOsStub.baseUrl
+    wealthOsUrl: wealthOsStub.baseUrl,
+    wealthOsCredential: wealthOsStub.token
   });
 
   const assessed = await directorBridge1.assessAndPropose({
@@ -355,7 +356,8 @@ test("integrada ejecutable: director con repo git real, fail-closed y persistenc
   });
   const kortiaFinance2 = await createKortiaFinanceBridge({
     dataDir: path.join(dataHome, "kortia-finance"),
-    wealthOsUrl: wealthOsStub.baseUrl
+    wealthOsUrl: wealthOsStub.baseUrl,
+    wealthOsCredential: wealthOsStub.token
   });
 
   const completed = await directorBridge2.continueAfterApproval({
@@ -456,7 +458,8 @@ test("integrada ejecutable: Desktop loopback, #mission-approve y director/kortia
   const wealthOsStubDesktop = await startWealthOsStubServer();
   const kortiaFinance = await createKortiaFinanceBridge({
     dataDir: path.join(dataHome, "kortia-finance"),
-    wealthOsUrl: wealthOsStubDesktop.baseUrl
+    wealthOsUrl: wealthOsStubDesktop.baseUrl,
+    wealthOsCredential: wealthOsStubDesktop.token
   });
 
   const stack = await startKortStack({

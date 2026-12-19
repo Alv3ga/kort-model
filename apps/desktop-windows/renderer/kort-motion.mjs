@@ -16,9 +16,14 @@ export function frameAt(spec,elapsed,reduced=false){
  const i=Math.floor(Math.max(0,elapsed)/spec.interval);
  return spec.loop?i%spec.frames:Math.min(i,spec.frames-1);
 }
+export function motionAssetUrl(name){
+ const file=String(name??'').replace(/[^a-z0-9_]/gi,'');
+ if(typeof window!=='undefined'&&window.kortDesktop)return 'kort-asset://motion/'+file+'.png';
+ return new URL('../assets/kort-original/motion/'+file+'.png',import.meta.url).href;
+}
 export function attachKortMotion({app,avatar,img,tag}){
  const preferences=matchMedia('(prefers-reduced-motion: reduce)');
- const local=name=>new URL('../assets/kort-original/motion/'+name+'.png',import.meta.url).href;
+ const local=name=>motionAssetUrl(name);
  let state=null,ready=false,serial=0,raf=0,start=0;
  function fallback(){ready=false;img.classList.add('hidden');avatar.classList.remove('original-active');app.classList.remove('kort-original-render');tag.textContent='PLACEHOLDER';cancelAnimationFrame(raf)}
  function applyReady(){avatar.classList.toggle('original-active',ready);app.classList.toggle('kort-original-render',ready);img.classList.toggle('hidden',!ready);tag.textContent=ready?'ORIGINAL · REVISIÓN':'PLACEHOLDER'}

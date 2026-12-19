@@ -5,9 +5,12 @@ import { sha256Json } from "./mission-contract.mjs";
 import { validateInvoiceInput } from "./invoice-input.mjs";
 import {
   createWealthOsFinanceClient,
-  resolveWealthOsUrlFromEnv
+  resolveWealthOsConnection
 } from "./wealthos-finance-client.mjs";
-import { WEALTHOS_UNAVAILABLE } from "./wealthos-invoice-contract.mjs";
+import {
+  WEALTHOS_INVOICE_CONFLICT,
+  WEALTHOS_UNAVAILABLE
+} from "./wealthos-invoice-contract.mjs";
 
 const LEDGER_SCHEMA = "kortia-finance-ledger-v1";
 const RECEIPT_SCHEMA = "kortia-invoice-receipt-v1";
@@ -40,7 +43,7 @@ export function formatInvoiceImpactExplanation(impact, meta = {}) {
   }
   lines.push(
     `Factura incorporada (${inv.documentSourceId}) · ${inv.date} · ${inv.category}.`,
-    `Motor: ${engineLabel} (delegado WealthOs POST /__kortia/invoice-impact, sin cálculo fiscal local en Kort).`,
+    `Motor: ${engineLabel} (delegado WealthOs POST /api/kort/invoice-register, sin cálculo fiscal local en Kort).`,
     `Gastos: deducible ${formatEuro(impact.expenses.deductibleExpenseCents)} · no deducible ${formatEuro(impact.expenses.nonDeductibleExpenseCents)} · delta mensual ${formatEuro(impact.expenses.monthlyDeltaCents)}.`,
     `Impuestos (WealthOs): IVA neto ${formatEuro(impact.taxes.vatSupportedCents)} · reserva IRPF ${formatEuro(impact.taxes.estimatedIrpfImpactCents)}.`,
     `Liquidez: delta mensual ${formatEuro(impact.liquidity.immediateNetCashDeltaCents)} · bruto ${formatEuro(impact.liquidity.grossCents)}.`
@@ -82,6 +85,8 @@ function buildReceipt(invoice, impact, meta) {
     explanation: meta.explanation ?? null,
     deltas: meta.deltas ?? impact.deltas ?? null,
     trace: meta.trace ?? impact.trace ?? [],
+    registration: meta.registration ?? null,
+    persisted: meta.persisted ?? null,
     invoice,
     impact: {
       expenses: impact.expenses,
@@ -100,39 +105,81 @@ function buildReceipt(invoice, impact, meta) {
 export async function createKortiaFinanceBridge(options = {}) {
   const dataDir = path.resolve(options.dataDir ?? ".");
   const ledgerPath = path.join(dataDir, "kortia-finance-ledger.json");
-  const wealthOsUrl =
-    options.wealthOsUrl ?? resolveWealthOsUrlFromEnv(options.env) ?? null;
-  const wealthOs = createWealthOsFinanceClient({
-    wealthOsUrl,
-    fetchImpl: options.fetchImpl,
-    credential: options.wealthOsCredential
+  const connection = await resolveWealthOsConnection({
+    wealthOsUrl: options.wealthOsUrl,
+    credential: options.wealthOsCredential,
+    token: options.wealthOsToken,
+    env: options.env,
+    discoveryPath: options.discoveryPath
   });
+  const wealthOs = createWealthOsFinanceClient({
+    wealthOsUrl: connection.url,
+    fetchImpl: options.fetchImpl,
+    credential: connection.token ?? options.wealthOsCredential,
+    env: options.env,
+    discoveryPath: options.discoveryPath,
+    invoicePath: options.invoicePath,
+    registerPath: options.registerPath,
+    profileId: options.profileId
+  });
+
+  function rethrowWealthOs(error) {
+    if (error?.code) {
+      const wrapped = new Error(error.message);
+      wrapped.code = error.code;
+      wrapped.httpStatus = error.httpStatus;
+      wrapped.remoteError = error.remoteError;
+      wrapped.conflictFields = error.conflictFields;
+      wrapped.invoiceId = error.invoiceId;
+      wrapped.retrySafe = error.retrySafe;
+      throw wrapped;
+    }
+    throw error;
+  }
 
   return {
     dataDir,
     ledgerPath,
     wealthOsConfigured: wealthOs.configured,
-    wealthOsEndpoint: wealthOs.endpoint ?? null,
+    wealthOsEndpoint: wealthOs.registerEndpoint ?? wealthOs.endpoint ?? null,
+    wealthOsPreviewEndpoint: wealthOs.previewEndpoint ?? null,
+    wealthOsRegisterEndpoint: wealthOs.registerEndpoint ?? null,
+
+    async health() {
+      try {
+        return await wealthOs.health();
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
+    },
 
     async computeImpact(invoice) {
-      const delegated = await wealthOs.delegateInvoiceImpact(invoice);
-      return delegated.impact;
+      try {
+        const preview = await wealthOs.previewInvoiceImpact(invoice);
+        return preview.impact;
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
+    },
+
+    async previewInvoice(invoice) {
+      try {
+        return await wealthOs.previewInvoiceImpact(invoice);
+      } catch (error) {
+        rethrowWealthOs(error);
+      }
     },
 
     async incorporateInvoice(invoice) {
       let delegated;
       try {
-        delegated = await wealthOs.delegateInvoiceImpact(invoice);
+        delegated = await wealthOs.registerInvoice(invoice);
       } catch (error) {
-        if (error?.code === WEALTHOS_UNAVAILABLE) {
-          const wrapped = new Error(error.message);
-          wrapped.code = WEALTHOS_UNAVAILABLE;
-          throw wrapped;
-        }
-        throw error;
+        rethrowWealthOs(error);
       }
 
-      const { impact, engineVersion, sourceId, explanation, deltas, trace } = delegated;
+      const { impact, engineVersion, sourceId, explanation, deltas, trace, registration, persisted } =
+        delegated;
 
       const receipt = buildReceipt(impact.invoice, impact, {
         sourceId,
@@ -140,16 +187,49 @@ export async function createKortiaFinanceBridge(options = {}) {
         explanation,
         deltas,
         trace,
-        wealthOsEndpoint: wealthOs.endpoint
+        registration,
+        persisted,
+        wealthOsEndpoint: wealthOs.registerEndpoint ?? wealthOs.endpoint
       });
       const ledger = await readLedger(ledgerPath);
 
       const duplicate = ledger.entries.find((e) => e.sourceId === receipt.sourceId);
       if (duplicate) {
+        if (registration === "idempotent_replay") {
+          const monthProjection = ledger.monthTotals[duplicate.monthKey] ?? null;
+          return {
+            impact: duplicate.impact,
+            receipt: duplicate.receipt,
+            engineVersion: duplicate.engineVersion,
+            monthProjection,
+            registration: "idempotent_replay",
+            kortiaPayload: {
+              schema: "kortia-finance-update-v1",
+              sourceId: duplicate.sourceId,
+              engineVersion: duplicate.engineVersion,
+              receiptSha256: duplicate.receiptSha256,
+              monthKey: duplicate.monthKey,
+              expenses: duplicate.impact.expenses,
+              taxes: duplicate.impact.taxes,
+              liquidity: {
+                ...duplicate.impact.liquidity,
+                projectedMonthNetCashDeltaCents: monthProjection?.netCashDeltaCents ?? 0
+              },
+              monthTotals: monthProjection,
+              delegatedFrom: "wealthos",
+              registration: "idempotent_replay"
+            },
+            explanation: formatInvoiceImpactExplanation(duplicate.impact, {
+              engineVersion: duplicate.engineVersion,
+              explanation: duplicate.receipt?.explanation
+            })
+          };
+        }
         const err = new Error(
           `BLOQUEO_IDEMPOTENCIA: factura ya incorporada (${receipt.sourceId})`
         );
-        err.code = "DUPLICATE_INVOICE";
+        err.code = WEALTHOS_INVOICE_CONFLICT;
+        err.httpStatus = 409;
         err.existing = duplicate;
         throw err;
       }
@@ -188,6 +268,7 @@ export async function createKortiaFinanceBridge(options = {}) {
         receipt,
         engineVersion,
         monthProjection,
+        registration: registration ?? "created",
         kortiaPayload: {
           schema: "kortia-finance-update-v1",
           sourceId: receipt.sourceId,
@@ -201,7 +282,8 @@ export async function createKortiaFinanceBridge(options = {}) {
             projectedMonthNetCashDeltaCents: monthProjection.netCashDeltaCents
           },
           monthTotals: monthProjection,
-          delegatedFrom: "wealthos"
+          delegatedFrom: "wealthos",
+          registration: registration ?? "created"
         },
         explanation: formatInvoiceImpactExplanation(impact, {
           ...explanationMeta,

@@ -130,9 +130,12 @@ test("Kortia finance: impacto determinista exacto, persistencia tras reinicio, s
   };
   const normalized = validateInvoiceInput(invoice);
   const request = toWealthOsInvoiceRequest(normalized);
-  const expected = stubCanonicalInvoiceImpact(request.invoice);
+  const expected = stubCanonicalInvoiceImpact(request.invoice, {
+    operation: "register",
+    registration: "created"
+  });
   assert.equal(expected.deltas.vatNetMonthly, 0);
-  assert.equal(expected.deltas.liquidityMonthly, -1000);
+  assert.equal(expected.deltas.liquidityMonthly, -1210);
   assert.equal(expected.sourceId, "kort-invoice-impact:factura-sintetica-001");
 
   const { bridge: bridge1, stub } = await createKortiaBridgeWithWealthOsStub({
@@ -143,7 +146,7 @@ test("Kortia finance: impacto determinista exacto, persistencia tras reinicio, s
   assert.match(incorporated.receipt.receiptSha256, /^[a-f0-9]{64}$/);
   assert.equal(incorporated.kortiaPayload.sourceId, expected.sourceId);
   assert.equal(incorporated.engineVersion, STUB_ENGINE_VERSION);
-  assert.equal(incorporated.impact.liquidity.immediateNetCashDeltaCents, -100_000);
+  assert.equal(incorporated.impact.liquidity.immediateNetCashDeltaCents, -121_000);
 
   await stub.close();
   const bridge2 = await createKortiaFinanceBridge({ dataDir: dir, wealthOsUrl: null });
@@ -151,7 +154,7 @@ test("Kortia finance: impacto determinista exacto, persistencia tras reinicio, s
   assert.equal(entries.length, 1);
   assert.equal(entries[0].receiptSha256, incorporated.receipt.receiptSha256);
   const month = await bridge2.getMonthTotals("2026-12");
-  assert.equal(month.netCashDeltaCents, -100_000);
+  assert.equal(month.netCashDeltaCents, -121_000);
 });
 
 test("negativos: fail-closed sin aprobación, alcance y secretos", async () => {
