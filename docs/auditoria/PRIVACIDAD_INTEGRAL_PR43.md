@@ -185,7 +185,7 @@ Resultados de esta entrega (Node v22.24.0, Linux):
 | --- | --- |
 | `node --test tests/privacy-integral.test.mjs` | **8 pass, 0 fail** |
 | `npm test` | **no ejecutable**: no hay `package.json` en la raíz (`ENOENT`) |
-| `node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs` | **318 tests, 317 pass, 1 skipped, 0 fail** |
+| `node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs` | **318 tests, 317 pass, 1 skipped, 0 fail** (local Node 22). En CI Node 20 la persistencia RAG/jobs usa fallback JSON. |
 | `node --test tests/kort-v2-*.test.mjs` | **32 pass, 0 fail** |
 | `node --test tests/kort-v2-1-*.test.mjs tests/personal-assistant/google-http-readonly.test.mjs` | **22 pass, 0 fail** |
 | `node --test tests/kort-consolidacion-candidata.test.mjs` | **7 pass, 0 fail** |

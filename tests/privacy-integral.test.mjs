@@ -147,6 +147,30 @@ async function seedHome(home) {
   return { docPath };
 }
 
+async function readIfPresent(file) {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function ragPersistenceDump(home) {
+  const candidates = [
+    path.join(home, "rag", "rag.sqlite"),
+    path.join(home, "rag", "rag-vectors.json"),
+    path.join(home, "rag.sqlite"),
+    path.join(home, "rag-vectors.json")
+  ];
+  const parts = [];
+  for (const file of candidates) {
+    const bytes = await readIfPresent(file);
+    if (bytes) parts.push(bytes);
+  }
+  return parts.map((item) => item.toString("utf8")).join("\n");
+}
+
 async function homeDump(home) {
   const files = [
     "memoria.json",
@@ -157,32 +181,20 @@ async function homeDump(home) {
     "sync-store.json",
     path.join("cache", "rag-cache.json"),
     path.join("exports", "memoria-export.json"),
-    path.join("logs", "kort-local.log")
+    path.join("logs", "kort-local.log"),
+    path.join("rag", "rag.sqlite"),
+    path.join("rag", "rag-vectors.json"),
+    path.join("jobs", "kort-jobs.sqlite"),
+    path.join("jobs", "kort-jobs.json"),
+    path.join("rag-docs", DOC_NAME),
+    path.join("rag-docs", "nota-ajena.md")
   ];
   const parts = [];
   for (const rel of files) {
-    try {
-      parts.push(await readFile(path.join(home, rel), "utf8"));
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
+    const bytes = await readIfPresent(path.join(home, rel));
+    if (bytes) parts.push(bytes);
   }
-  try {
-    parts.push(await readFile(path.join(home, "rag", "rag.sqlite")));
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-  }
-  try {
-    parts.push(await readFile(path.join(home, "jobs", "kort-jobs.sqlite")));
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-  }
-  try {
-    parts.push(await readFile(path.join(home, "rag-docs", DOC_NAME), "utf8"));
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-  }
-  return parts.map((item) => (Buffer.isBuffer(item) ? item.toString("utf8") : item)).join("\n");
+  return parts.map((item) => item.toString("utf8")).join("\n");
 }
 
 test("el inventario distingue superficies locales de sistemas externos", async () => {
@@ -239,8 +251,9 @@ test("la purga por documento retira el derivado y conserva el documento ajeno", 
   await assert.rejects(readFile(docPath, "utf8"), { code: "ENOENT" });
   const otherDoc = await readFile(path.join(home, "rag-docs", "nota-ajena.md"), "utf8");
   assert.match(otherDoc, new RegExp(OTHER));
-  const ragBytes = await readFile(path.join(home, "rag", "rag.sqlite"));
-  assert.equal(ragBytes.toString("utf8").includes(TOPIC), false);
+  const ragDump = await ragPersistenceDump(home);
+  assert.equal(ragDump.includes(TOPIC), false);
+  assert.equal(ragDump.includes(OTHER), true);
 });
 
 test("la purga de sesión vacía turnos y no afirma destrucción forense", async () => {
