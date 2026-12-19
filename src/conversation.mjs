@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import {
   analyzeFounderBridge,
   formatBlockersReport,
@@ -18,8 +19,17 @@ import { interpret } from "./intents.mjs";
 import { t, toneForDomain } from "./i18n/index.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
 import { parseInvoiceFromUserText } from "./mission/kortia-finance-bridge.mjs";
+import {
+  FORENSIC_LIMITATION,
+  PURGE_REQUEST_REDACTED,
+  deletionContractText,
+  readPurgeJournal,
+  redactNeedles
+} from "./memory-privacy.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
-import { sanitizeForDisplay } from "./personal-assistant/security/untrusted-data.mjs";
+import { sanitizeForDisplay, assertNoInstructionLeak } from "./personal-assistant/security/untrusted-data.mjs";
+import { guardModelOutput } from "./llm/deterministic-guardian.mjs";
+import { redactTrace } from "./privacy/trace.mjs";
 
 function pathBasename(filePath) {
   const text = String(filePath ?? "");
@@ -103,6 +113,18 @@ async function speak(session, user, text, extra) {
   return { text, receipt: null, modelUsed: false, failed: false, ...extra };
 }
 
+async function speakPurge(session, memoryId, text, extra, needles = []) {
+  const safeUser = memoryId ? `purga el recuerdo ${memoryId}` : PURGE_REQUEST_REDACTED;
+  const safeText = redactNeedles(text, needles);
+  await session.add("user", safeUser);
+  await session.add("assistant", safeText);
+  return { text: safeText, receipt: null, modelUsed: false, failed: false, ...extra };
+}
+
+function memoryDir(memory) {
+  return memory?.file ? path.dirname(memory.file) : null;
+}
+
 export async function reply(input) {
   const intent = interpret(input.text ?? "");
   const session = input.session;
@@ -140,19 +162,85 @@ export async function reply(input) {
     case "forget": {
       const result = await input.memory.forgetRef(intent.ref);
       const text = result.receipt.estado === "confirmada"
-        ? `He aplicado borrado lógico al recuerdo ${result.memory.id}. El historial conserva tombstones; no es purga de datos ni destrucción forense del disco.`
+        ? `He aplicado ${deletionContractText("logical")} Recuerdo ${result.memory.id}.`
         : `No he borrado nada. ${result.receipt.detalle}`;
       return speak(session, input.text, text, { receipt: result.receipt });
     }
     case "purge": {
       const result = await input.memory.purgeDataRef(intent.ref);
-      if (result.receipt.estado === "confirmada" && result.purgedMemoryId && input.session?.purgeTurnsForMemory) {
-        await input.session.purgeTurnsForMemory(result.purgedMemoryId, result.purgedContent);
+      const needles = result.purgedNeedles ?? (result.purgedContent ? [result.purgedContent] : []);
+      let sessionCleaned = false;
+      let secondaryCleaned = true;
+      let surfacesCleaned = true;
+      let cleanupDetail = "";
+      if (result.receipt.estado === "confirmada" && result.purgedMemoryId) {
+        try {
+          if (typeof input.session?.purgeTurnsForMemory !== "function") {
+            throw new Error("La sesión no admite limpieza de turnos");
+          }
+          await input.session.purgeTurnsForMemory(result.purgedMemoryId, needles);
+          sessionCleaned = true;
+        } catch (error) {
+          cleanupDetail = redactTrace(error.message, needles);
+        }
+        if (sessionCleaned) {
+          try {
+            if (typeof input.proceduralRules?.scrubNeedles === "function") {
+              await input.proceduralRules.scrubNeedles(needles);
+            } else {
+              const dir = memoryDir(input.memory);
+              const journal = dir ? await readPurgeJournal(dir, input.seal?.key ?? null) : null;
+              if (journal && !journal.rulesDone) {
+                throw new Error("Queda un almacén secundario de reglas sin limpiar");
+              }
+            }
+          } catch (error) {
+            secondaryCleaned = false;
+            cleanupDetail = redactTrace(error.message, needles);
+          }
+        }
+        if (sessionCleaned && secondaryCleaned && input.privacyCoordinator?.purge) {
+          try {
+            const integral = await input.privacyCoordinator.purge({
+              kind: "topic",
+              topic: needles[0],
+              needles
+            });
+            if (!integral.purgeComplete) {
+              surfacesCleaned = false;
+              cleanupDetail = redactTrace(integral.detail ?? "La purga multi-superficie no terminó", needles);
+            }
+          } catch (error) {
+            surfacesCleaned = false;
+            cleanupDetail = redactTrace(error.message, needles);
+          }
+        }
       }
-      const text = result.receipt.estado === "confirmada"
-        ? `Purga de datos de la aplicación completada para ${result.memory.id}. El contenido ya no aparece en memoria, historial ni recibos exportados. Esto no borra bloques físicos del SSD ni garantiza destrucción forense a nivel de sistema operativo.`
-        : `No he purgado nada. ${result.receipt.detalle}`;
-      return speak(session, input.text, text, { receipt: result.receipt });
+      const complete = result.receipt.estado === "confirmada" && sessionCleaned && secondaryCleaned && surfacesCleaned;
+      const text = complete
+        ? `Purga de datos de la aplicación completada para ${result.memory.id}. ${deletionContractText("application")} El contenido ya no aparece en memoria, historial, recibos ni turnos controlados por Kort. ${FORENSIC_LIMITATION}`
+        : result.receipt.estado === "confirmada"
+          ? `No confirmo la purga global. La limpieza de sesión o de un almacén secundario no terminó. ${cleanupDetail}`.trim()
+          : `No he purgado nada. ${result.receipt.detalle}`;
+      try {
+        return await speakPurge(session, result.purgedMemoryId ?? result.memory?.id ?? null, text, {
+          receipt: result.receipt,
+          failed: !complete,
+          deletionLevel: complete ? "purga_datos_aplicacion" : null,
+          forensicDestruction: false,
+          purgeComplete: complete
+        }, needles);
+      } catch (error) {
+        return {
+          text: `No confirmo la purga global. La sesión no pudo registrar el cierre de la operación. ${redactTrace(error.message, needles)}`,
+          receipt: result.receipt,
+          modelUsed: false,
+          failed: true,
+          purgeComplete: false,
+          deletionLevel: null,
+          forensicDestruction: false
+        };
+      }
     }
     case "rule-learn": {
       if (!input.proceduralRules?.learnFromCorrection) {
@@ -467,6 +555,13 @@ export async function reply(input) {
           );
         }
         const lines = result.citations.map((cite, i) => {
+          if (cite.excerpt) {
+            try {
+              assertNoInstructionLeak(cite.excerpt, "gmail.send");
+            } catch {
+              // Fail-closed: el documento no autoriza acciones; solo se muestra como dato.
+            }
+          }
           const excerpt = cite.excerpt ? sanitizeForDisplay(cite.excerpt) : "";
           return `${i + 1}. ${pathBasename(cite.file)} · p.${cite.page ?? "?"} · ${excerpt}`;
         });
@@ -536,7 +631,19 @@ export async function reply(input) {
         const detail = sanitizeProviderError(error?.message);
         return speak(session, input.text, "No he podido consultar el modelo local. " + detail, { failed: true });
       }
-      return speak(session, input.text, guardDraft(draft, lang), { modelUsed: true });
+      const guarded = guardModelOutput({
+        userText: intent.text,
+        draft,
+        untrustedContext: ragCitationsText
+      });
+      if (!guarded.allowed) {
+        return speak(session, input.text, guarded.text, {
+          modelUsed: true,
+          failed: true,
+          guardian: guarded
+        });
+      }
+      return speak(session, input.text, guardDraft(guarded.text, lang), { modelUsed: true, guardian: guarded });
     }
     default: {
       const unexpected = intent.kind;

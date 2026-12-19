@@ -89,6 +89,30 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!handle.listCapabilities) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.listCapabilities()));
       }
+      if (request.method === "GET" && url.pathname === "/estado-kort") {
+        if (!handle.getKortState) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.getKortState()));
+      }
+      if (request.method === "GET" && url.pathname === "/eventos-estado") {
+        if (!handle.subscribeKortState) return send(404, denied("Ruta no disponible."));
+        response.writeHead(200, {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-store",
+          connection: "keep-alive",
+          "x-content-type-options": "nosniff"
+        });
+        const writeEvent = (event) => {
+          response.write(`event: estado\ndata: ${JSON.stringify(event)}\n\n`);
+        };
+        if (handle.getKortState) {
+          writeEvent(await handle.getKortState());
+        }
+        const unsubscribe = handle.subscribeKortState(writeEvent);
+        request.on("close", () => {
+          if (typeof unsubscribe === "function") unsubscribe();
+        });
+        return;
+      }
       if (request.method === "GET" && url.pathname === "/memoria") {
         return send(200, await exclusive(() => handle.exportMemory()));
       }

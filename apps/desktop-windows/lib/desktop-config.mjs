@@ -23,7 +23,7 @@ function envInt(name, fallback) {
 
 /** Configuración del escritorio (solo variables de entorno; sin rutas en repo). */
 export function loadDesktopConfig(env = process.env) {
-  const model = env.KORT_DESKTOP_MODEL || env.KORT_MODEL || "qwen3:8b";
+  const model = env.KORT_DESKTOP_MODEL || env.KORT_MODEL || "qwen3.5:4b";
   const envB = (name, fallback) => envBool(name, fallback, env);
   const ollamaEndpoint = env.KORT_DESKTOP_OLLAMA_ENDPOINT || DEFAULT_OLLAMA_ENDPOINT;
   const kortPort = envInt("KORT_DESKTOP_KORT_PORT", 8794);

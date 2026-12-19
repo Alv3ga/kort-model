@@ -1,10 +1,16 @@
 import {
   DAILY_FALLBACK_MODEL,
   DAILY_PRIMARY_MODEL,
+  ON_DEMAND_MODEL,
   pickModelForTier,
   resolveDailyModel,
   routeToTier
 } from "./model-router.mjs";
+import {
+  ensureExclusiveResident,
+  isExplicitOnDemandRequest,
+  routeLocalModel
+} from "./llm/local-model-router.mjs";
 import { DEFAULT_KEEP_ALIVE, assertKeepAlive, assertLoopback, ollamaChat } from "./ollama-client.mjs";
 
 export const DEFAULT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434";
@@ -99,7 +105,13 @@ export function createRoutedOllamaProvider({
       if (route.tier === 0) {
         throw new Error("Tier 0: sin modelo");
       }
-      const model = pickModelForTier(route.tier, { models: tierModels, model: options.model });
+      const local = routeLocalModel({
+        text: userText,
+        demand8b: options.demand8b === true,
+        model: options.model ?? null
+      });
+      const model = options.model
+        ?? (local.explicitDemand ? ON_DEMAND_MODEL : pickModelForTier(route.tier, { models: tierModels, text: userText }));
       return ollamaChat({
         model,
         messages,
@@ -107,7 +119,7 @@ export function createRoutedOllamaProvider({
         fetchImpl,
         timeoutMs,
         stream: options.stream ?? stream,
-        keepAlive: options.keepAlive ?? keep_alive
+        keepAlive: options.keepAlive ?? (local.explicitDemand ? 0 : keep_alive)
       });
     },
     route(text, options = {}) {
@@ -150,7 +162,7 @@ export async function createRoutedOllamaProviderWithFallback({
     installed = null;
   }
   const resolvedDefault = resolveDailyModel({
-    requested: defaultModel,
+    requested: defaultModel === ON_DEMAND_MODEL ? DAILY_PRIMARY_MODEL : defaultModel,
     installed,
     primary: DAILY_PRIMARY_MODEL,
     fallback: DAILY_FALLBACK_MODEL
@@ -181,7 +193,10 @@ export async function createRoutedOllamaProviderWithFallback({
     defaultModel: resolvedDefault,
     tier1Model: tier1,
     tier2Model: tier2,
-    fallbackModel: DAILY_FALLBACK_MODEL
+    fallbackModel: DAILY_FALLBACK_MODEL,
+    onDemandModel: ON_DEMAND_MODEL,
+    isExplicitOnDemandRequest,
+    ensureExclusiveResident
   };
 }
 
