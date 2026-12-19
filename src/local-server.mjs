@@ -85,6 +85,10 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
       if (request.method === "GET" && url.pathname === "/salud") return send(200, { ok: true });
       if (request.method !== "GET" && request.method !== "POST") return send(405, denied("Método no permitido."));
       if (!authorized(request.headers.authorization, credential)) return send(401, denied("No autorizado."));
+      if (request.method === "GET" && url.pathname === "/capacidades") {
+        if (!handle.listCapabilities) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listCapabilities()));
+      }
       if (request.method === "GET" && url.pathname === "/memoria") {
         return send(200, await exclusive(() => handle.exportMemory()));
       }

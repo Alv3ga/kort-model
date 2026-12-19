@@ -22,6 +22,7 @@ import { resolveLanguage, resolveLocale } from "../src/i18n/index.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
 import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
+import { listUnifiedCapabilities } from "../src/kort-unified-runtime.mjs";
 import { createKortDirectorBridge } from "../src/mission/director-bridge.mjs";
 import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.mjs";
 import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-contract.mjs";
@@ -175,6 +176,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       credential,
       handle: {
         exportMemory: async () => memory.exportAll(),
+        listCapabilities: async () => listUnifiedCapabilities(),
         recentSession: async () => ({
           mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
         }),
