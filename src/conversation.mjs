@@ -17,9 +17,9 @@ import { answerStatus } from "./founder-status.mjs";
 import { DEFAULT_DOMAIN } from "./domains/skill-packs.mjs";
 import { interpret } from "./intents.mjs";
 import { t, toneForDomain } from "./i18n/index.mjs";
-import { probeKortiaLoopback } from "./intelligence/model-registry.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
 import { parseInvoiceFromUserText } from "./mission/kortia-finance-bridge.mjs";
+import { classifyKortiaEconomicQuery, runKortiaEconomicTurn } from "./mission/kortia-economic-turn.mjs";
 import {
   FORENSIC_LIMITATION,
   PURGE_REQUEST_REDACTED,
@@ -831,7 +831,8 @@ async function replyTurn(input) {
     case "chat": {
       if (!intent.text) return speak(session, input.text, t("chat.empty", lang));
       const chat = resolveChat(input);
-      if (!chat) {
+      const economicEarly = classifyKortiaEconomicQuery(intent.text);
+      if (!chat && !economicEarly) {
         return speak(session, input.text, t("chat.noModel", lang), { failed: true });
       }
       const status = input.loadFounder ? await input.loadFounder() : input.founder;
@@ -858,22 +859,53 @@ async function replyTurn(input) {
         memoryStore: input.memory,
         language: lang
       });
-      if (hybrid.handledDeterministically) {
-        let hybridOut = hybrid;
-        if (hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE") {
-          const kortia = await probeKortiaLoopback({ fetchImpl: input.fetchImpl ?? fetch });
-          hybridOut = {
+      if (hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION") {
+        return speak(session, input.text, hybrid.text, {
+          hybrid,
+          failed: true,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
+      }
+      const economicRoute = classifyKortiaEconomicQuery(intent.text);
+      if (
+        economicRoute ||
+        hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE"
+      ) {
+        const outcome = await runKortiaEconomicTurn({
+          text: intent.text,
+          route: economicRoute,
+          chat,
+          signal: input.signal ?? null,
+          kortiaFinance: input.kortiaFinance,
+          kortiaClient: input.kortiaClient,
+          kortiaUrl: input.kortiaUrl,
+          kortiaToken: input.kortiaToken,
+          kortiaPayload: input.kortiaPayload,
+          kortiaExplain: input.kortiaExplain,
+          fetchImpl: input.fetchImpl,
+          env: input.env,
+          discoveryPath: input.discoveryPath
+        });
+        const preservePrudence =
+          outcome.failed && hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE";
+        return speak(session, input.text, outcome.text, {
+          hybrid: {
             ...hybrid,
-            kortiaAvailable: kortia.available,
-            kortiaEndpoint: kortia.url,
-            text: kortia.available
-              ? `${hybrid.text} Kortia está disponible en 127.0.0.1:4319; el cálculo queda delegado a ese motor determinista.`
-              : `${hybrid.text} Kortia no responde en 127.0.0.1:4319; me abstengo y no invento cifras.`
-          };
-        }
-        return speak(session, input.text, hybridOut.text, {
-          hybrid: hybridOut,
-          failed: hybridOut.decision === "BLOCK_UNTRUSTED_OR_PERMISSION",
+            handledDeterministically: true,
+            decision: preservePrudence ? hybrid.decision : outcome.failed ? outcome.code : "KORTIA_ENGINE_EXPLAINED",
+            kortiaCode: outcome.code ?? null
+          },
+          failed: outcome.failed === true,
+          stopped: outcome.stopped === true,
+          modelUsed: outcome.modelUsed === true,
+          kortia: outcome.kortia ?? null,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
+      }
+      if (hybrid.handledDeterministically) {
+        return speak(session, input.text, hybrid.text, {
+          hybrid,
+          failed: hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION",
           ...(turnCitations.length ? { citations: turnCitations } : {})
         });
       }
@@ -906,10 +938,41 @@ async function replyTurn(input) {
         draft = await chat(messages, { signal: input.signal ?? null });
       } catch (error) {
         if (error?.name === "AbortError" || error?.code === "STOP_ACTIVE" || input.signal?.aborted) {
+          if (input.kortiaFinance?.cancel) {
+            try {
+              await input.kortiaFinance.cancel(null, {});
+            } catch {
+              /* STOP no inventa cifras */
+            }
+          }
           return speak(session, input.text, "He detenido la inferencia por STOP. El runtime local sigue operativo.", {
             failed: true,
             stopped: true
           });
+        }
+        if (error?.code === "KORTIA_DELEGATION_REQUIRED" || error?.code === "KORTIA_UNAVAILABLE_FAIL_CLOSED") {
+          const outcome = await runKortiaEconomicTurn({
+            text: intent.text,
+            chat,
+            signal: input.signal ?? null,
+            kortiaFinance: input.kortiaFinance,
+            kortiaClient: input.kortiaClient,
+            kortiaUrl: input.kortiaUrl,
+            kortiaToken: input.kortiaToken,
+            kortiaPayload: input.kortiaPayload,
+            kortiaExplain: input.kortiaExplain,
+            fetchImpl: input.fetchImpl,
+            env: input.env,
+            discoveryPath: input.discoveryPath
+          });
+          if (outcome) {
+            return speak(session, input.text, outcome.text, {
+              failed: outcome.failed === true,
+              stopped: outcome.stopped === true,
+              modelUsed: outcome.modelUsed === true,
+              kortia: outcome.kortia ?? null
+            });
+          }
         }
         const detail = sanitizeProviderError(error?.message);
         return speak(session, input.text, "No he podido consultar el modelo local. " + detail, {

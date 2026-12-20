@@ -192,12 +192,11 @@ test("[V5.1] SME Fund separa confirmado, interpretación e incertidumbre sin red
   }
 });
 
-test("[V5.1] FTS5 usa fallback OR en consultas naturales cuando AND no encuentra nada", async (t) => {
-  if (!(await isNodeSqliteAvailable())) {
-    t.skip("node:sqlite no está disponible");
-    return;
-  }
+test("[V5.1] FTS5 usa fallback OR en consultas naturales cuando AND no encuentra nada", async () => {
   const index = await createHybridFtsIndex({ dbPath: ":memory:" });
+  if (!(await isNodeSqliteAvailable())) {
+    assert.equal(index.backend, "memory-bm25");
+  }
   try {
     await index.ingestChunk({
       id: "c1",

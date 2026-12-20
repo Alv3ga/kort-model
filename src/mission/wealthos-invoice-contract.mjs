@@ -365,3 +365,220 @@ export function validateWealthOsImpactPayload(body, requestInvoice) {
   const { sourceId, invoiceId, deltas } = assertImpactShape(body, requestInvoice);
   return toLocalImpact(body, requestInvoice, sourceId, invoiceId, deltas);
 }
+
+/** Contrato v2 realmente implementado en Kortia `integration/kortia-unified-v1`. */
+export const KORTIA_V2_CONTRACT_ID = "kortia-economic-bridge/v2";
+export const KORTIA_POSITION_PATH = "/api/kort/position-current";
+export const KORTIA_CASHFLOW_PATH = "/api/kort/cashflow-monthly";
+export const KORTIA_TAX_PREVIEW_PATH = "/api/kort/tax-preview";
+export const KORTIA_CREATOR_PATH = "/api/kort/creator-evaluate";
+export const KORTIA_SCENARIO_PATH = "/api/kort/scenario-simulate";
+export const KORTIA_EVENTS_PATH = "/api/kort/events";
+export const KORTIA_DOCUMENT_PATH = "/api/kort/document-propose";
+export const KORTIA_CANCEL_PATH = "/api/kort/cancel";
+export const KORTIA_REVOKE_PATH = "/api/kort/revoke";
+
+export const KORTIA_UNAVAILABLE_FAIL_CLOSED = "KORTIA_UNAVAILABLE_FAIL_CLOSED";
+export const KORTIA_OPERATION_CANCELLED = "KORTIA_OPERATION_CANCELLED";
+export const KORTIA_NO_GO = "KORTIA_NO_GO";
+export const KORTIA_TOKEN_REVOKED = "KORTIA_TOKEN_REVOKED";
+
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function rejectV2(message) {
+  throw new Error(message);
+}
+
+function assertV2Envelope(body, operation) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    rejectV2("Respuesta Kortia v2 vacía o no es objeto");
+  }
+  if (body.contract !== KORTIA_V2_CONTRACT_ID) {
+    rejectV2("Contrato Kortia v2 ausente o distinto");
+  }
+  if (body.operation !== operation) {
+    rejectV2(`Operación Kortia v2 inesperada (${String(body.operation ?? "")})`);
+  }
+  if (body.persisted !== null) {
+    rejectV2("Kortia v2 no debe persistir en esta ruta");
+  }
+  if (body.usesLlm !== false) {
+    rejectV2("Kortia v2 debe declarar usesLlm: false");
+  }
+  return body;
+}
+
+function finiteNumber(value, label) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    rejectV2(`Kortia v2 debe devolver ${label} numérico`);
+  }
+  return value;
+}
+
+function aggregateObserved(value, label) {
+  if (!value || typeof value !== "object") rejectV2(`Kortia v2 debe devolver ${label}`);
+  return finiteNumber(value.observed, `${label}.observed`);
+}
+
+export function assertCashflowPeriod(period) {
+  const value = String(period ?? "").trim();
+  if (!PERIOD_RE.test(value)) {
+    throw wealthOsError("period debe ser YYYY-MM (fail-closed)", "WEALTHOS_BAD_REQUEST", { httpStatus: 400 });
+  }
+  return value;
+}
+
+export function validatePositionCurrentPayload(body) {
+  assertV2Envelope(body, "position_current");
+  if (typeof body.engine !== "string" || !body.engine.trim()) rejectV2("position-current debe devolver engine");
+  if (body.provenance !== "real_engine" && body.provenance !== "synthetic_fixture") {
+    rejectV2("position-current debe devolver provenance real_engine|synthetic_fixture");
+  }
+  finiteNumber(body.netWorthEur, "netWorthEur");
+  finiteNumber(body.availableLiquidityEur, "availableLiquidityEur");
+  if (body.liquidityEqualsNetWorth !== false) {
+    rejectV2("position-current debe separar liquidez y patrimonio");
+  }
+  return body;
+}
+
+export function validateCashflowMonthlyPayload(body, period) {
+  assertV2Envelope(body, "cashflow_monthly");
+  if (body.period !== period) rejectV2("cashflow-monthly devolvió un period distinto");
+  if (typeof body.engine !== "string" || !body.engine.trim()) rejectV2("cashflow-monthly debe devolver engine");
+  if (body.provenance !== "real_engine" && body.provenance !== "synthetic_fixture") {
+    rejectV2("cashflow-monthly debe devolver provenance");
+  }
+  aggregateObserved(body.income, "income");
+  aggregateObserved(body.transfersExcluded, "transfersExcluded");
+  aggregateObserved(body.monthlyNetCashFlow, "monthlyNetCashFlow");
+  return body;
+}
+
+export function validateTaxPreviewPayload(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    rejectV2("tax-preview devolvió un cuerpo inválido");
+  }
+  if (body.contract !== KORTIA_V2_CONTRACT_ID || body.operation !== "tax_preview") {
+    rejectV2("tax-preview no respeta el contrato v2");
+  }
+  if (body.persisted !== null || body.usesLlm !== false) {
+    rejectV2("tax-preview debe ser cálculo de solo lectura sin LLM");
+  }
+  const coverage = String(body.coverageLevel ?? "");
+  const decision = String(body.decision ?? "");
+  const blocked =
+    coverage === "unsupported" ||
+    coverage === "insufficient_data" ||
+    coverage === "review_required" ||
+    decision === "NO_GO" ||
+    body.result == null;
+  if (blocked) {
+    const err = wealthOsError(
+      `Kortia tax-preview fail-closed (${coverage || "sin cobertura"} / ${decision || "sin decisión"}). No se inventan cifras.`,
+      KORTIA_NO_GO,
+      {
+        httpStatus: 200,
+        coverageLevel: coverage || null,
+        decision: decision || null,
+        missingData: Array.isArray(body.missingData) ? body.missingData : [],
+        engineUsed: body.engineUsed ?? null,
+        provenance: body.provenance ?? null
+      }
+    );
+    throw err;
+  }
+  if (decision !== "GO" && decision !== "GO_LIMITED") {
+    rejectV2("tax-preview debe devolver decision GO|GO_LIMITED cuando hay resultado");
+  }
+  if (typeof body.engineUsed !== "string" || !body.engineUsed.trim()) {
+    rejectV2("tax-preview soportado debe devolver engineUsed");
+  }
+  if (!body.result || typeof body.result !== "object") rejectV2("tax-preview soportado debe devolver result");
+  const resultado = body.result?.valores?.resultado;
+  finiteNumber(resultado, "result.valores.resultado");
+  return body;
+}
+
+export function validateCreatorEvaluatePayload(body) {
+  if (!body || typeof body !== "object") rejectV2("creator-evaluate devolvió un cuerpo inválido");
+  if (body.contract !== KORTIA_V2_CONTRACT_ID || body.operation !== "creator_evaluate") {
+    rejectV2("creator-evaluate no respeta el contrato v2");
+  }
+  if (body.persisted !== null || body.usesLlm !== false) {
+    rejectV2("creator-evaluate debe ser cálculo de solo lectura sin LLM");
+  }
+  if (body.incomplete === true) {
+    throw wealthOsError(
+      "Kortia creator-evaluate incompleto (fail-closed). No se inventan cifras profesionales.",
+      KORTIA_NO_GO,
+      { missingData: Array.isArray(body.missingData) ? body.missingData : [], engine: body.engine ?? null }
+    );
+  }
+  if (body.engine !== "CreatorEconomyEngine") rejectV2("creator-evaluate debe devolver engine CreatorEconomyEngine");
+  finiteNumber(body.grossInvoicedEur, "grossInvoicedEur");
+  finiteNumber(body.netProfitBeforeTaxEur, "netProfitBeforeTaxEur");
+  finiteNumber(body.cashCollectedEur, "cashCollectedEur");
+  return body;
+}
+
+export function validateScenarioSimulatePayload(body) {
+  assertV2Envelope(body, "scenario_simulate");
+  if (body.mutatedRealState !== false) {
+    rejectV2("scenario-simulate no puede mutar el estado real");
+  }
+  if (typeof body.engine !== "string" || !body.engine.trim()) rejectV2("scenario-simulate debe devolver engine");
+  const state = body.state;
+  if (!state || typeof state !== "object") rejectV2("scenario-simulate debe devolver state");
+  if (state.status === "pendiente_informacion" || state.status === "bloqueado" || state.status === "desconocido") {
+    throw wealthOsError(
+      `Kortia scenario-simulate fail-closed (${state.status}). No se inventan cifras de simulación.`,
+      KORTIA_NO_GO,
+      { status: state.status, missingData: Array.isArray(state.missingData) ? state.missingData : [] }
+    );
+  }
+  if (state.status !== "completo") rejectV2("scenario-simulate debe devolver state.status completo");
+  if (!Array.isArray(state.figures)) rejectV2("scenario-simulate debe devolver state.figures");
+  return body;
+}
+
+export function validateEventsPayload(body) {
+  assertV2Envelope(body, "events");
+  if (!ISO_DATE_RE.test(String(body.asOfDate ?? ""))) rejectV2("events debe devolver asOfDate YYYY-MM-DD");
+  if (!Number.isInteger(body.count) || body.count < 0) rejectV2("events debe devolver count entero");
+  if (!Array.isArray(body.events) || body.events.length !== body.count) {
+    rejectV2("events debe devolver events[] coherente con count");
+  }
+  return body;
+}
+
+export function validateDocumentProposePayload(body) {
+  assertV2Envelope(body, "document_propose");
+  if (body.confirmed !== false) rejectV2("document-propose no puede confirmar por sí solo");
+  if (body.requiresUserAuthority !== true) rejectV2("document-propose exige autoridad del usuario");
+  if (!Array.isArray(body.permissionsGranted) || body.permissionsGranted.length !== 0) {
+    rejectV2("document-propose no concede permisos");
+  }
+  if (body.trustLevel !== "untrusted_data") rejectV2("document-propose debe marcar untrusted_data");
+  const proposal = body.proposal;
+  if (!proposal || typeof proposal !== "object") rejectV2("document-propose debe devolver proposal");
+  if (proposal.status !== "PENDING_CONFIRMATION") {
+    rejectV2("document-propose debe quedar en PENDING_CONFIRMATION");
+  }
+  return body;
+}
+
+export function validateCancelPayload(body) {
+  if (!body || typeof body !== "object" || body.ok !== true || !Number.isInteger(body.cancelled)) {
+    rejectV2("cancel debe devolver ok y cancelled");
+  }
+  return body;
+}
+
+export function validateRevokePayload(body) {
+  if (!body || typeof body !== "object" || body.ok !== true || body.revoked !== true) {
+    rejectV2("revoke debe devolver ok y revoked");
+  }
+  return body;
+}
