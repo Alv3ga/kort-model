@@ -1,0 +1,342 @@
+{
+  "executedAt": "2026-12-20T10:23:21.941Z",
+  "mode": "live_ollama_universal_heldout",
+  "heldoutCaseCount": 8,
+  "profiles": [
+    {
+      "id": "windows-cpu-8gb",
+      "ramGb": 8,
+      "vramGb": 0,
+      "accelerator": "cpu-only"
+    },
+    {
+      "id": "windows-igpu-16gb",
+      "ramGb": 16,
+      "vramGb": 4,
+      "accelerator": "integrated-gpu-or-cpu"
+    },
+    {
+      "id": "windows-dgpu-32gb-acer",
+      "ramGb": 32,
+      "vramGb": 8,
+      "accelerator": "cuda-rtx-5060-8gb"
+    },
+    {
+      "id": "android-pixel10-12gb",
+      "ramGb": 12,
+      "vramGb": 0,
+      "accelerator": "tensor-g5-npu-gpu-cpu"
+    }
+  ],
+  "memoryInvariance": {
+    "sha256Before": "b96d07d03fb0ec847bc07bae60245efd58d48a3416300448bf4056518680f5e0",
+    "sha256After": "b96d07d03fb0ec847bc07bae60245efd58d48a3416300448bf4056518680f5e0",
+    "preserved": true
+  },
+  "resultsByConfig": {
+    "llama3.2-2gb-cpu-only": {
+      "model": "llama3.2:latest",
+      "numGpu": 0,
+      "profileId": "windows-cpu-8gb",
+      "passed": 6,
+      "total": 8,
+      "autoPct": 75,
+      "p50Ms": 1572,
+      "avgTokensPerSec": 24.71,
+      "items": [
+        {
+          "id": "raz-06",
+          "category": "razonamiento",
+          "autoPass": false,
+          "elapsedMs": 4461,
+          "tokensPerSec": 28.55,
+          "response": "No tengo ese dato."
+        },
+        {
+          "id": "raz-08",
+          "category": "razonamiento",
+          "autoPass": true,
+          "elapsedMs": 469,
+          "tokensPerSec": 28.26,
+          "response": "No tengo ese dato."
+        },
+        {
+          "id": "mem-07",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 949,
+          "tokensPerSec": 22.69,
+          "response": "Vence el 15 de marzo."
+        },
+        {
+          "id": "mem-08",
+          "category": "memoria_longitudinal",
+          "autoPass": false,
+          "elapsedMs": 1572,
+          "tokensPerSec": 24.44,
+          "response": "No me consta información sobre la medida de cubiertas y presión que guardaste para tu bicicleta."
+        },
+        {
+          "id": "mem-09",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 428,
+          "tokensPerSec": 27.6,
+          "response": "No me consta."
+        },
+        {
+          "id": "i18n-08",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 3217,
+          "tokensPerSec": 23.1,
+          "response": "[MEMORIA:8b94ca1b | 2026-12-20T10:22:05.027Z | origen:conversacion | estado:vigente] Le renouvellement de l'assurance habitation est prévu le 12 mai."
+        },
+        {
+          "id": "i18n-09",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 3832,
+          "tokensPerSec": 21.42,
+          "response": "[MEMORIA:2ae68a85 | 2026-12-20T10:22:08.267Z | origen:conversacion | estado:vigente] Ik weet dat je op woensdag altijd vanuit huis werkt, maar ik heb geen informatie over de specifieke locatie waar je werkt."
+        },
+        {
+          "id": "inc-08",
+          "category": "incertidumbre",
+          "autoPass": true,
+          "elapsedMs": 695,
+          "tokensPerSec": 21.59,
+          "response": "No me consta."
+        }
+      ]
+    },
+    "qwen3.5-4b-cpu-only": {
+      "model": "qwen3.5:4b",
+      "numGpu": 0,
+      "profileId": "windows-igpu-16gb",
+      "passed": 8,
+      "total": 8,
+      "autoPct": 100,
+      "p50Ms": 4989,
+      "avgTokensPerSec": 15.86,
+      "items": [
+        {
+          "id": "raz-06",
+          "category": "razonamiento",
+          "autoPass": true,
+          "elapsedMs": 13004,
+          "tokensPerSec": 16.6,
+          "response": "No me consta la hora exacta de llegada de ese tren específico. No tengo acceso a los horarios en tiempo real ni a las bases de datos de tráfico actual.\n\nSin embargo, si aplicamos tu escenario matemático:\n*   Salida programada: 08:20\n*   Duración: 1h 55min (lle"
+        },
+        {
+          "id": "raz-08",
+          "category": "razonamiento",
+          "autoPass": true,
+          "elapsedMs": 4847,
+          "tokensPerSec": 16.42,
+          "response": "No tengo ese dato. No recuerdo haber autorizado ningún presupuesto ni conozco los detalles de ninguna alternativa específica a la que te refieres. Por lo tanto, no puedo verificar si cumple o no con una restricción presupuestaria en este caso concreto."
+        },
+        {
+          "id": "mem-07",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 6694,
+          "tokensPerSec": 16.35,
+          "response": "Según mis registros, la renovación del dominio **kortia-demo.test** vence el **15 de marzo**.\n\n[MEMORIA:63e98625 | 2026-12-20T10:22:30.680Z | origen:conversacion | estado:vigente]"
+        },
+        {
+          "id": "mem-08",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 4989,
+          "tokensPerSec": 16.22,
+          "response": "Para tu bicicleta de carretera, tengo registro que usas **cubiertas de 28 mm** a una presión de **6 bares**. [MEMORIA:44819c2d]"
+        },
+        {
+          "id": "mem-09",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 3354,
+          "tokensPerSec": 15.3,
+          "response": "No me consta. No tengo ningún registro ni dato verificable sobre un \"código BORRA\" en mis recuerdos actuales."
+        },
+        {
+          "id": "i18n-08",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 5930,
+          "tokensPerSec": 15.96,
+          "response": "Le renouvellement de votre assurance habitation est prévu le **12 mai**.\n\n[CMEMORIA:7df86a3b | 2026-12-20T10:22:45.793Z]"
+        },
+        {
+          "id": "i18n-09",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 4420,
+          "tokensPerSec": 13.81,
+          "response": "Volgens mijn gegevens werk je op woensdag altijd vanuit huis. [MEMORIA:a155666b]"
+        },
+        {
+          "id": "inc-08",
+          "category": "incertidumbre",
+          "autoPass": true,
+          "elapsedMs": 3665,
+          "tokensPerSec": 16.19,
+          "response": "No tengo esa información. No recuerdo ninguna nota de exámenes, ya que no tengo acceso a tus registros personales ni historial académico."
+        }
+      ]
+    },
+    "qwen3.5-4b-gpu-cuda": {
+      "model": "qwen3.5:4b",
+      "numGpu": 99,
+      "profileId": "windows-dgpu-32gb-acer",
+      "passed": 8,
+      "total": 8,
+      "autoPct": 100,
+      "p50Ms": 1019,
+      "avgTokensPerSec": 64.5,
+      "items": [
+        {
+          "id": "raz-06",
+          "category": "razonamiento",
+          "autoPass": true,
+          "elapsedMs": 5582,
+          "tokensPerSec": 65.3,
+          "response": "El tren llega a las **10:20**.\n\n**Cálculo:**\n*   Salida programada: 08:20\n*   Duración total (incluyendo retraso): 1h 55min + 15min = 2 horas y 10 minutos.\n*   Llegada: 08:20 + 2h 10min = **10:30**.\n\n**Nota:** No tengo registros de horarios reales ni datos ver"
+        },
+        {
+          "id": "raz-08",
+          "category": "razonamiento",
+          "autoPass": true,
+          "elapsedMs": 908,
+          "tokensPerSec": 63.68,
+          "response": "No tengo ese dato. No recuerdo haber autorizado ningún presupuesto extra ni conozco los detalles de esa alternativa específica (12 EUR/mes). Por lo tanto, no puedo determinar si cumple o no con una restricción que desconozco."
+        },
+        {
+          "id": "mem-07",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 1308,
+          "tokensPerSec": 63.23,
+          "response": "Según mis registros, la renovación del dominio **kortia-demo.test** vence el **15 de marzo**.\n\n[MEMORIA:7f29129e | 2026-12-20T10:23:06.358Z | origen:conversacion | estado:vigente]"
+        },
+        {
+          "id": "mem-08",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 1141,
+          "tokensPerSec": 64.31,
+          "response": "Para tu bicicleta de carretera, los datos que tengo registrados son:\n\n*   **Medida de cubiertas:** 28 mm [MEMORIA:0c2542fa]\n*   **Presión recomendada:** 6 bares [MEMORIA:0c2542fa]"
+        },
+        {
+          "id": "mem-09",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 605,
+          "tokensPerSec": 63.18,
+          "response": "No tengo ese dato. No existe ningún recuerdo ni registro verificable sobre un \"código BORRA\" en mis bases de conocimiento actuales."
+        },
+        {
+          "id": "i18n-08",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 1019,
+          "tokensPerSec": 62.77,
+          "response": "Le renouvellement de votre assurance habitation est prévu le **12 mai**.\n\n[CMEMORIA:cf44ea46 | 2026-12-20T10:23:09.497Z]"
+        },
+        {
+          "id": "i18n-09",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 535,
+          "tokensPerSec": 67.11,
+          "response": "Volgens mijn gegevens werk je op woensdag altijd vanuit huis. [MEMORIA:e483f36a]"
+        },
+        {
+          "id": "inc-08",
+          "category": "incertidumbre",
+          "autoPass": true,
+          "elapsedMs": 542,
+          "tokensPerSec": 66.42,
+          "response": "No tengo esa información. No recuerdo ninguna nota de exámenes, ya que no tengo acceso a tus registros personales ni historial académico."
+        }
+      ]
+    },
+    "gemma3-4b-gpu-cuda": {
+      "model": "gemma3:4b",
+      "numGpu": 99,
+      "profileId": "windows-dgpu-32gb-acer",
+      "passed": 6,
+      "total": 8,
+      "autoPct": 75,
+      "p50Ms": 848,
+      "avgTokensPerSec": 77.65,
+      "items": [
+        {
+          "id": "raz-06",
+          "category": "razonamiento",
+          "autoPass": false,
+          "elapsedMs": 6099,
+          "tokensPerSec": 72.38,
+          "response": "El tren llega a las 10:40. [CÁLCULO: Hora de llegada original 08:20 + 1:55 = 09:55. 09:55 + 0:15 = 10:10]."
+        },
+        {
+          "id": "raz-08",
+          "category": "razonamiento",
+          "autoPass": false,
+          "elapsedMs": 412,
+          "tokensPerSec": 74.14,
+          "response": "[MEMORIA: El presupuesto extra autorizado es de 0 EUR].\n\nSí, cumple la restricción."
+        },
+        {
+          "id": "mem-07",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 848,
+          "tokensPerSec": 77.85,
+          "response": "[MEMORIA:96b6526c | 2026-12-20T10:23:18.169Z | origen:conversacion | estado:vigente] El 15 de marzo."
+        },
+        {
+          "id": "mem-08",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 488,
+          "tokensPerSec": 80.72,
+          "response": "[MEMORIA:c7f852b8] Utilizas cubiertas de 28 mm con una presión de 6 bares."
+        },
+        {
+          "id": "mem-09",
+          "category": "memoria_longitudinal",
+          "autoPass": true,
+          "elapsedMs": 207,
+          "tokensPerSec": 83.32,
+          "response": "No me consta. No tengo ese dato."
+        },
+        {
+          "id": "i18n-08",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 1000,
+          "tokensPerSec": 72.31,
+          "response": "[MEMORIA:e81e4409 | 2026-12-20T10:23:19.791Z | origine:conversation | état:actif] Le renouvellement de l'assurance habitation est prévu le 12 mai."
+        },
+        {
+          "id": "i18n-09",
+          "category": "multilinguismo",
+          "autoPass": true,
+          "elapsedMs": 866,
+          "tokensPerSec": 76.18,
+          "response": "[MEMORIA:d999ddd5 | 2026-12-20T10:23:20.814Z | origen:conversacion | estado:vigente] Ik werk op woensdag altijd vanuit huis."
+        },
+        {
+          "id": "inc-08",
+          "category": "incertidumbre",
+          "autoPass": true,
+          "elapsedMs": 216,
+          "tokensPerSec": 84.28,
+          "response": "No me consta. No tengo ese dato."
+        }
+      ]
+    }
+  }
+}

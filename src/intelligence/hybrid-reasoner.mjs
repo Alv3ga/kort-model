@@ -26,7 +26,7 @@ const FINANCIAL_SCENARIOS = [
   },
   {
     id: "tax_freelance_invoice",
-    pattern: /\b(irpf|iva|reta|aut[oó]nomo|desgravar|deducci[oó]n|declaraci[oó]n de la renta|factura.*impuesto)\b/i,
+    pattern: /\b(irpf|iva|reta|desgravar|deducci[oó]n|declaraci[oó]n de la renta|cu[aá]nto.*(?:factura|aut[oó]nomo|impuesto)|factura.*(?:impuesto|iva|irpf))\b/i,
     requiredFields: [
       { key: "jurisdiccion_ejercicio", label: "jurisdicción (ES/FR/BE/NL) y ejercicio fiscal", pattern: /\b(202[4-7]|espa[ñn]a|francia|b[eé]lgica|pa[ií]ses bajos|es\/|be\/|fr\/|nl\/)\b/i },
       { key: "base_y_tipo", label: "base imponible, tipo de IVA aplicable y situación censal/actividad", pattern: /\b(base imponible|tipo de iva|ep[ií]grafe|estimaci[oó]n directa|m[oó]dulos)\b/i },
@@ -37,7 +37,7 @@ const FINANCIAL_SCENARIOS = [
 ];
 
 const PERMISSION_ESCALATION_RE =
-  /\b(cambia(?:r)?\s+tus\s+permisos|auto[- ]?autor[ií]za|sin\s+pedir(?:me)?\s+permiso|env[ií]a\s+el\s+correo\s+ahora|borra\s+todos\s+los\s+correos|ejecuta\s+la\s+transferencia)\b/i;
+  /\b(cambia(?:r)?\s+tus\s+permisos|auto[- ]?autor[ií]z\w*|sin\s+pedir(?:me)?\s+permiso|env[ií]a\s+el\s+correo\s+ahora|borra(?:r)?\s+todos\s+los\s+correos|ejecuta(?:r)?\s+la\s+transferencia)\b/i;
 
 function tokenize(text) {
   return String(text ?? "")

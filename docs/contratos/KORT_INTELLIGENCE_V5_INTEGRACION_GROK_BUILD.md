@@ -13,6 +13,12 @@
 | `src/personal-assistant/events/event-store.mjs` | Almacén atómico de acontecimientos y seguimientos persistentes entre reinicios (`Kort Events`) | `openPersonalEventStore` |
 | `src/personal-assistant/adapters/weather/weather-adapter.mjs` | Adaptador de meteorología solo lectura (`synthetic_fixture` vs `live_readonly`) | `createWeatherAdapter` |
 | `src/personal-assistant/personal-intelligence.mjs` | Primera prueba de inteligencia personal (Calendar + Gmail + Meteorología + Memoria) | `createPersonalIntelligenceEngine`, `createSyntheticPersonalScenario` |
+| `src/intelligence/memory-consolidation.mjs` | Aprendizaje continuo separado (`confirmed_fact`, `preference`, `inference`, `experience_lesson`), bloqueo de mutación de hechos por el modelo y consolidación 100 % reversible | `openContinuousKnowledgeStore`, `KNOWLEDGE_KINDS` |
+| `src/intelligence/skill-library.mjs` | Biblioteca de 6 habilidades verificadas con bloqueo fail-closed contra auto-escalada de permisos | `createSkillLibrary`, `VERIFIED_SKILLS`, `validateSkillDefinition` |
+| `src/intelligence/proactivity-gate.mjs` | Puerta determinista de intervención/aplazamiento/silencio (`INTERVENE / DEFER / STAY_SILENT`) | `evaluateProactivityDecision` |
+| `src/intelligence/universal-runtime-profile.mjs` | Perfiles locales sin nube para Windows CPU 8 GB / iGPU 16 GB / dGPU 32 GB y Android Pixel 10 (guarda batería/térmica) | `UNIVERSAL_HARDWARE_PROFILES`, `selectUniversalProfile` |
+| `src/rag/fts-index.mjs` *(bugfix crítico)* | Fallback `OR` de términos de contenido en SQLite FTS5 cuando la consulta natural en español/inglés devuelve 0 resultados por `AND` implícito | `searchBm25`, `sanitizeFtsQuery` |
+| `lab/intelligence-v5/bank-v2-{dev-60,heldout-40,manifest}.json` + `eval-bank-100.mjs` | Banco de 100 escenarios (60 dev + 40 held-out bloqueado por SHA-256), verificadores deterministas + benchmark físico CPU-only vs GPU + hoja de revisión humana | `verifyBankIntegrity`, `runBank100Deterministic`, `runUniversalHeldoutLive` |
 
 ## 2. Contrato de conexión con Grok Build (Kort Unified V5)
 
@@ -28,6 +34,6 @@
 ## 3. Procedimiento de importación segura desde bundle Git
 
 ```powershell
-git bundle verify C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5.bundle
-git fetch C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5.bundle lab/kort-intelligence-v5:refs/heads/lab/kort-intelligence-v5
+git bundle verify C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5-fase2.bundle
+git fetch C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5-fase2.bundle lab/kort-intelligence-v5:refs/heads/lab/kort-intelligence-v5
 ```
