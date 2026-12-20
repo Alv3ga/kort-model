@@ -28,7 +28,7 @@ const SENSITIVE_NAME_PATTERNS = [
   /\.(?:pem|key|p12|pfx|dpapi|kdbx)$/i,
   /^credencial\.txt$/i,
   /^id_(?:rsa|ed25519|ecdsa)/i,
-  /(?:^|[-_.])(secret|secrets|private[-_]?key|tokens?\.json|oauth[-_]?secret)/i
+  /(?:^|[-_.])(secret|secrets|credentials?\.json|service[-_]?account.*\.json|private[-_]?key|tokens?\.json|oauth[-_]?secret)/i
 ];
 
 const IGNORED_DIRS = new Set([".git", "node_modules", "dist", "build", ".factory", "target"]);

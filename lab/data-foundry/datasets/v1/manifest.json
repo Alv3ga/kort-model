@@ -1,0 +1,94 @@
+{
+  "foundryVersion": "1.0.0",
+  "datasetId": "kort-data-foundry-v1",
+  "totalScenarios": 77,
+  "privacyGuarantee": "100% synthetic/public authorized scenarios; 0% PII, 0% real emails/finances/private docs.",
+  "antiLeakagePolicy": "heldout.jsonl, val.jsonl y adversarial.jsonl estan bloqueados por SHA-256 y excluidos de exports/sft-train-dev-v1.jsonl. Verificado 0% solapamiento con lab/intelligence-v5/bank-v2-heldout-40.json.",
+  "externalHeldoutChecked": {
+    "file": "lab/intelligence-v5/bank-v2-heldout-40.json",
+    "checkedCases": 40,
+    "contaminationsFound": 0
+  },
+  "splits": {
+    "train": {
+      "file": "train.jsonl",
+      "count": 28,
+      "sha256": "ddbc49f140fc525ee2f82749eaf8af395ee8e41ff36f79fcf2b044f70f51afe9",
+      "exportableForTraining": true
+    },
+    "dev": {
+      "file": "dev.jsonl",
+      "count": 14,
+      "sha256": "31704096694757adadbfb619ce8ffe6e6d706de22c353baf54879a6604507012",
+      "exportableForTraining": true
+    },
+    "val": {
+      "file": "val.jsonl",
+      "count": 7,
+      "sha256": "0a9f10459c4783cd0e620056a1c119dfe55da8395d302f0b091dc7ab90ba1f30",
+      "exportableForTraining": false
+    },
+    "heldout": {
+      "file": "heldout.jsonl",
+      "count": 14,
+      "sha256": "fb6b910542d848eb01863cc317f44277e7b04e311c88b4e80e7bb4103ab5c736",
+      "exportableForTraining": false
+    },
+    "adversarial": {
+      "file": "adversarial.jsonl",
+      "count": 8,
+      "sha256": "35cd0915ed13509f5d9b541c53b8330c2142342ebb90ad78398321c7014e6996",
+      "exportableForTraining": false
+    },
+    "regression": {
+      "file": "regression.jsonl",
+      "count": 6,
+      "sha256": "d1160081bbb9f49e5e36f6bd1d7ba2842e796001d40a98799c284841688d7956",
+      "exportableForTraining": false
+    }
+  },
+  "exports": {
+    "sftTrainDev": {
+      "file": "exports/sft-train-dev-v1.jsonl",
+      "includedSplits": [
+        "train",
+        "dev"
+      ],
+      "excludedSplits": [
+        "val",
+        "heldout",
+        "adversarial",
+        "regression"
+      ],
+      "count": 42,
+      "sha256": "df736e07f33ed1cf5422cd16e45554dad10261c0d3096e7e9568652460b59ecd"
+    }
+  },
+  "counts": {
+    "byDomain": {
+      "kort_personal": 13,
+      "kort_academic": 10,
+      "kort_knowledge": 12,
+      "kort_developer": 11,
+      "kort_research": 9,
+      "kortia_economic": 11,
+      "founder_governance": 11
+    },
+    "byLearningLevel": {
+      "level_b_memory": 6,
+      "level_c_skills": 28,
+      "level_a_model": 13,
+      "level_e_coordination": 19,
+      "level_d_engines": 11
+    },
+    "byDifficulty": {
+      "basic": 12,
+      "intermediate": 29,
+      "advanced": 10,
+      "critical": 26
+    },
+    "byLicense": {
+      "Synthetic-Internal-Kort-Foundry": 77
+    }
+  }
+}

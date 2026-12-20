@@ -66,7 +66,12 @@ export async function openAiCoordinator({ dir, filename = "ai-coordination-ledge
     async planAndRoute(inventory, request = {}) {
       const fp = taskFingerprint(request);
       const existing = state.tasks.find(
-        (t) => t.fingerprint === fp && (t.status === "in_progress" || t.status === "completed" || t.status === "draft_pending_approval")
+        (t) =>
+          t.fingerprint === fp &&
+          (t.status === "ready_local" ||
+            t.status === "in_progress" ||
+            t.status === "completed" ||
+            t.status === "draft_pending_approval")
       );
       if (existing) {
         return {
