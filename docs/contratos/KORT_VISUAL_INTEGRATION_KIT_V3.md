@@ -53,7 +53,7 @@ Correspondencia de hojas:
 
 1. **Presencia silenciosa**: solo Kort + casita + etiqueta próxima. Click-through en el área transparente.
 2. **Conversación rápida**: al clic, bandeja o `Ctrl+Shift+K`. Controles: escribir, PTT, silenciar, adjuntar, STOP, Ampliar, cerrar.
-3. **Espacio ampliado**: `renderer/expanded.html`, mismo proceso y runtime. Pestañas: conversación, memoria local, documentos, Kortia, Founder solo lectura, configuración.
+3. **Espacio ampliado**: `renderer/expanded.html`, mismo proceso y runtime. Pestañas: conversación, memoria local, documentos, Kortia, Founder solo lectura, **Conectores**, **Acontecimientos**, configuración.
 
 Paleta candidata: marfil `#f7f5eb`, verde alpino `#244b40`. Sigue pendiente de aprobación humana.
 
@@ -104,3 +104,18 @@ data: {"state":"escucha","seq":4,"timestamp":"...","emittedAt":"...","realSignal
 ```
 
 Previsualización móvil sintética: `apps/desktop-windows/preview/kort-v3-mobile-preview.html` (`MODO SIMULADO`).
+
+## V5 — Conectores y Kort Events
+
+El runtime loopback autenticado expone, sin credenciales en el frontend:
+
+- `GET /conectores-personales` — fuente, permisos de solo lectura, datos, frecuencia, retención, estado, última sincronización.
+- `POST /conectores-personales/revocar` — desconectar / revocar Gmail y Calendar locales.
+- `GET /eventos-personales` — acontecimientos activos. En silencio / no molestar: `silent: true`, `notify: false`.
+- `POST /eventos-personales/decision` — `remind_tomorrow`, `suppress`, `notify_on_change`, `not_now`, `mark_relevant`, `resolve`.
+
+Fuera del modo sintético no se inventan acontecimientos. Un acontecimiento no dispara planificación autónoma ni notificaciones indiscriminadas.
+
+Los eventos SSE de estado incluyen `origin` y `signalProvenance`. En runtime sintético / mock: `realSignal: false`.
+
+Matriz y rollback: `docs/verificacion/KORT_UNIFIED_V5_CAPABILITY_MATRIX.md`.

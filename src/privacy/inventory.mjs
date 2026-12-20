@@ -128,6 +128,13 @@ export async function buildPrivacyInventory(home, options = {}) {
       notes: "Almacén local si existe. Los pares remotos conservan su propia copia."
     },
     {
+      id: "personal_events",
+      title: "Acontecimientos personales derivados",
+      path: paths.personalEvents,
+      kortCanPurge: true,
+      notes: "Kort Events cifrado con la clave del perfil. Incluye summary, context y suppressedKeys."
+    },
+    {
       id: "privacy_journal",
       title: "Diario de purga integral",
       path: paths.journal,
@@ -259,5 +266,6 @@ export const LOCAL_PURGE_SURFACES = Object.freeze([
   "exports",
   "tmp",
   "logs",
-  "sync_local"
+  "sync_local",
+  "personal_events"
 ]);

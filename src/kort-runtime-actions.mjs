@@ -58,11 +58,23 @@ function mockAudio(utteranceId = "utt-hola") {
   return new TextEncoder().encode(`kort-mock:${utteranceId}`);
 }
 
+function detectRuntimeProvenance(options, voice, reader) {
+  if (options.signalProvenance) {
+    return {
+      origin: options.origin ?? "runtime_local",
+      signalProvenance: options.signalProvenance
+    };
+  }
+  const voiceMock = options.voice == null || voice?.stt?.kind === "mock" || voice?.kind === "mock";
+  const readerMode = reader?.mode ?? options.uiaMode ?? "fixture";
+  const synthetic = options.synthetic === true || process.env.KORT_DATA_MODE === "synthetic";
+  if (voiceMock || readerMode === "fixture" || synthetic || options.nativeUia !== true) {
+    return { origin: "runtime_simulado", signalProvenance: "simulado" };
+  }
+  return { origin: "runtime_local", signalProvenance: "real" };
+}
+
 export function createKortRuntimeActions(options = {}) {
-  const machine = options.machine ?? createDefaultKortStateMachine({
-    reducedMotion: options.reducedMotion === true,
-    noMolestar: options.noMolestar === true
-  });
   const locale = options.locale ?? "es-ES";
   const voice = options.voice ?? createLocalVoiceConversation({
     locale,
@@ -73,6 +85,13 @@ export function createKortRuntimeActions(options = {}) {
   const reader = options.reader ?? createUiaReader({
     mode: options.uiaMode ?? (process.platform === "win32" && options.nativeUia === true ? "native" : "fixture")
   });
+  const provenanceDefaults = detectRuntimeProvenance(options, voice, reader);
+  const machine = options.machine ?? createDefaultKortStateMachine({
+    reducedMotion: options.reducedMotion === true,
+    noMolestar: options.noMolestar === true,
+    origin: provenanceDefaults.origin,
+    signalProvenance: provenanceDefaults.signalProvenance
+  });
   const overlay = options.overlay ?? createMemoryGuideOverlay();
   const stopController = options.stopController ?? createGuideStopController({ overlay });
   let pendingPermission = null;
@@ -80,10 +99,18 @@ export function createKortRuntimeActions(options = {}) {
   let speakingTask = null;
 
   function apply(signal) {
+    if (!signal || typeof signal !== "object") {
+      throw new Error("Falta la señal de estado");
+    }
+    if (!signal.sourceEvent && !signal.origin) {
+      throw new Error("Falta origin o sourceEvent explícito");
+    }
     return machine.applySignal({
-      realSignal: true,
       canInterrupt: true,
-      ...signal
+      origin: signal.origin ?? provenanceDefaults.origin,
+      signalProvenance: signal.signalProvenance ?? provenanceDefaults.signalProvenance,
+      ...signal,
+      realSignal: undefined
     });
   }
 

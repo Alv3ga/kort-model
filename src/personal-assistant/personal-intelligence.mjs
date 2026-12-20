@@ -2,6 +2,7 @@ import { createWeatherAdapter } from "./adapters/weather/weather-adapter.mjs";
 import { openPersonalEventStore } from "./events/event-store.mjs";
 import { detectUntrustedInjection } from "./live-briefing.mjs";
 import { extractUntrustedText, isUntrustedData, wrapUntrustedData } from "./security/untrusted-data.mjs";
+import { prepareSyntheticProfile } from "../profile-seal.mjs";
 
 function plainText(value) {
   const raw = isUntrustedData(value) ? extractUntrustedText(value) : String(value ?? "");
@@ -112,9 +113,31 @@ export function createPersonalIntelligenceEngine(options = {}) {
   const nowFn = options.now ?? (() => Date.now());
   let eventStorePromise = options.eventStore ? Promise.resolve(options.eventStore) : null;
 
+  async function resolveSeal() {
+    if (options.seal?.key) return options.seal;
+    if (options.key) return { key: options.key };
+    if (homeDir) {
+      try {
+        return await prepareSyntheticProfile(homeDir);
+      } catch {
+        return options.seal ?? null;
+      }
+    }
+    return options.seal ?? null;
+  }
+
   async function getEventStore() {
     if (!eventStorePromise) {
-      eventStorePromise = openPersonalEventStore({ dir: homeDir, now: nowFn });
+      eventStorePromise = (async () => {
+        const seal = await resolveSeal();
+        return openPersonalEventStore({
+          dir: homeDir,
+          now: nowFn,
+          key: seal?.key ?? null,
+          sealed: Boolean(seal?.key),
+          seal
+        });
+      })();
     }
     return eventStorePromise;
   }
@@ -369,10 +392,51 @@ export function createPersonalIntelligenceEngine(options = {}) {
     };
   }
 
+  async function listEventsForUi({ noMolestar = false, includeSynthetic = syntheticEnabled } = {}) {
+    const store = await getEventStore();
+    if (!includeSynthetic && !syntheticEnabled) {
+      const live = store.listActive().filter((evt) => evt.dataMode !== "synthetic_fixture");
+      return {
+        ok: true,
+        silent: noMolestar === true,
+        notify: false,
+        events: live,
+        text: live.length ? `${live.length} acontecimiento(s) activos.` : "No hay acontecimientos personales activos."
+      };
+    }
+    const events = store.listActive();
+    return {
+      ok: true,
+      silent: noMolestar === true,
+      notify: false,
+      events,
+      text: events.length ? `${events.length} acontecimiento(s) activos.` : "No hay acontecimientos personales activos."
+    };
+  }
+
+  async function applyUserDecision(idOrKey, decision, extra = {}) {
+    const store = await getEventStore();
+    return store.applyDecision(idOrKey, decision, extra);
+  }
+
+  async function purgeDerivedEvents(needles = []) {
+    const store = await getEventStore();
+    return store.purgeNeedles(needles);
+  }
+
+  async function wipeEvents() {
+    const store = await getEventStore();
+    return store.wipeAll();
+  }
+
   return {
     evaluateContext,
     listFollowUps,
     suppressLastFollowUp,
+    listEventsForUi,
+    applyUserDecision,
+    purgeDerivedEvents,
+    wipeEvents,
     getEventStore
   };
 }

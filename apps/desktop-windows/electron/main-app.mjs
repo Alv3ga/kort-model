@@ -486,6 +486,8 @@ async function buildExpandedSnapshot() {
   const memory = kortLoopback ? await kortLoopback.exportMemory().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const founder = kortLoopback ? await kortLoopback.directorStatus().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const capabilities = kortLoopback ? await kortLoopback.listCapabilities().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const connectors = kortLoopback ? await kortLoopback.listPersonalConnectors().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const personalEvents = kortLoopback ? await kortLoopback.listPersonalEvents().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const memories = Array.isArray(memory.body?.memories) ? memory.body.memories : [];
   return {
     simulated: config.dataMode === "synthetic",
@@ -499,6 +501,8 @@ async function buildExpandedSnapshot() {
     })),
     founder: founder.body ?? { disponible: false },
     capabilities: capabilities.body ?? {},
+    connectors: connectors.body ?? { conectores: [] },
+    personalEvents: personalEvents.body ?? { events: [] },
     presence: { ...presenceSettings },
     language: uiLanguage,
   };
@@ -871,6 +875,16 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     if (!kortLoopback) return { ok: false, citas: [], motivo: "runtime_no_disponible" };
     return kortLoopback.searchDocuments(String(consulta ?? ""));
+  });
+  ipcMain.handle("kort:revokeConnectors", async (event) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.revokePersonalConnectors();
+  });
+  ipcMain.handle("kort:decideEvent", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.decidePersonalEvent(payload ?? {});
   });
   ipcMain.handle("kort:setPresenceMode", async (event, mode) => {
     assertTrustedIpcSender(event);

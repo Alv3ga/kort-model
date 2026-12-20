@@ -235,6 +235,19 @@ export function createLivePersonalBriefing(options = {}) {
       };
     },
 
+    async revokeConnection() {
+      const store = await getStore();
+      for (const key of Object.values(OAUTH_CREDENTIAL_KEYS)) {
+        await store.delete(key);
+      }
+      return {
+        ok: true,
+        connected: false,
+        privacyClass: "local_only",
+        text: "He desconectado Gmail y Calendar en este equipo. Los permisos eran de solo lectura."
+      };
+    },
+
     async getDailyBriefing(opts = {}) {
       try {
         const data = await readLiveData({ includeGmail: true, includeCalendar: true, ...opts });

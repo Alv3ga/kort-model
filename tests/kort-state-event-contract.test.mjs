@@ -48,10 +48,12 @@ test("cada transición exige la regla de hierro y una señal real", () => {
   }), /temporizador/);
   assert.throws(() => machine.applySignal({
     state: "escucha",
-    sourceEvent: "mic",
-    realSignal: false,
+    sourceEvent: "fixture",
+    origin: "fixture",
+    signalProvenance: "simulado",
+    realSignal: true,
     reason: "falso"
-  }), /realSignal/);
+  }), /realSignal|procedencia|mock|fixture|simulación/);
 
   const listening = machine.applySignal({
     state: "escucha",
@@ -168,7 +170,9 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
     assert.equal(state.status, 200);
     const payload = JSON.parse(state.body);
     assert.equal(payload.state, "reposo");
-    assert.equal(payload.realSignal, true);
+    assert.equal(typeof payload.realSignal, "boolean");
+    assert.ok(payload.signalProvenance);
+    assert.ok(payload.origin);
     assert.ok(payload.sourceEvent);
     assert.ok(payload.timestamp);
     assert.ok(payload.priority);
@@ -202,7 +206,7 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
     });
     assert.equal(sse.status, 200);
     assert.match(String(sse.headers["content-type"]), /text\/event-stream/);
-    assert.match(sse.body, /"realSignal":true/);
+    assert.match(sse.body, /"signalProvenance":/);
 
     const talked = await request({
       method: "POST",
@@ -216,7 +220,8 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
     const caps = await request({ path: "/capacidades", headers: auth });
     const inventory = JSON.parse(caps.body);
     assert.equal(inventory.llm.daily, "qwen3.5:4b");
-    assert.equal(inventory.stateEvents.realSignalRequired, true);
+    assert.equal(inventory.stateEvents.realSignalOnlyWhenProvenanceReal, true);
+    assert.equal(inventory.stateEvents.signalProvenanceRequired, true);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

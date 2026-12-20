@@ -115,6 +115,28 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       const { ok, status, body } = await request("/capacidades", { method: "GET" });
       return { ok, status, body };
     },
+    async listPersonalConnectors() {
+      const { ok, status, body } = await request("/conectores-personales", { method: "GET" });
+      return { ok, status, body };
+    },
+    async revokePersonalConnectors() {
+      const { ok, status, body } = await request("/conectores-personales/revocar", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      return { ok, status, body };
+    },
+    async listPersonalEvents() {
+      const { ok, status, body } = await request("/eventos-personales", { method: "GET" });
+      return { ok, status, body };
+    },
+    async decidePersonalEvent(payload) {
+      const { ok, status, body } = await request("/eventos-personales/decision", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
     async cancelMission(missionId = null) {
       const { ok, status, body } = await request("/misiones/cancelar", {
         method: "POST",

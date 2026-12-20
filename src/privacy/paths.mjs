@@ -36,6 +36,7 @@ export function resolvePrivacyPaths(home, overrides = {}) {
     tmpDir: overrides.tmpDir ?? path.join(root, "tmp"),
     logsDir: overrides.logsDir ?? path.join(root, "logs"),
     syncStore: overrides.syncStore ?? path.join(root, "sync-store.json"),
+    personalEvents: overrides.personalEvents ?? path.join(root, "personal-events.json"),
     journal: path.join(root, "privacy-purge.journal"),
     memoryJournal: path.join(root, "purga-memoria.journal")
   };

@@ -1,7 +1,13 @@
 /**
- * Contrato tipado de eventos de estados reales de Kort.
- * Cada transición exige una señal real. Nunca se emiten estados por temporizador.
+ * Contrato tipado de eventos de estados de Kort.
+ * Cada transición exige origen y procedencia explícitos.
+ * `realSignal: true` solo cuando la procedencia es real.
+ * Nunca se emiten estados por temporizador.
  */
+import {
+  assertProvenanceIronRule,
+  resolveSignalProvenance
+} from "./signal-provenance.mjs";
 
 export const DESIGN_SYSTEM_STATES = Object.freeze([
   "reposo",
@@ -59,7 +65,9 @@ const REQUIRED_EVENT_FIELDS = Object.freeze([
   "realSignal",
   "priority",
   "reason",
-  "canInterrupt"
+  "canInterrupt",
+  "origin",
+  "signalProvenance"
 ]);
 
 /**
@@ -172,9 +180,7 @@ export function assertIronRule(event) {
       throw new Error(`Falta ${field} en la transición de estado`);
     }
   }
-  if (event.realSignal !== true) {
-    throw new Error("Toda transición exige realSignal: true");
-  }
+  assertProvenanceIronRule(event);
   if (event.timer === true || event.fictitiousTimer === true) {
     throw new Error("Prohibido emitir estados por temporizadores ficticios");
   }
@@ -195,12 +201,19 @@ function motionPolicy({ reducedMotion = false, noMolestar = false } = {}) {
 
 export function createKortStateMachine(options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
+  const bootProvenance = resolveSignalProvenance({
+    origin: options.origin ?? "runtime_boot",
+    signalProvenance: options.signalProvenance ?? "real",
+    realSignal: (options.signalProvenance ?? "real") === "real"
+  });
   let seq = 1;
   let current = {
     state: "reposo",
     sourceEvent: "boot",
     timestamp: now(),
-    realSignal: true,
+    realSignal: bootProvenance.realSignal,
+    origin: bootProvenance.origin,
+    signalProvenance: bootProvenance.signalProvenance,
     priority: "reposo",
     reason: "arranque_local",
     canInterrupt: true,
@@ -232,12 +245,13 @@ export function createKortStateMachine(options = {}) {
     if (signal.timer === true || signal.fictitiousTimer === true || signal.sourceEvent === "timer") {
       throw new Error("Prohibido emitir estados por temporizadores ficticios");
     }
-    if (signal.realSignal !== true) {
-      throw new Error("Toda transición exige realSignal: true");
-    }
     if (!signal.sourceEvent) {
       throw new Error("Falta sourceEvent");
     }
+    const provenance = resolveSignalProvenance(signal, {
+      origin: signal.origin ?? options.origin,
+      signalProvenance: signal.signalProvenance ?? options.signalProvenance
+    });
     if (typeof signal.reducedMotion === "boolean") reducedMotion = signal.reducedMotion;
     if (typeof signal.noMolestar === "boolean") noMolestar = signal.noMolestar;
 
@@ -277,7 +291,9 @@ export function createKortStateMachine(options = {}) {
       previous: current.state,
       sourceEvent: String(signal.sourceEvent),
       timestamp: signal.timestamp ?? now(),
-      realSignal: true,
+      realSignal: provenance.realSignal,
+      origin: provenance.origin,
+      signalProvenance: provenance.signalProvenance,
       priority: nextPriority,
       reason: String(signal.reason ?? signal.sourceEvent),
       canInterrupt: signal.canInterrupt ?? nextPriority !== "STOP",

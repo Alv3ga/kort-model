@@ -2,8 +2,20 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeAtomic } from "../../durable-file.mjs";
+import { isSealed, openText, sealText } from "../../seal.mjs";
+import { contentContainsAnyNeedle, uniqueNeedles } from "../../privacy/needles.mjs";
 
 const STORE_VERSION = 1;
+const SEAL_LABEL = "personal-events";
+
+export const PERSONAL_EVENT_DECISIONS = Object.freeze([
+  "remind_tomorrow",
+  "suppress",
+  "notify_on_change",
+  "not_now",
+  "mark_relevant",
+  "resolve"
+]);
 
 function defaultState() {
   return {
@@ -25,21 +37,46 @@ function fingerprintEvent(input) {
   return createHash("sha256").update(basis).digest("hex").slice(0, 16);
 }
 
+function eventHaystack(event) {
+  return [
+    event.summary,
+    event.context,
+    event.proposal,
+    event.origin,
+    event.type,
+    event.dedupKey,
+    JSON.stringify(event.provenance ?? [])
+  ].join("\n");
+}
+
 /**
- * Kort Events — almacén persistente, idempotente y deduplicado de acontecimientos
- * y seguimientos entre reinicios de Kort y de Windows.
+ * Kort Events — almacén persistente, idempotente y deduplicado.
+ * En perfil sellado escribe AES-256-GCM con la clave del perfil.
+ * El modo sintético usa la clave sintética aislada; nunca DPAPI privado.
  */
 export async function openPersonalEventStore(options = {}) {
   const dir = options.dir;
   if (!dir) throw new Error("Se requiere dir para el almacén persistente de eventos personales");
   const filePath = path.join(dir, options.filename ?? "personal-events.json");
   const nowFn = options.now ?? (() => Date.now());
+  const key = options.key ?? options.seal?.key ?? null;
+  const sealed = Boolean(key) || options.sealed === true;
+  if (sealed && (!Buffer.isBuffer(key) || key.length !== 32)) {
+    throw new Error("El almacén de acontecimientos personales exige la clave del perfil");
+  }
 
   let state = defaultState();
 
   async function load() {
     try {
-      const raw = await readFile(filePath, "utf8");
+      const bytes = await readFile(filePath);
+      let raw;
+      if (isSealed(bytes)) {
+        if (!key) throw new Error("Acontecimientos cifrados sin clave de perfil");
+        raw = openText(bytes, key, SEAL_LABEL);
+      } else {
+        raw = bytes.toString("utf8");
+      }
       const parsed = JSON.parse(raw);
       if (parsed && parsed.version === STORE_VERSION && Array.isArray(parsed.events)) {
         state = {
@@ -58,13 +95,20 @@ export async function openPersonalEventStore(options = {}) {
 
   async function save() {
     await mkdir(path.dirname(filePath), { recursive: true });
-    await writeAtomic(filePath, `${JSON.stringify(state, null, 2)}\n`);
+    const json = `${JSON.stringify(state, null, 2)}\n`;
+    const payload = sealed ? sealText(json, key, SEAL_LABEL) : json;
+    await writeAtomic(filePath, payload);
   }
 
   await load();
 
+  function findEvent(idOrKey) {
+    return state.events.find((e) => e.id === idOrKey || e.dedupKey === idOrKey) ?? null;
+  }
+
   return {
     filePath,
+    sealed,
     async reload() {
       await load();
       return state;
@@ -93,8 +137,32 @@ export async function openPersonalEventStore(options = {}) {
         existing.fingerprint = fp;
         if (input.summary) existing.summary = input.summary;
         if (input.proposal) existing.proposal = input.proposal;
+        if (existing.status === "snoozed" && existing.snoozeUntil && Date.parse(existing.snoozeUntil) > nowMs) {
+          await save();
+          return {
+            event: structuredClone(existing),
+            isNew: false,
+            shouldNotify: false,
+            suppressed: false,
+            snoozed: true,
+            repeatedAlertSuppressed: true
+          };
+        }
+        if (existing.notifyPolicy === "on_change" && !changed) {
+          await save();
+          return {
+            event: structuredClone(existing),
+            isNew: false,
+            shouldNotify: false,
+            suppressed: false,
+            repeatedAlertSuppressed: true
+          };
+        }
         if (changed) {
           existing.emitCount = (existing.emitCount ?? 1) + 1;
+          if (existing.status === "snoozed" || existing.status === "deferred") {
+            existing.status = "open";
+          }
         }
         await save();
         return {
@@ -126,7 +194,11 @@ export async function openPersonalEventStore(options = {}) {
         dataMode: String(input.dataMode ?? "synthetic_fixture"),
         firstSeenAt: nowIso,
         lastSeenAt: nowIso,
-        emitCount: 1
+        emitCount: 1,
+        notifyPolicy: "on_change",
+        relevant: false,
+        snoozeUntil: null,
+        userDecision: null
       };
       state.events.push(event);
       await save();
@@ -145,12 +217,13 @@ export async function openPersonalEventStore(options = {}) {
       if (existing) {
         existing.status = "suppressed";
         existing.lastSeenAt = nowIso;
+        existing.userDecision = "suppress";
       }
       await save();
       return { ok: true, dedupKey, status: "suppressed" };
     },
     async acknowledge(idOrKey) {
-      const existing = state.events.find((e) => e.id === idOrKey || e.dedupKey === idOrKey);
+      const existing = findEvent(idOrKey);
       if (!existing) return { ok: false };
       existing.status = "acknowledged";
       existing.lastSeenAt = new Date(nowFn()).toISOString();
@@ -158,17 +231,73 @@ export async function openPersonalEventStore(options = {}) {
       return { ok: true, event: structuredClone(existing) };
     },
     async resolve(idOrKey) {
-      const existing = state.events.find((e) => e.id === idOrKey || e.dedupKey === idOrKey);
+      const existing = findEvent(idOrKey);
       if (!existing) return { ok: false };
       existing.status = "resolved";
       existing.lastSeenAt = new Date(nowFn()).toISOString();
+      existing.userDecision = "resolve";
       await save();
       return { ok: true, event: structuredClone(existing) };
+    },
+    async applyDecision(idOrKey, decision, extra = {}) {
+      const kind = String(decision ?? "");
+      if (!PERSONAL_EVENT_DECISIONS.includes(kind)) {
+        const error = new Error("Decisión de acontecimiento no reconocida");
+        error.status = 400;
+        throw error;
+      }
+      const existing = findEvent(idOrKey);
+      if (!existing) return { ok: false, reason: "no_encontrado" };
+      const nowMs = nowFn();
+      const nowIso = new Date(nowMs).toISOString();
+      existing.lastSeenAt = nowIso;
+      existing.userDecision = kind;
+      switch (kind) {
+        case "remind_tomorrow": {
+          existing.status = "snoozed";
+          existing.snoozeUntil = extra.snoozeUntil ?? new Date(nowMs + 24 * 60 * 60 * 1000).toISOString();
+          break;
+        }
+        case "suppress": {
+          await this.suppress(existing.dedupKey, extra.reason ?? "usuario_pidio_no_avisar");
+          return { ok: true, event: structuredClone(findEvent(existing.id)), decision: kind };
+        }
+        case "notify_on_change": {
+          existing.notifyPolicy = "on_change";
+          existing.status = existing.status === "suppressed" ? "suppressed" : "acknowledged";
+          break;
+        }
+        case "not_now": {
+          existing.status = "deferred";
+          existing.snoozeUntil = extra.snoozeUntil ?? new Date(nowMs + 4 * 60 * 60 * 1000).toISOString();
+          break;
+        }
+        case "mark_relevant": {
+          existing.relevant = true;
+          existing.priority = "high";
+          existing.status = existing.status === "resolved" ? "resolved" : "open";
+          break;
+        }
+        case "resolve": {
+          existing.status = "resolved";
+          break;
+        }
+        default: {
+          const unexpected = kind;
+          throw new Error("Decisión no manejada: " + unexpected);
+        }
+      }
+      await save();
+      return { ok: true, event: structuredClone(existing), decision: kind };
     },
     listActive(atMs = nowFn()) {
       return state.events
         .filter((e) => {
           if (e.status === "resolved" || e.status === "suppressed") return false;
+          if ((e.status === "snoozed" || e.status === "deferred") && e.snoozeUntil) {
+            const until = Date.parse(e.snoozeUntil);
+            if (Number.isFinite(until) && until > atMs) return false;
+          }
           const exp = Date.parse(e.expiresAt);
           if (Number.isFinite(exp) && exp < atMs) return false;
           return true;
@@ -180,6 +309,32 @@ export async function openPersonalEventStore(options = {}) {
     },
     isSuppressed(dedupKey) {
       return Boolean(state.suppressedKeys[dedupKey]);
+    },
+    async purgeNeedles(needles = []) {
+      const wanted = uniqueNeedles(needles);
+      if (wanted.length === 0) return { changed: false, removed: 0 };
+      const before = state.events.length;
+      const removedKeys = [];
+      state.events = state.events.filter((event) => {
+        if (contentContainsAnyNeedle(eventHaystack(event), wanted)) {
+          removedKeys.push(event.dedupKey);
+          return false;
+        }
+        return true;
+      });
+      for (const keyName of Object.keys(state.suppressedKeys)) {
+        if (removedKeys.includes(keyName) || contentContainsAnyNeedle(keyName, wanted)) {
+          delete state.suppressedKeys[keyName];
+        }
+      }
+      const removed = before - state.events.length;
+      if (removed > 0 || removedKeys.length > 0) await save();
+      return { changed: removed > 0, removed };
+    },
+    async wipeAll() {
+      state = defaultState();
+      await save();
+      return { changed: true, removed: true };
     }
   };
 }

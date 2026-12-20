@@ -16,6 +16,7 @@ import {
 } from "./io.mjs";
 import { contentContainsAnyNeedle, uniqueNeedles, valueLeaksNeedles } from "./needles.mjs";
 import { discoverExisting, listFilesRecursive, pathExists, resolvePrivacyPaths } from "./paths.mjs";
+import { openPersonalEventStore } from "../personal-assistant/events/event-store.mjs";
 
 function scopeNeedles(scope) {
   return uniqueNeedles([
@@ -371,6 +372,22 @@ async function purgeDirectorHistory(paths, scope) {
   return { changed: true };
 }
 
+async function purgePersonalEvents(paths, scope, options) {
+  if (!(await pathExists(paths.personalEvents))) return { changed: false, skipped: true };
+  if (scope.kind === "session") return { changed: false, skipped: true };
+  const key = options.sealKey ?? options.seal?.key ?? null;
+  const store = await openPersonalEventStore({
+    dir: paths.home,
+    key,
+    sealed: Boolean(key)
+  });
+  if (scope.kind === "total") {
+    await store.wipeAll();
+    return { changed: true };
+  }
+  return store.purgeNeedles(scopeNeedles(scope));
+}
+
 async function purgeTree(dir, scope, { wipeAll = false } = {}) {
   if (!(await pathExists(dir))) return { changed: false, skipped: true };
   const files = await listFilesRecursive(dir);
@@ -462,6 +479,8 @@ export async function purgeSurface(surfaceId, home, scope, options = {}) {
       return purgeTree(paths.logsDir, scope, { wipeAll: scope.kind === "total" || scope.kind === "session" });
     case "sync_local":
       return purgeSyncLocal(paths, scope);
+    case "personal_events":
+      return purgePersonalEvents(paths, scope, options);
     default: {
       const unexpected = surfaceId;
       throw new Error("Superficie de purga no reconocida: " + unexpected);

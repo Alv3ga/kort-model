@@ -6,5 +6,7 @@ contextBridge.exposeInMainWorld("kortExpanded", {
   sendMessage: (text) => ipcRenderer.invoke("kort:sendMessage", text),
   setPresenceMode: (mode) => ipcRenderer.invoke("kort:setPresenceMode", mode),
   setLanguage: (code) => ipcRenderer.invoke("kort:setLanguage", code),
+  revokeConnectors: () => ipcRenderer.invoke("kort:revokeConnectors"),
+  decideEvent: (payload) => ipcRenderer.invoke("kort:decideEvent", payload),
   close: () => ipcRenderer.invoke("kort:closeExpandedSpace"),
 });

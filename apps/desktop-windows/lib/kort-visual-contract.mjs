@@ -8,9 +8,17 @@ export const MOTIONS = Object.freeze({
  regreso:['regreso',56,26,false], silencio:['reposo',8,300,false]
 });
 export const LABELS = Object.freeze({reposo:'En casa',atencion:'Necesito tu atención',salida_casa:'Aquí estoy',escucha:'Te escucho',pensamiento:'Estoy pensando',conversacion:'Hablemos',revelacion:'Ya lo tengo',ejecucion:'Estoy trabajando',regreso:'Vuelvo a casa',silencio:'En silencio'});
+const PROVENANCE = ['real','simulado','reproducido','no_disponible','bloqueado','pendiente_autorizacion'];
+const NON_REAL_ORIGIN = /\b(?:mock|fixture|simulad[oa]|synthetic|sintetico|sintético|timer|reproducid[oa])\b/i;
 export function validState(v){
- return !!v && STATES.includes(v.state) && v.realSignal===true &&
- typeof v.sourceEvent==='string' && v.sourceEvent.length>0 &&
+ if (!v || !STATES.includes(v.state)) return false;
+ const provenance = PROVENANCE.includes(v.signalProvenance) ? v.signalProvenance : (v.realSignal===true ? 'real' : null);
+ if (!provenance) return false;
+ const origin = typeof v.origin==='string' && v.origin ? v.origin : v.sourceEvent;
+ const expectedReal = provenance==='real' && !NON_REAL_ORIGIN.test(String(origin??'')) && !NON_REAL_ORIGIN.test(String(v.sourceEvent??''));
+ if (v.realSignal !== expectedReal) return false;
+ if (v.realSignal===true && (NON_REAL_ORIGIN.test(String(origin??'')) || NON_REAL_ORIGIN.test(String(v.sourceEvent??'')))) return false;
+ return typeof v.sourceEvent==='string' && v.sourceEvent.length>0 &&
  typeof v.timestamp==='string' && Number.isFinite(Date.parse(v.timestamp)) &&
  PRIORITIES.includes(v.priority) && typeof v.reason==='string' &&
  typeof v.canInterrupt==='boolean' && typeof v.reducedMotion==='boolean' &&
@@ -19,8 +27,11 @@ export function validState(v){
 export function normalizeState(v){
  if(!validState(v)) return null;
  // Only contract visual fields cross IPC. No pending permission metadata or error contents.
+ const provenance = PROVENANCE.includes(v.signalProvenance) ? v.signalProvenance : (v.realSignal===true ? 'real' : 'simulado');
+ const origin = typeof v.origin==='string' && v.origin ? v.origin.slice(0,100) : v.sourceEvent.slice(0,100);
  const normalized = {state:v.state, previous:STATES.includes(v.previous)?v.previous:undefined,
- sourceEvent:v.sourceEvent.slice(0,100), timestamp:v.timestamp,realSignal:true,priority:v.priority,
+ sourceEvent:v.sourceEvent.slice(0,100), timestamp:v.timestamp, realSignal:v.realSignal===true, origin,
+ signalProvenance:provenance, priority:v.priority,
  canInterrupt:v.canInterrupt,reducedMotion:v.reducedMotion,noMolestar:v.noMolestar,
  motion:{reducedMotion:v.motion.reducedMotion,noMolestar:v.motion.noMolestar,animate:v.motion.animate,interruptAllowed:v.motion.interruptAllowed}};
  if (Number.isInteger(v.seq) && v.seq >= 0) normalized.seq = v.seq;

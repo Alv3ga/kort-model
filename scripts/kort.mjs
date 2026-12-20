@@ -31,6 +31,7 @@ import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-cont
 import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 import { createLivePersonalBriefing } from "../src/personal-assistant/live-briefing.mjs";
 import { createPersonalIntelligenceEngine } from "../src/personal-assistant/personal-intelligence.mjs";
+import { describePersonalConnectors } from "../src/personal-assistant/connectors-status.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -118,7 +119,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const kortRuntime = createKortRuntimeActions({
     reducedMotion: process.env.KORT_DESKTOP_REDUCED_MOTION === "1",
     noMolestar: process.env.KORT_NO_MOLESTAR === "1",
-    ttsHoldMs: 250
+    ttsHoldMs: 250,
+    synthetic
   });
   const kortState = kortRuntime;
   const missionRepoRoot = process.env.KORT_MISSION_REPO || ROOT;
@@ -142,7 +144,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   });
   const personalIntelligence = createPersonalIntelligenceEngine({
     homeDir: home,
-    synthetic
+    synthetic,
+    seal
   });
   let deliveredObserver = null;
   const loadFounder = () => {
@@ -263,6 +266,33 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           await kortRuntime.runAction("stop", { reason: "mission_cancel", sourceEvent: "mission_cancel" });
           return { ok: res.ok, texto: res.text, mision: res.mission };
         },
+        listPersonalConnectors: async () => describePersonalConnectors({
+          personalBriefing,
+          weatherMode: synthetic ? "synthetic" : "unavailable",
+          synthetic
+        }),
+        revokePersonalConnectors: async () => personalBriefing.revokeConnection(),
+        listPersonalEvents: async () => {
+          const snap = kortRuntime.snapshot();
+          if (synthetic) {
+            const current = await personalIntelligence.listEventsForUi({
+              noMolestar: snap.noMolestar === true,
+              includeSynthetic: true
+            });
+            if (!current.events.length) {
+              await personalIntelligence.evaluateContext({ memoryStore: memory });
+            }
+          }
+          return personalIntelligence.listEventsForUi({
+            noMolestar: snap.noMolestar === true,
+            includeSynthetic: synthetic
+          });
+        },
+        decidePersonalEvent: async (payload = {}) => personalIntelligence.applyUserDecision(
+          payload.id ?? payload.dedupKey,
+          payload.decision ?? payload.decisionId,
+          payload
+        ),
         directorStatus: async () => {
           const context = await directorBridge.gatherDirectorContext({
             loadFounder,

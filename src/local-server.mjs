@@ -230,6 +230,26 @@ export function startConversationServer({
         const payload = await readBody(request, 8192);
         return send(200, await exclusive(() => handle.cancelMission(payload)));
       }
+      if (request.method === "GET" && url.pathname === "/conectores-personales") {
+        if (!handle.listPersonalConnectors) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listPersonalConnectors()));
+      }
+      if (request.method === "POST" && url.pathname === "/conectores-personales/revocar") {
+        if (!handle.revokePersonalConnectors) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        await readBody(request, 1024);
+        return send(200, await exclusive(() => handle.revokePersonalConnectors()));
+      }
+      if (request.method === "GET" && url.pathname === "/eventos-personales") {
+        if (!handle.listPersonalEvents) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listPersonalEvents()));
+      }
+      if (request.method === "POST" && url.pathname === "/eventos-personales/decision") {
+        if (!handle.decidePersonalEvent) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.decidePersonalEvent(payload)));
+      }
       if (request.method === "GET" && url.pathname === "/director/estado") {
         if (!handle.directorStatus) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.directorStatus()));

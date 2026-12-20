@@ -83,6 +83,64 @@ function render() {
     return;
   }
 
+  if (tab === "conectores") {
+    const data = snapshot.connectors ?? {};
+    const items = Array.isArray(data.conectores) ? data.conectores : [];
+    panel.innerHTML = `${data.aviso ? `<p class="muted">${escapeHtml(data.aviso)}</p>` : ""}
+      ${items.map((item) => `<div class="card">
+        <strong>${escapeHtml(item.fuente)}</strong>
+        <p>Estado: ${escapeHtml(item.estado ?? "desconocido")}</p>
+        <p>Permisos: ${escapeHtml((item.permisos ?? []).join(" "))}</p>
+        <p>Datos: ${escapeHtml(item.datos ?? "")}</p>
+        <p>Frecuencia: ${escapeHtml(item.frecuencia ?? "")}</p>
+        <p>Se conserva: ${escapeHtml(item.conservado ?? "")}</p>
+        <p>Última sincronización: ${escapeHtml(item.ultimaSincronizacion ?? "nunca")}</p>
+        ${item.puedeRevocar ? `<button type="button" class="revoke" data-id="${escapeHtml(item.id)}">Desconectar / Revocar</button>` : ""}
+      </div>`).join("") || empty("No hay conectores personales disponibles ahora.")}
+      <p class="muted">Nunca se muestran credenciales. Los permisos son solo de lectura.</p>`;
+    panel.querySelector(".revoke")?.addEventListener("click", async () => {
+      await window.kortExpanded.revokeConnectors();
+      await refresh();
+    });
+    return;
+  }
+
+  if (tab === "eventos") {
+    const data = snapshot.personalEvents ?? {};
+    const events = Array.isArray(data.events) ? data.events : [];
+    if (snapshot.runtime?.state?.noMolestar) {
+      panel.innerHTML = `<p class="muted">Modo silencioso activo: Kort no interrumpe. Puedes revisar acontecimientos aquí.</p>`;
+    } else {
+      panel.innerHTML = "";
+    }
+    if (!events.length) {
+      panel.innerHTML += empty(snapshot.simulated
+        ? "No hay acontecimientos sintéticos activos."
+        : "No hay acontecimientos personales. Fuera del modo sintético Kort no inventa avisos.");
+      return;
+    }
+    panel.innerHTML += events.map((evt) => `<div class="card">
+      <strong>${escapeHtml(evt.summary ?? evt.id)}</strong>
+      <p class="muted">${escapeHtml(evt.status ?? "")} · ${escapeHtml(evt.dataMode ?? "")}</p>
+      <pre>${escapeHtml(evt.proposal ?? "")}</pre>
+      <div class="actions">
+        <button type="button" data-decision="remind_tomorrow" data-id="${escapeHtml(evt.id)}">Recuérdamelo mañana</button>
+        <button type="button" data-decision="suppress" data-id="${escapeHtml(evt.id)}">No vuelvas a avisarme de esto</button>
+        <button type="button" data-decision="notify_on_change" data-id="${escapeHtml(evt.id)}">Avísame solo si cambia</button>
+        <button type="button" data-decision="not_now" data-id="${escapeHtml(evt.id)}">Ahora no</button>
+        <button type="button" data-decision="mark_relevant" data-id="${escapeHtml(evt.id)}">Esto sí es importante</button>
+        <button type="button" data-decision="resolve" data-id="${escapeHtml(evt.id)}">Resolver</button>
+      </div>
+    </div>`).join("");
+    panel.querySelectorAll("button[data-decision]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        await window.kortExpanded.decideEvent({ id: button.dataset.id, decision: button.dataset.decision });
+        await refresh();
+      });
+    });
+    return;
+  }
+
   panel.innerHTML = `<div class="card">
       <label>Modo de presencia
         <select id="mode">

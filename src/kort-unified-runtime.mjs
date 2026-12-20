@@ -150,7 +150,9 @@ export async function listUnifiedCapabilities() {
     stateEvents: {
       canonicalStates: [...DESIGN_SYSTEM_STATES],
       priorityOrder: [...STATE_PRIORITY_ORDER],
-      realSignalRequired: true,
+      realSignalRequired: false,
+      realSignalOnlyWhenProvenanceReal: true,
+      signalProvenanceRequired: true,
       endpoints: ["GET /estado-kort", "GET /eventos-estado", "POST /accion-kort"]
     },
     subsystems,

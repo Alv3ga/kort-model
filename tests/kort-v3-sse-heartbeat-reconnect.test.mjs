@@ -9,9 +9,11 @@ import { createStateEventGate, normalizeState } from "../apps/desktop-windows/li
 
 const event = (state, extra = {}) => ({
   state,
-  sourceEvent: extra.sourceEvent ?? "fixture",
+  sourceEvent: extra.sourceEvent ?? "runtime_simulado",
+  origin: extra.origin ?? "runtime_simulado",
+  signalProvenance: extra.signalProvenance ?? "simulado",
   timestamp: extra.timestamp ?? "2026-12-20T08:00:00.000Z",
-  realSignal: true,
+  realSignal: false,
   priority: state === "silencio" ? "STOP" : "reposo",
   reason: "fixture",
   canInterrupt: true,

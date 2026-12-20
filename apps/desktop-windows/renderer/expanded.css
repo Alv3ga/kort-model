@@ -23,3 +23,5 @@ nav button.active { background: var(--alpine); color: #fffdf6; }
 pre { white-space: pre-wrap; font-family: inherit; margin: 0; }
 form { display: flex; gap: 8px; margin-top: 10px; }
 input, select { flex: 1; border: 1px solid var(--mist); border-radius: 10px; padding: 8px 10px; background: #fff; color: var(--ink); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.actions button, .revoke { border: 1px solid var(--mist); background: #fffdf6; color: var(--alpine); border-radius: 999px; padding: 6px 10px; cursor: pointer; }

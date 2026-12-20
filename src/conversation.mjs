@@ -253,6 +253,12 @@ async function replyTurn(input) {
     }
     case "forget": {
       const result = await input.memory.forgetRef(intent.ref);
+      if (result.receipt.estado === "confirmada") {
+        const needles = [result.memory?.valor, intent.ref].filter(Boolean);
+        if (typeof input.personalIntelligence?.purgeDerivedEvents === "function") {
+          await input.personalIntelligence.purgeDerivedEvents(needles);
+        }
+      }
       const text = result.receipt.estado === "confirmada"
         ? `He aplicado ${deletionContractText("logical")} Recuerdo ${result.memory.id}.`
         : `No he borrado nada. ${result.receipt.detalle}`;
@@ -286,6 +292,14 @@ async function replyTurn(input) {
                 throw new Error("Queda un almacén secundario de reglas sin limpiar");
               }
             }
+          } catch (error) {
+            secondaryCleaned = false;
+            cleanupDetail = redactTrace(error.message, needles);
+          }
+        }
+        if (sessionCleaned && typeof input.personalIntelligence?.purgeDerivedEvents === "function") {
+          try {
+            await input.personalIntelligence.purgeDerivedEvents(needles);
           } catch (error) {
             secondaryCleaned = false;
             cleanupDetail = redactTrace(error.message, needles);

@@ -6,7 +6,7 @@ import {createSseParser} from "../apps/desktop-windows/lib/kort-state-sse-parser
 import {STATES,normalizeState} from "../apps/desktop-windows/lib/kort-visual-contract.mjs";
 import {MOTIONS,motionState,projectMotion,frameAt,attachKortMotion} from "../apps/desktop-windows/renderer/kort-motion.mjs";
 
-const event=(state,extra={})=>({state,sourceEvent:"fixture",timestamp:"2026-12-20T08:00:00.000Z",realSignal:true,priority:state==="silencio"?"STOP":"reposo",reason:"fixture",canInterrupt:true,reducedMotion:false,noMolestar:false,motion:{reducedMotion:false,noMolestar:false,animate:true,interruptAllowed:true},...extra});
+const event=(state,extra={})=>({state,sourceEvent:"runtime_simulado",origin:"runtime_simulado",signalProvenance:"simulado",timestamp:"2026-12-20T08:00:00.000Z",realSignal:false,priority:state==="silencio"?"STOP":"reposo",reason:"simulado",canInterrupt:true,reducedMotion:false,noMolestar:false,motion:{reducedMotion:false,noMolestar:false,animate:true,interruptAllowed:true},...extra});
 const line=s=>`event: estado\r\ndata: ${JSON.stringify(s)}\r\n\r\n`;
 const until=async(fn,timeout=3000)=>{const end=Date.now()+timeout;while(Date.now()<end){if(fn())return;await new Promise(r=>setTimeout(r,10))}throw Error("bounded wait timeout")};
 
@@ -28,7 +28,7 @@ test("canonical aliases, final frames, silence and reduced motion",()=>{
 });
 test("SSE fragmentation and event validation",()=>{
  const states=[];let invalid=0;const parser=createSseParser(s=>states.push(s.state),{onInvalid:()=>invalid++});
- const text=STATES.map(s=>line(event(s))).join("")+line(event("reposo",{realSignal:false}));
+ const text=STATES.map(s=>line(event(s))).join("")+line(event("reposo",{realSignal:true,signalProvenance:"simulado"}));
  for(const b of new TextEncoder().encode(text))parser.push(Uint8Array.of(b));
  assert.deepEqual(states,STATES);assert.equal(invalid,1);
 });
@@ -57,7 +57,7 @@ test("real HTTP transport with synthetic SSE fixture, credential rotation and re
 test("invalid first event fails closed instead of inventing reposo",async()=>{
  let attempts=0;const updates=[];
  const stream=createKortStateStream({baseUrl:"http://127.0.0.1:8794",readCredential:async()=>"a".repeat(64),retryMs:20,
- fetchImpl:async(_url,options)=>{attempts++;assert.equal(options.redirect,"error");return new Response(line(event("reposo",{realSignal:false})),{headers:{"content-type":"text/event-stream"}})},onUpdate:v=>updates.push(v)});
+ fetchImpl:async(_url,options)=>{attempts++;assert.equal(options.redirect,"error");return new Response(line(event("reposo",{realSignal:true,signalProvenance:"simulado"})),{headers:{"content-type":"text/event-stream"}})},onUpdate:v=>updates.push(v)});
  try{stream.start();await until(()=>attempts>=2);assert.equal(updates.some(v=>v.connection==="connected"),false);assert.equal(stream.getView().state,null)}finally{stream.close()}
 });
 
