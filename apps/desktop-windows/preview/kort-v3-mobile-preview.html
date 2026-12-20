@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kort V3 — previsualización móvil sintética</title>
+    <style>
+      :root { --ivory:#f7f5eb; --alpine:#244b40; --ink:#233d35; --mist:#c9c8b9; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #e7efe9; color: var(--ink); }
+      .banner { background: #7a2e24; color: #fffdf6; text-align: center; padding: 10px 12px; font-weight: 700; letter-spacing: 0.08em; }
+      .phone { max-width: 412px; margin: 16px auto 32px; background: var(--ivory); min-height: 780px; border-radius: 28px; border: 1px solid var(--mist); overflow: hidden; position: relative; }
+      header { padding: 16px; }
+      h1 { margin: 0 0 6px; font-size: 20px; color: var(--alpine); }
+      .muted { color: #68796e; font-size: 13px; }
+      .stage { height: 280px; position: relative; background: linear-gradient(#dfe8e2, #f7f5eb); }
+      .casita { position: absolute; right: 28px; bottom: 18px; width: 72px; height: 48px; }
+      .kort { position: absolute; left: 50%; bottom: 16px; width: 108px; height: 124px; transform: translateX(-50%); object-fit: contain; }
+      .label { position: absolute; left: 50%; bottom: 144px; transform: translateX(-50%); background: #19382e; color: var(--ivory); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+      .controls, .states, .flows { padding: 12px 16px 20px; display: flex; flex-wrap: wrap; gap: 8px; }
+      button { border: 1px solid var(--mist); background: #fffdf6; color: var(--alpine); border-radius: 999px; padding: 8px 10px; }
+      button.active { background: var(--alpine); color: #fffdf6; }
+      .sheet { display: none; padding: 0 16px 20px; }
+      .sheet.open { display: block; }
+      .card { background: #fffdf6; border: 1px solid var(--mist); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+      img.pixel { image-rendering: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="banner">MODO SIMULADO</div>
+    <div class="phone">
+      <header>
+        <h1>Kort V3 · Pixel</h1>
+        <p class="muted">Superficie offline. No conecta el runtime del Acer, no usa credenciales reales y no publica el loopback.</p>
+      </header>
+      <div class="stage" id="stage">
+        <img class="casita pixel" src="../assets/kort-original/environment/casita.png" alt="" />
+        <img class="kort pixel" id="kort" src="../assets/kort-original/motion/reposo.png" alt="Kort" />
+        <div class="label" id="label">En casa</div>
+      </div>
+      <div class="controls">
+        <button type="button" id="silent">Presencia silenciosa</button>
+        <button type="button" id="leave">Salida de casita</button>
+        <button type="button" id="talk">Conversación rápida</button>
+      </div>
+      <div class="states" id="states"></div>
+      <div class="sheet" id="compact">
+        <div class="card">Conversación rápida orgánica (simulada). El texto no sale de este navegador.</div>
+        <div class="card">Controles: escribir, PTT, silencio, adjuntar, STOP, Ampliar.</div>
+      </div>
+      <div class="flows">
+        <button type="button" id="doc">Recepción documental sintética</button>
+        <button type="button" id="kortia">Flujo Kortia sintético</button>
+      </div>
+      <div class="sheet" id="detail"></div>
+    </div>
+    <script>
+      const STATES = [
+        ["reposo", "reposo", "En casa"],
+        ["atencion", "curiosidad", "Necesito tu atención"],
+        ["salida_casa", "aparicion", "Aquí estoy"],
+        ["escucha", "escucha", "Te escucho"],
+        ["pensamiento", "pensamiento", "Estoy pensando"],
+        ["conversacion", "respuesta", "Hablemos"],
+        ["revelacion", "recepcion_documento", "Ya lo tengo"],
+        ["ejecucion", "pensamiento", "Estoy trabajando"],
+        ["regreso", "regreso", "Vuelvo a casa"],
+        ["silencio", "reposo", "En silencio"],
+      ];
+      const kort = document.getElementById("kort");
+      const label = document.getElementById("label");
+      const compact = document.getElementById("compact");
+      const detail = document.getElementById("detail");
+      const statesEl = document.getElementById("states");
+      function show(state, file, text) {
+        kort.src = "../assets/kort-original/motion/" + file + ".png";
+        label.textContent = text;
+        kort.dataset.state = state;
+      }
+      for (const [state, file, text] of STATES) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = state;
+        button.addEventListener("click", () => {
+          show(state, file, text);
+          compact.classList.remove("open");
+          detail.classList.remove("open");
+        });
+        statesEl.appendChild(button);
+      }
+      document.getElementById("silent").addEventListener("click", () => {
+        show("reposo", "reposo", "En casa");
+        compact.classList.remove("open");
+        detail.innerHTML = "<div class='card'>Presencia silenciosa: solo Kort y la casita. Sin caja de texto permanente.</div>";
+        detail.classList.add("open");
+      });
+      document.getElementById("leave").addEventListener("click", () => {
+        show("salida_casa", "aparicion", "Aquí estoy");
+        detail.innerHTML = "<div class='card'>Salida de casita simulada con el sheet original aparicion.png.</div>";
+        detail.classList.add("open");
+      });
+      document.getElementById("talk").addEventListener("click", () => {
+        show("conversacion", "respuesta", "Hablemos");
+        compact.classList.add("open");
+      });
+      document.getElementById("doc").addEventListener("click", () => {
+        show("revelacion", "recepcion_documento", "Ya lo tengo");
+        detail.innerHTML = "<div class='card'>Recepción documental sintética: factura-demo.pdf · sin lectura de disco real.</div>";
+        detail.classList.add("open");
+      });
+      document.getElementById("kortia").addEventListener("click", () => {
+        show("pensamiento", "pensamiento", "Estoy pensando");
+        detail.innerHTML = "<div class='card'>Kortia sintético: preview de factura demo. Sin WealthOs real ni datos personales.</div>";
+        detail.classList.add("open");
+      });
+    </script>
+  </body>
+</html>

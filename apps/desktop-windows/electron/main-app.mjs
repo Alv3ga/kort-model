@@ -8,12 +8,13 @@ import {
   ensureKortServeSupervised,
   stopKortServeSupervisor,
 } from "../lib/kort-serve-supervisor.mjs";
-import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net, globalShortcut } from "electron";
+import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net, globalShortcut, powerMonitor } from "electron";
 import { kortAssetRequestToFileUrl } from "../lib/kort-asset-protocol.mjs";
 import { TRAY_ICON_DATA_URL } from "./tray-icon.mjs";
 import { createCompanionController } from "../lib/companion-controller.mjs";
 import { loadDesktopConfig } from "../lib/desktop-config.mjs";
 import { createKortLoopbackClient } from "../lib/kort-loopback-client.mjs";
+import { createKortStateStream } from "../lib/kort-state-stream.mjs";
 import { createSettingsStore } from "../lib/persist-settings.mjs";
 import { computeInteractiveRegions, pointInRegions } from "../lib/placeholder-visual.mjs";
 import { resolveAvatarAssetBundle, spriteIdForCompanionState } from "../lib/avatar-assets.mjs";
@@ -24,6 +25,11 @@ import {
   computeWindowPlacement,
   DESKTOP_WINDOW_SIZE,
 } from "../lib/window-geometry.mjs";
+import {
+  persistablePresence,
+  resolvePresencePlacement,
+} from "../lib/presence-policy.mjs";
+import { createPresenceStore } from "../lib/presence-store.mjs";
 
 const { resolveMonitorWorkArea } = await importKort("src/desktop-companion/position.mjs");
 const { resolveLanguage } = await importKort("src/i18n/index.mjs");
@@ -78,6 +84,11 @@ let kortServeChild = null;
 let companionSettingsStore = null;
 let uiLanguage = "es";
 let kortLoopback = null;
+let presenceStore = null;
+let presenceSettings = { mode: "primary", allowActiveMonitor: false, displayId: null, position: null };
+let presenceSurface = "silent";
+let expandedWindow = null;
+let kortStateStream = null;
 
 function notifyKortState(accion, extra = {}) {
   if (!kortLoopback?.applyKortAction) return;
@@ -90,10 +101,12 @@ if (!gotSingleInstanceLock) {
 }
 
 function assertTrustedIpcSender(event) {
-  if (!mainWindow) throw new Error("Ventana no lista");
   const frame = event.senderFrame;
-  const mainFrame = mainWindow.webContents.mainFrame;
-  if (!frame || !mainFrame || frame.url !== mainFrame.url) {
+  const allowed = [mainWindow, expandedWindow]
+    .filter((win) => win && !win.isDestroyed())
+    .map((win) => win.webContents.mainFrame?.url)
+    .filter(Boolean);
+  if (!frame || !allowed.includes(frame.url)) {
     throw new Error("IPC no autorizado");
   }
 }
@@ -111,12 +124,17 @@ async function readKortCredential() {
 }
 
 function monitorsFromElectron() {
+  const primaryId = screen.getPrimaryDisplay()?.id;
   return screen.getAllDisplays().map((d, index) => ({
     index,
+    id: d.id,
+    primary: d.id === primaryId,
+    scaleFactor: d.scaleFactor,
     x: d.bounds.x,
     y: d.bounds.y,
     width: d.bounds.width,
     height: d.bounds.height,
+    bounds: { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height },
     workArea: {
       x: d.workArea.x,
       y: d.workArea.y,
@@ -126,13 +144,28 @@ function monitorsFromElectron() {
   }));
 }
 
+function currentPresencePlacement() {
+  const monitors = monitorsFromElectron();
+  const cursorPoint = screen.getCursorScreenPoint();
+  return resolvePresencePlacement({
+    mode: presenceSettings.mode,
+    displays: monitors,
+    saved: presenceSettings,
+    cursorPoint,
+    allowActiveMonitor: presenceSettings.allowActiveMonitor === true,
+    size: { width: 96, height: 120 },
+    anchor: {
+      corner: presenceSettings.corner ?? "bottom-right",
+      marginPx: presenceSettings.marginPx ?? 16,
+    },
+  });
+}
+
 function resolveCompanionWorkArea() {
   if (!controller) {
     return { x: 0, y: 0, width: 1920, height: 1040 };
   }
-  const anchor = controller.companion.position.getHomeAnchor();
-  const monitors = monitorsFromElectron();
-  return resolveMonitorWorkArea(monitors, anchor.monitorIndex);
+  return currentPresencePlacement().workArea;
 }
 
 function computePlacementFromController() {
@@ -141,8 +174,8 @@ function computePlacementFromController() {
   return computeWindowPlacement(pos, workArea);
 }
 
-function pushView() {
-  if (!mainWindow || !controller) return;
+function buildDesktopView() {
+  if (!controller) return null;
   controller.setViewExtras({
     avatarSpriteId: spriteIdForCompanionState(controller.companion.getState()),
     appearanceProgress: controller.companion.getAppearanceProgress(),
@@ -150,8 +183,11 @@ function pushView() {
   const view = controller.getView();
   const placement = computePlacementFromController();
   lastLayoutOffset = placement.layoutOffset;
-  mainWindow.webContents.send("kort:view", {
+  return {
     ...view,
+    runtimeMotion: kortStateStream?.getView() ?? { connection: "connecting", state: null, sequence: 0 },
+    presence: presenceSurface,
+    presencePolicy: { ...presenceSettings },
     windowLayout: {
       layoutOffset: placement.layoutOffset,
       windowBounds: placement.bounds,
@@ -170,7 +206,13 @@ function pushView() {
         more: desktopUiString("desktop.ui.more", uiLanguage),
       },
     },
-  });
+  };
+}
+
+function pushView() {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  const view = buildDesktopView();
+  if (view) mainWindow.webContents.send("kort:view", view);
 }
 
 function syncWindowToCompanion() {
@@ -195,7 +237,7 @@ function updateClickThroughAt(x, y) {
   if (!mainWindow || !clickThroughEnabled) return;
   const regions = computeInteractiveRegions(
     { width: WINDOW_W, height: WINDOW_H },
-    null,
+    { presence: presenceSurface },
     undefined,
     lastLayoutOffset,
   );
@@ -209,6 +251,8 @@ async function initController() {
   const { DEFAULT_HOME_ANCHOR } = await importKort("src/desktop-companion/constants.mjs");
   const { createUnifiedAcerBridge } = await importKort("src/unified-acer-bridge.mjs");
 
+  presenceStore = createPresenceStore();
+  presenceSettings = await presenceStore.load();
   companionSettingsStore = createSettingsStore({
     read: async () => {
       const p = path.join(app.getPath("userData"), "companion-settings.json");
@@ -236,6 +280,15 @@ async function initController() {
     ? createKortLoopbackClient({ baseUrl: config.kortBaseUrl, credential })
     : null;
   kortLoopback = kortClient;
+  kortStateStream?.close();
+  kortStateStream = createKortStateStream({
+    baseUrl: config.kortBaseUrl,
+    readCredential: readKortCredential,
+    onUpdate: () => {
+      pushView();
+      if (tray) tray.setContextMenu(buildTrayMenu());
+    },
+  });
   unifiedBridge = await createUnifiedAcerBridge({
     allowSyntheticFixtureAlerts: config.demoPersonalAlerts,
   });
@@ -251,7 +304,7 @@ async function initController() {
     onBeforeSend: () => pushView(),
     onAfterSend: () => pushView(),
   });
-  controller.companion.position.snapToHome();
+  applyPresencePlacement({ snapHome: presenceSettings.mode !== "fixed" });
   voiceBridge = createVoiceDesktopBridge({
     useMocks: process.env.KORT_VOICE_MOCKS === "1",
     privacy: { localOnly: true, allowCloudAudio: false },
@@ -350,17 +403,141 @@ function startReturnHomeLoop() {
   }, 16);
 }
 
-function showMainWindow() {
+function showMainWindow({ activate = false } = {}) {
   if (!mainWindow) return;
   mainWindow.show();
-  mainWindow.focus();
+  if (activate) {
+    presenceSurface = "compact";
+    mainWindow.focus();
+  }
+  pushView();
+}
+
+async function persistPresenceFromCompanion() {
+  if (!controller || !presenceStore) return;
+  const pos = controller.companion.position.getPosition();
+  const placement = currentPresencePlacement();
+  presenceSettings = persistablePresence({
+    ...placement,
+    position: pos,
+    display: placement.display,
+  }, presenceSettings);
+  presenceSettings.position = { x: pos.x, y: pos.y };
+  await presenceStore.save(presenceSettings);
+}
+
+function applyPresencePlacement({ snapHome = false } = {}) {
+  if (!controller) return;
+  const monitors = monitorsFromElectron();
+  controller.companion.position.setMonitors(monitors);
+  const placement = currentPresencePlacement();
+  const index = monitors.findIndex((m) => String(m.id) === String(placement.display.id));
+  controller.companion.position.setHomeAnchor({
+    monitorIndex: index >= 0 ? index : 0,
+    corner: presenceSettings.corner ?? "bottom-right",
+    marginPx: presenceSettings.marginPx ?? 16,
+  });
+  if (presenceSettings.mode === "fixed" && presenceSettings.position && !snapHome) {
+    controller.companion.position.moveTo(placement.position.x, placement.position.y);
+  } else if (snapHome || presenceSettings.mode !== "fixed") {
+    if (presenceSettings.mode === "contextual" || presenceSettings.mode === "active") {
+      controller.companion.position.moveTo(placement.position.x, placement.position.y);
+    } else {
+      controller.companion.position.snapToHome();
+    }
+  }
+  syncWindowToCompanion();
+}
+
+async function openExpandedSpace() {
+  if (expandedWindow && !expandedWindow.isDestroyed()) {
+    expandedWindow.show();
+    return { ok: true };
+  }
+  expandedWindow = new BrowserWindow({
+    width: 760,
+    height: 540,
+    minWidth: 640,
+    minHeight: 420,
+    title: "Kort",
+    autoHideMenuBar: true,
+    backgroundColor: "#f7f5eb",
+    webPreferences: {
+      preload: path.join(__dirname, "preload-expanded.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  expandedWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  expandedWindow.webContents.on("will-navigate", (event) => {
+    event.preventDefault();
+  });
+  expandedWindow.on("closed", () => {
+    expandedWindow = null;
+  });
+  await expandedWindow.loadFile(path.join(__dirname, "../renderer/expanded.html"));
+  return { ok: true };
+}
+
+async function buildExpandedSnapshot() {
+  const runtime = kortStateStream?.getView() ?? { connection: "disconnected", state: null };
+  const session = kortLoopback ? await kortLoopback.recentSession().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const memory = kortLoopback ? await kortLoopback.exportMemory().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const founder = kortLoopback ? await kortLoopback.directorStatus().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const capabilities = kortLoopback ? await kortLoopback.listCapabilities().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const memories = Array.isArray(memory.body?.memories) ? memory.body.memories : [];
+  return {
+    simulated: config.dataMode === "synthetic",
+    visualIdentityStatus: "PENDING_HUMAN_APPROVAL",
+    runtime,
+    conversation: session.body?.mensajes ?? [],
+    memory: memories.slice(0, 40).map((item) => ({
+      id: item.id ?? null,
+      valor: typeof item.valor === "string" ? item.valor.slice(0, 240) : null,
+      origen: item.origen ?? null,
+    })),
+    founder: founder.body ?? { disponible: false },
+    capabilities: capabilities.body ?? {},
+    presence: { ...presenceSettings },
+    language: uiLanguage,
+  };
 }
 
 function hideMainWindow() {
   mainWindow?.hide();
 }
 
-function userReturnHomeFromShell() {
+async function userLeaveHouseFromShell() {
+  const current = kortStateStream?.getView();
+  if (config.dataMode !== "synthetic" || current?.connection !== "connected" || current.state?.state !== "reposo" ||
+      current.state?.noMolestar || !current.state?.canInterrupt || !kortLoopback) return { ok: false };
+  try {
+    const response = await kortLoopback.applyKortAction("salida_casa");
+    return { ok: response.ok && response.body?.ok === true };
+  } catch { return { ok: false }; }
+}
+
+async function userRecoverAfterReturn() {
+  const current = kortStateStream?.getView();
+  if (config.dataMode !== "synthetic" || current?.connection !== "connected" || current.state?.state !== "regreso" ||
+      !current.state?.canInterrupt || !kortLoopback) return { ok: false };
+  try {
+    const response = await kortLoopback.applyKortAction("recuperacion");
+    return { ok: response.ok && response.body?.ok === true };
+  } catch { return { ok: false }; }
+}
+
+async function userReturnHomeFromShell() {
+  const current = kortStateStream?.getView();
+  if (config.dataMode !== "synthetic" || current?.connection !== "connected" || !current.state?.canInterrupt ||
+      !["reposo", "conversacion", "revelacion"].includes(current.state?.state) || !kortLoopback) {
+    return { ok: false, reason: "runtime_no_disponible_o_ocupado" };
+  }
+  try {
+    const response = await kortLoopback.applyKortAction("regreso");
+    if (!response.ok || response.body?.ok !== true) return { ok: false };
+  } catch { return { ok: false }; }
   const r = controller?.returnHome();
   if (controller?.companion.getState() === "regreso") startReturnHomeLoop();
   syncWindowToCompanion();
@@ -379,6 +556,9 @@ async function setUiLanguage(code) {
 }
 
 function buildTrayMenu() {
+  const runtime = kortStateStream?.getView();
+  const canAct = config.dataMode === "synthetic" && runtime?.connection === "connected" &&
+    runtime.state?.canInterrupt && !runtime.state?.noMolestar;
   const languageSubmenu = trayLanguageLabels().map((entry) => ({
     label: entry.label,
     type: "radio",
@@ -388,9 +568,22 @@ function buildTrayMenu() {
     },
   }));
   return Menu.buildFromTemplate([
-    { label: "Mostrar Kort", click: () => showMainWindow() },
+    { label: "Mostrar Kort", click: () => showMainWindow({ activate: true }) },
     { label: "Ocultar", click: () => hideMainWindow() },
-    { label: "Regresar a casa", click: () => userReturnHomeFromShell() },
+    { label: "Salir de casa", enabled: Boolean(canAct && runtime.state.state === "reposo"), click: () => void userLeaveHouseFromShell() },
+    { label: "Recuperar tras regreso", enabled: Boolean(canAct && runtime.state.state === "regreso"), click: () => void userRecoverAfterReturn() },
+    { label: "Regresar a casa", enabled: Boolean(canAct && ["reposo", "conversacion", "revelacion"].includes(runtime.state.state)), click: () => void userReturnHomeFromShell() },
+    { label: "Mostrar en barra de tareas", type: "checkbox", checked: !config.skipTaskbar,
+      click: (item) => {
+        config = { ...config, skipTaskbar: !item.checked };
+        mainWindow?.setSkipTaskbar(!item.checked);
+      } },
+    { label: "Siempre visible", type: "checkbox", checked: config.alwaysOnTop,
+      click: (item) => {
+        config = { ...config, alwaysOnTop: item.checked };
+        mainWindow?.setAlwaysOnTop(item.checked, "floating");
+        pushView();
+      } },
     {
       label: desktopUiString("desktop.settings.language", uiLanguage),
       submenu: languageSubmenu,
@@ -412,7 +605,7 @@ function ensureTray() {
   tray = new Tray(icon);
   tray.setToolTip(desktopUiString("desktop.tray.title", uiLanguage));
   tray.setContextMenu(buildTrayMenu());
-  tray.on("double-click", () => showMainWindow());
+  tray.on("double-click", () => showMainWindow({ activate: true }));
 }
 
 async function createWindow() {
@@ -451,6 +644,7 @@ async function createWindow() {
     event.preventDefault();
   });
   await mainWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
+  kortStateStream?.start();
   ensureTray();
   showMainWindow();
   pushView();
@@ -459,7 +653,7 @@ async function createWindow() {
 function registerIpc() {
   ipcMain.handle("kort:getState", (event) => {
     assertTrustedIpcSender(event);
-    return controller?.getView() ?? null;
+    return buildDesktopView();
   });
   ipcMain.handle("kort:dragStart", (event) => {
     assertTrustedIpcSender(event);
@@ -473,17 +667,22 @@ function registerIpc() {
     pushView();
     return controller?.companion.position.getPosition();
   });
-  ipcMain.handle("kort:dragEnd", (event) => {
+  ipcMain.handle("kort:dragEnd", async (event) => {
     assertTrustedIpcSender(event);
     controller?.onDragEnd();
+    if (controller) {
+      presenceSettings = {
+        ...presenceSettings,
+        mode: presenceSettings.mode === "primary" ? "fixed" : presenceSettings.mode,
+        position: controller.companion.position.getPosition(),
+      };
+      await persistPresenceFromCompanion();
+    }
     return true;
   });
   ipcMain.handle("kort:returnHome", (event) => {
     assertTrustedIpcSender(event);
-    const r = controller?.returnHome();
-    startReturnHomeLoop();
-    pushView();
-    return r;
+    return userReturnHomeFromShell();
   });
   ipcMain.handle("kort:sendMessage", async (event, text) => {
     assertTrustedIpcSender(event);
@@ -641,6 +840,46 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     return applyGuideStop("STOP");
   });
+  ipcMain.handle("kort:activatePresence", (event) => {
+    assertTrustedIpcSender(event);
+    presenceSurface = "compact";
+    pushView();
+    return { ok: true, presence: presenceSurface };
+  });
+  ipcMain.handle("kort:deactivatePresence", (event) => {
+    assertTrustedIpcSender(event);
+    presenceSurface = "silent";
+    pushView();
+    return { ok: true, presence: presenceSurface };
+  });
+  ipcMain.handle("kort:openExpandedSpace", async (event) => {
+    assertTrustedIpcSender(event);
+    presenceSurface = "compact";
+    pushView();
+    return openExpandedSpace();
+  });
+  ipcMain.handle("kort:closeExpandedSpace", (event) => {
+    assertTrustedIpcSender(event);
+    expandedWindow?.close();
+    return { ok: true };
+  });
+  ipcMain.handle("kort:expandedSnapshot", async (event) => {
+    assertTrustedIpcSender(event);
+    return buildExpandedSnapshot();
+  });
+  ipcMain.handle("kort:searchDocuments", async (event, consulta) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, citas: [], motivo: "runtime_no_disponible" };
+    return kortLoopback.searchDocuments(String(consulta ?? ""));
+  });
+  ipcMain.handle("kort:setPresenceMode", async (event, mode) => {
+    assertTrustedIpcSender(event);
+    presenceSettings = { ...presenceSettings, mode };
+    if (presenceStore) await presenceStore.save(presenceSettings);
+    applyPresencePlacement({ snapHome: mode !== "fixed" });
+    pushView();
+    return presenceSettings;
+  });
   ipcMain.handle("kort:uiaRead", async (event) => {
     assertTrustedIpcSender(event);
     notifyKortState("uia_guia");
@@ -675,14 +914,12 @@ function applyGuideStop(reason) {
 
 function onDisplayMetricsChanged() {
   if (!controller) return;
-  const monitors = monitorsFromElectron();
-  controller.companion.position.setMonitors(monitors);
-  syncWindowToCompanion();
+  applyPresencePlacement({ snapHome: false });
   pushView();
 }
 
 app.on("second-instance", () => {
-  showMainWindow();
+  showMainWindow({ activate: true });
 });
 
 function registerKortAssetProtocol() {
@@ -708,6 +945,7 @@ app.whenReady().then(async () => {
   }
   await createWindow();
   try {
+    globalShortcut.register("CommandOrControl+Shift+K", () => showMainWindow({ activate: true }));
     globalShortcut.register("CommandOrControl+Alt+Escape", () => {
       applyGuideStop("ctrl_alt_escape");
     });
@@ -715,14 +953,22 @@ app.whenReady().then(async () => {
     /* el atajo puede no estar disponible en CI sin display */
   }
   screen.on("display-metrics-changed", onDisplayMetricsChanged);
+  screen.on("display-added", onDisplayMetricsChanged);
+  screen.on("display-removed", onDisplayMetricsChanged);
+  try {
+    powerMonitor.on("resume", onDisplayMetricsChanged);
+  } catch {
+    /* powerMonitor puede no estar disponible en CI sin escritorio */
+  }
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    else showMainWindow();
+    else showMainWindow({ activate: true });
   });
 });
 
 app.on("before-quit", () => {
   appQuitting = true;
+  kortStateStream?.close();
   if (personalSyncTimer) clearInterval(personalSyncTimer);
   if (missionPollTimer) clearInterval(missionPollTimer);
   if (returnHomeTimer) clearInterval(returnHomeTimer);

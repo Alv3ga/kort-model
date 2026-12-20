@@ -105,8 +105,8 @@ html.reduce-motion-manual *::after {
   left: 50%;
   bottom: 8px;
   transform: translateX(-50%);
-  width: 96px;
-  height: 110px;
+  width: 108px;
+  height: 124px;
   cursor: grab;
   will-change: transform, opacity;
   transition: transform 180ms ease, opacity 220ms ease, filter 180ms ease;
@@ -241,7 +241,7 @@ html.reduce-motion-manual *::after {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 168px;
+  top: 28px;
   padding: 10px 12px 8px;
   border-radius: 14px;
   background: var(--bubble-bg);
@@ -249,7 +249,7 @@ html.reduce-motion-manual *::after {
   color: #f8fafc;
   font-size: 13px;
   line-height: 1.45;
-  max-height: 120px;
+  max-height: 112px;
   overflow: auto;
   overflow-x: hidden;
   user-select: text;
@@ -376,7 +376,8 @@ html.reduce-motion-manual *::after {
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: 118px;
+  top: 146px;
+  height: 40px;
   display: flex;
   gap: 6px;
   padding-right: 4px;
@@ -428,11 +429,14 @@ html.reduce-motion-manual *::after {
 
 .drag-hint {
   position: absolute;
-  top: 8px;
-  left: 12px;
+  top: 168px;
+  left: 118px;
+  width: 124px;
   font-size: 11px;
   color: var(--muted);
-  text-transform: lowercase;
+  text-transform: none;
+  text-align: center;
+  pointer-events: none;
 }
 
 .state-curiosidad .avatar-sprite {
@@ -612,4 +616,72 @@ html.reduce-motion-manual *::after {
   50% {
     transform: rotate(-3deg);
   }
+}
+/* Kort Motion PR54 candidate — V16: ivory, forest, original gold.
+   Existing 360×320 hit-test geometry is intentionally unchanged. */
+:root {
+  --accent: #244b40;
+  --accent-soft: #244b403d;
+  --bubble-bg: #f7f5ebf5;
+  --bubble-border: #c9c8b9;
+  --surface: #f7f5ebf2;
+  --muted: #d3ded7;
+  --danger: #b95d49;
+  --warn: #dcc28d;
+}
+.kort-original-render .avatar { opacity: 1 !important; transform: translateX(-50%) !important; }
+.kort-motion-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; filter: drop-shadow(0 3px 6px #0005);
+}
+.kort-original-render .avatar-sprite { display: none !important; animation: none !important; }
+.kort-original-render .avatar-tag:empty { display: none; }
+.kort-original-render .casita { visibility: hidden; }
+.kort-original-render .avatar-glow, .kort-original-render .avatar-listen-ring { display: none; }
+.kort-original-render .kort-avatar-embed { visibility: hidden; }
+.bubble {
+  color: #233d35; border-radius: 17px; line-height: 1.48;
+  box-shadow: 0 12px 30px #0004; padding: 12px 14px;
+}
+.bubble-text { font-size: 13px; overflow-wrap: anywhere; }
+.bubble.detail-expanded { max-height: 120px; }
+.quick-form input { color: #233d35; border-color: #c9c8b9; }
+.quick-form input::placeholder { color: #68796e; }
+.quick-form button, .mission-btn.approve { color: #fffdf6; background: #244b40; box-shadow: none; }
+.mission-btn.cancel { color: #244b40; background: #eeeae0; }
+.ptt, .silent-toggle { color: #244b40; border-color: #c9c8b9; }
+.drag-hint {
+  color: #f7f5eb; background: #19382edb; border-radius: 999px;
+  padding: 4px 9px; font-size: 10px; text-transform: none;
+}
+.kort-offline .drag-hint { background: #55382fdf; }
+.kort-motion-static .avatar, .kort-motion-static .avatar *, .kort-motion-static .alert-chip {
+  animation: none !important; transition: none !important;
+}
+
+.conversation-surface { position: absolute; inset: 0; pointer-events: none; }
+.conversation-surface > * { pointer-events: auto; }
+.attach-doc, .stop-kort, .expand-space, .close-presence {
+  position: absolute;
+  top: 204px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #c9c8b9;
+  background: #f7f5ebf2;
+  color: #244b40;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+.attach-doc { left: 48px; }
+.stop-kort { left: 84px; }
+.expand-space { left: 244px; }
+.close-presence { left: 280px; }
+.app.presence-silent .conversation-surface { display: none; }
+.app.presence-compact .conversation-surface { display: block; }
+.app.presence-silent .drag-hint { opacity: 0.92; }
+.avatar, .quick-form, .bubble, #alert-chip, .ptt, .silent-toggle,
+.attach-doc, .stop-kort, .expand-space, .close-presence {
+  pointer-events: auto;
 }

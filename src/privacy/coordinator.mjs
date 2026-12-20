@@ -4,7 +4,6 @@ import { buildPrivacyInventory, LOCAL_PURGE_SURFACES } from "./inventory.mjs";
 import {
   beginPrivacyJournal,
   destroyPrivacyJournal,
-  journalIsComplete,
   markPrivacySurface,
   pendingSurfaces,
   readPrivacyJournal
@@ -129,7 +128,8 @@ export async function createPrivacyCoordinator(options = {}) {
 
   async function purge(scopeInput) {
     const existing = await readPrivacyJournal(home, sealKey);
-    if (existing && !journalIsComplete(existing)) {
+    // A checkpoint is not a successful verification. Preserve even a fully visited journal.
+    if (existing) {
       return honestResult({
         purgeComplete: false,
         failed: true,
