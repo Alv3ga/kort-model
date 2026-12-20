@@ -1,0 +1,14 @@
+{
+  "bank": "kort-economic-v3-blind-acceptance",
+  "frozenAt": "2026-12-20T20:05:36.969Z",
+  "file": "blind-acceptance-economic-v3.jsonl",
+  "count": 12,
+  "sha256": "f44dbddb1aa18e92c8d7048bb3723d364bc83da9fd070ef94aa3775f86ce8903",
+  "usagePolicy": "Ciego e independiente. NO usar para entrenamiento ni ajuste de hiperparametros.",
+  "languages": {
+    "es": 3,
+    "fr": 3,
+    "en": 3,
+    "nl": 3
+  }
+}
