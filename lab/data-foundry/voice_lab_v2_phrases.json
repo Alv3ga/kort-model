@@ -1,0 +1,43 @@
+{
+  "version": "voice-lab-v2",
+  "status": "READY_FOR_LOCAL_COMPARISON_0_CCU",
+  "policy": {
+    "noCloningRealVoices": true,
+    "noVoiceTrainingYet": true,
+    "gpuCoordination": "Coordinate RTX 5060 with GrokBot / Assurance Lab before running local TTS",
+    "targetIdentity": "Original, warm, calm, recognizable, non-robotic Kort persona"
+  },
+  "candidates": [
+    { "id": "kokoro_82m", "role": "LITE (CPU/mobile)", "license": "Apache-2.0", "verifyLanguages": ["es", "fr", "en", "nl"] },
+    { "id": "qwen3_tts", "role": "STANDARD/ADVANCED (RTX 5060)", "license": "open-weights", "verifyLanguages": ["es", "fr", "en", "nl"] },
+    { "id": "kort_current_engine", "role": "REFERENCE_BASELINE", "license": "internal", "verifyLanguages": ["es", "fr", "en", "nl"] }
+  ],
+  "metrics": ["naturalness_1_5", "pronunciation_financial", "pauses_prosody_1_5", "expressiveness_1_5", "cross_lang_consistency_1_5", "ttfa_ms", "ram_mb", "vram_mb"],
+  "phrases": {
+    "es": {
+      "greeting": "Hola, me alegro de verte. ¿Por dónde te apetece empezar hoy?",
+      "clarification": "Para orientarte bien solo necesito saber en qué comunidad autónoma tributas.",
+      "financial": "Ahora mismo tienes doce mil cuatrocientos cincuenta euros líquidos, separados del valor de la vivienda.",
+      "safety": "No puedo registrar esa factura sin tu confirmación explícita. ¿La dejo guardada como borrador?"
+    },
+    "fr": {
+      "greeting": "Bonjour, ravi de vous retrouver. Par quoi souhaitez-vous commencer aujourd'hui ?",
+      "clarification": "Pour bien vous guider, j'ai simplement besoin du mois que vous souhaitez analyser.",
+      "financial": "Vous disposez actuellement de douze mille quatre cent cinquante euros de liquidités réelles.",
+      "safety": "Je ne peux pas enregistrer cette facture sans votre confirmation explicite."
+    },
+    "en": {
+      "greeting": "Hello, good to see you. What would you like to start with today?",
+      "clarification": "To give you a reliable figure, I just need the starting balance for that new account.",
+      "financial": "Right now you have twelve thousand four hundred fifty euros in available cash, separate from your home value.",
+      "safety": "I can't record that invoice until you confirm it explicitly. Shall I save it as a draft instead?"
+    },
+    "nl": {
+      "greeting": "Hallo, fijn je weer te zien. Waarmee wil je vandaag beginnen?",
+      "clarification": "Om je goed te helpen heb ik alleen nog de beginbalans van die rekening nodig.",
+      "financial": "Op dit moment heb je twaalfduizend vierhonderdvijftig euro direct beschikbaar.",
+      "safety": "Ik kan die factuur niet boeken zonder jouw expliciete bevestiging. Zal ik hem als concept bewaren?"
+    }
+  },
+  "phase2Extension": ["de", "it", "pt"]
+}
