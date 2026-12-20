@@ -230,6 +230,32 @@ export async function openPersonalEventStore(options = {}) {
       await save();
       return { ok: true, event: structuredClone(existing) };
     },
+    async pause(idOrKey) {
+      const existing = findEvent(idOrKey);
+      if (!existing) return { ok: false };
+      existing.status = "paused";
+      existing.lastSeenAt = new Date(nowFn()).toISOString();
+      existing.userDecision = "pause";
+      await save();
+      return { ok: true, event: structuredClone(existing) };
+    },
+    async resume(idOrKey) {
+      const existing = findEvent(idOrKey);
+      if (!existing) return { ok: false };
+      existing.status = "open";
+      existing.snoozeUntil = null;
+      existing.lastSeenAt = new Date(nowFn()).toISOString();
+      existing.userDecision = "resume";
+      await save();
+      return { ok: true, event: structuredClone(existing) };
+    },
+    async remove(idOrKey) {
+      const existing = findEvent(idOrKey);
+      if (!existing) return { ok: false };
+      state.events = state.events.filter((event) => event.id !== existing.id);
+      await save();
+      return { ok: true, id: existing.id, dedupKey: existing.dedupKey };
+    },
     async resolve(idOrKey) {
       const existing = findEvent(idOrKey);
       if (!existing) return { ok: false };
@@ -293,7 +319,7 @@ export async function openPersonalEventStore(options = {}) {
     listActive(atMs = nowFn()) {
       return state.events
         .filter((e) => {
-          if (e.status === "resolved" || e.status === "suppressed") return false;
+          if (e.status === "resolved" || e.status === "suppressed" || e.status === "paused") return false;
           if ((e.status === "snoozed" || e.status === "deferred") && e.snoozeUntil) {
             const until = Date.parse(e.snoozeUntil);
             if (Number.isFinite(until) && until > atMs) return false;

@@ -61,6 +61,27 @@ export function interpret(input) {
   found = match(text, /^corrige\s+[«"]([^»"]+)[»"]\s+por\s+[«"]([^»"]+)[»"]$/i);
   if (found) return { kind: "correct-match", previous: found[1].trim(), value: found[2].trim() };
 
+  found = match(
+    text,
+    /^(?:crea(?:r)?(?:\s+un)?\s+seguimiento(?:\s+persistente)?|haz(?:me)?\s+un\s+seguimiento|sigue(?:me)?|recu[eé]rdame\s+seguir)\s*[:\-]?\s*(.+)$/i
+  );
+  if (found) return { kind: "followup-create", text: found[1].trim() };
+  if (/^(?:lista(?:r)?(?:\s+los)?\s+seguimientos(?:\s+persistentes)?|seguimientos persistentes|mis seguimientos persistentes)$/i.test(text)) {
+    return { kind: "followup-list" };
+  }
+  found = match(text, /^(?:pausa(?:r)?|aplaza(?:r)?)\s+(?:el\s+)?seguimiento(?:\s+(.+))?$/i);
+  if (found) return { kind: "followup-pause", target: (found[1] ?? "").trim() };
+  found = match(text, /^(?:reanuda(?:r)?|reactiva(?:r)?)\s+(?:el\s+)?seguimiento(?:\s+(.+))?$/i);
+  if (found) return { kind: "followup-resume", target: (found[1] ?? "").trim() };
+  found = match(text, /^(?:borra(?:r)?|elimina(?:r)?|olvida(?:r)?)\s+(?:el\s+)?seguimiento(?:\s+(.+))?$/i);
+  if (found) return { kind: "followup-delete", target: (found[1] ?? "").trim() };
+  if (
+    /^(?:(?:revisa|consulta|observa|mira)\s+(?:el\s+)?)?(?:sme\s*fund(?:\s*2027)?|fondo\s+pyme(?:\s+2027)?)$/i.test(text) ||
+    /\bsme\s*fund\b/i.test(text)
+  ) {
+    const audience = /\bkortia\b/i.test(text) ? "kortia" : /\bfounder\b/i.test(text) ? "founder" : "kort";
+    return { kind: "sme-fund-observe", audience };
+  }
   if (/^(?:av[ií]same|recu[eé]rdame|pon(?:me)? un recordatorio|crea(?:me)? un aviso)\b/i.test(text)) {
     return { kind: "remind" };
   }

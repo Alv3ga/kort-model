@@ -31,6 +31,8 @@ import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-cont
 import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 import { createLivePersonalBriefing } from "../src/personal-assistant/live-briefing.mjs";
 import { createPersonalIntelligenceEngine } from "../src/personal-assistant/personal-intelligence.mjs";
+import { createFollowUpEngine } from "../src/personal-assistant/followups/followup-engine.mjs";
+import { createSmeFundObserver } from "../src/personal-assistant/adapters/sme-fund/sme-fund-observer.mjs";
 import { describePersonalConnectors } from "../src/personal-assistant/connectors-status.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -147,6 +149,13 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     synthetic,
     seal
   });
+  const followUpEngine = createFollowUpEngine({
+    getEventStore: () => personalIntelligence.getEventStore()
+  });
+  const smeFundObserver = createSmeFundObserver({
+    mode: synthetic ? "synthetic" : "live",
+    getEventStore: () => personalIntelligence.getEventStore()
+  });
   let deliveredObserver = null;
   const loadFounder = () => {
     if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
@@ -188,7 +197,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       privacyCoordinator,
       seal,
       personalBriefing,
-      personalIntelligence
+      personalIntelligence,
+      followUpEngine,
+      smeFundObserver,
+      silentMode: kortRuntime.snapshot()?.noMolestar === true
     });
     await kortRuntime.runAction("conversar", { sourceEvent: "user_turn", sourceEventDone: "user_turn" });
     if (json) console.log(JSON.stringify(presentTurn(result)));
@@ -390,7 +402,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             privacyCoordinator,
             seal,
             personalBriefing,
-            personalIntelligence
+            personalIntelligence,
+            followUpEngine,
+            smeFundObserver,
+            silentMode: kortRuntime.snapshot()?.noMolestar === true
           });
           if (stoppedNow()) return result;
           try {
@@ -419,6 +434,13 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       console.log(`Puente WealthOs registro: ${kortiaFinance.wealthOsRegisterEndpoint}`);
     }
     console.log("WealthOs se redescubre en cada factura y en /kortia/health; no queda fijado al arranque.");
+    const followUpTimer = setInterval(() => {
+      const snap = kortRuntime.snapshot();
+      followUpEngine.tick({
+        silentMode: snap?.noMolestar === true || snap?.state === "silencio"
+      }).catch(() => {});
+    }, 60_000);
+    followUpTimer.unref?.();
     return;
   }
 

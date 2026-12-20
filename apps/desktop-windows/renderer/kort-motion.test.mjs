@@ -37,4 +37,7 @@ test('compact state label sits below the quick input and expanded avatar crops o
  assert.match(expandedCss,/#companion-art[\s\S]*height:\s*124px/);
  assert.match(expandedCss,/#companion-art[\s\S]*width:\s*auto/);
  assert.doesNotMatch(expandedCss,/\.companion img\s*\{[^}]*object-fit:\s*contain/);
+ const expandedJs=await readFile(path.join(dir,'expanded.js'),'utf8');
+ assert.match(expandedJs,/HUMAN_STATE/);
+ assert.match(expandedHtml,/PENDING_HUMAN_APPROVAL/);
 });

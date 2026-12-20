@@ -17,6 +17,20 @@ const MOTION = {
   silencio: "reposo",
 };
 
+const HUMAN_STATE = {
+  reposo: "En casa",
+  atencion: "Necesito tu atención",
+  salida_casa: "Aquí estoy",
+  escucha: "Te escucho",
+  pensamiento: "Estoy pensando",
+  conversacion: "Hablemos",
+  revelacion: "Ya lo tengo",
+  ejecucion: "Estoy trabajando",
+  regreso: "Vuelvo a casa",
+  silencio: "En silencio",
+  "sin conexión": "Sin conexión",
+};
+
 function empty(text) {
   return `<p class="muted">${text}</p>`;
 }
@@ -27,7 +41,7 @@ function render() {
     return;
   }
   const state = snapshot.runtime?.state?.state ?? "sin conexión";
-  companionState.textContent = state;
+  companionState.textContent = HUMAN_STATE[state] ?? "Kort";
   const sheet = MOTION[state] ?? "reposo";
   companionArt.src = `../assets/kort-original/motion/${sheet}.png`;
 
@@ -121,7 +135,7 @@ function render() {
     }
     panel.innerHTML += events.map((evt) => `<div class="card">
       <strong>${escapeHtml(evt.summary ?? evt.id)}</strong>
-      <p class="muted">${escapeHtml(evt.status ?? "")} · ${escapeHtml(evt.dataMode ?? "")}</p>
+      <p class="muted">${escapeHtml(evt.status === "open" ? "activo" : evt.status === "paused" ? "en pausa" : evt.status ?? "")}</p>
       <pre>${escapeHtml(evt.proposal ?? "")}</pre>
       <div class="actions">
         <button type="button" data-decision="remind_tomorrow" data-id="${escapeHtml(evt.id)}">Recuérdamelo mañana</button>
@@ -144,10 +158,10 @@ function render() {
   panel.innerHTML = `<div class="card">
       <label>Modo de presencia
         <select id="mode">
-          <option value="primary">primary</option>
-          <option value="fixed">fixed</option>
-          <option value="active">active</option>
-          <option value="contextual">contextual</option>
+          <option value="primary">Principal</option>
+          <option value="fixed">Fija</option>
+          <option value="active">Activa</option>
+          <option value="contextual">Según el contexto</option>
         </select>
       </label>
     </div>

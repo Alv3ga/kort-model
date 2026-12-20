@@ -172,7 +172,10 @@ export function applyView(view) {
   };
   const ids = ["reposo", "atencion", "salida_casa", "escucha", "pensamiento", "conversacion", "revelacion", "ejecucion", "regreso", "silencio"];
   const labelsForMotion = names[lang] ?? names.es;
-  const label = !live ? (view.uiStateLabel ?? view.state)
+  const previewLabel = view.uiStateLabel && !ids.includes(view.uiStateLabel)
+    ? view.uiStateLabel
+    : labelsForMotion[ids.indexOf(view.state)] ?? labelsForMotion[10];
+  const label = !live ? previewLabel
     : visual.connected ? labelsForMotion[ids.indexOf(visual.state)] ?? labelsForMotion[10]
       : labelsForMotion[view.runtimeMotion?.connection === "disconnected" ? 11 : 10];
   if (stateLabel && stateLabel.textContent !== label) stateLabel.textContent = label;

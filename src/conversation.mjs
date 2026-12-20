@@ -27,9 +27,24 @@ import {
   redactNeedles
 } from "./memory-privacy.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
-import { sanitizeForDisplay, assertNoInstructionLeak } from "./personal-assistant/security/untrusted-data.mjs";
+import {
+  extractUntrustedText,
+  isUntrustedData,
+  sanitizeForDisplay,
+  assertNoInstructionLeak
+} from "./personal-assistant/security/untrusted-data.mjs";
 import { guardModelOutput } from "./llm/deterministic-guardian.mjs";
 import { redactTrace } from "./privacy/trace.mjs";
+import { evaluateHybridTurn } from "./intelligence/hybrid-reasoner.mjs";
+
+function citationExcerptParts(cite) {
+  const excerpt = cite?.excerpt;
+  if (isUntrustedData(excerpt)) {
+    return { display: sanitizeForDisplay(excerpt), raw: extractUntrustedText(excerpt) };
+  }
+  const raw = typeof excerpt === "string" ? excerpt : "";
+  return { display: raw, raw };
+}
 
 function pathBasename(filePath) {
   const text = String(filePath ?? "");
@@ -593,6 +608,51 @@ async function replyTurn(input) {
       const res = await input.personalIntelligence.suppressLastFollowUp();
       return speak(session, input.text, res.text);
     }
+    case "followup-create": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.createFromText(intent.text, { memoryStore: input.memory });
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-list": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.list();
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-pause": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.pause(intent.target);
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-resume": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.resume(intent.target);
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-delete": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.remove(intent.target);
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "sme-fund-observe": {
+      if (!input.smeFundObserver) {
+        return speak(session, input.text, "El observador público del SME Fund no está inicializado en este contexto.");
+      }
+      const res = await input.smeFundObserver.observe({
+        audience: intent.audience ?? "kort",
+        silentMode: Boolean(input.silentMode)
+      });
+      return speak(session, input.text, res.text, { smeFund: res });
+    }
     case "mission-propose": {
       if (!input.missionRuntime) {
         return speak(
@@ -764,25 +824,50 @@ async function replyTurn(input) {
       const status = input.loadFounder ? await input.loadFounder() : input.founder;
       const rulesText = input.proceduralRules?.rulesForPrompt?.(scope.namespace, lang) ?? "";
       let ragCitationsText = "";
+      let untrustedContext = "";
       if (input.dailyCapabilities?.searchDocuments) {
         try {
           const ragHits = await input.dailyCapabilities.searchDocuments(intent.text);
-          ragCitationsText = (ragHits.citations ?? [])
-            .map((cite) => sanitizeForDisplay(cite.excerpt))
-            .join("\n");
+          const parts = (ragHits.citations ?? []).map(citationExcerptParts);
+          ragCitationsText = parts.map((part) => part.display).filter(Boolean).join("\n");
+          untrustedContext = parts.map((part) => part.raw).filter(Boolean).join("\n");
         } catch {
           ragCitationsText = "";
+          untrustedContext = "";
         }
       }
+      const hybrid = evaluateHybridTurn({
+        text: intent.text,
+        untrustedContext,
+        memoryStore: input.memory,
+        language: lang
+      });
+      if (hybrid.handledDeterministically) {
+        return speak(session, input.text, hybrid.text, {
+          hybrid,
+          failed: hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION"
+        });
+      }
+      const resolvedMemories = (hybrid.memoriesUsed ?? []).map((item) => ({
+        id: item.id,
+        valor: item.valor
+      }));
+      const memoriesForPrompt = resolvedMemories.length
+        ? resolvedMemories
+        : input.memory.relevant(intent.text, 4, scope);
+      const hybridSystem = hybrid.messages?.[0]?.content ?? "";
       const messages = [
         {
           role: "system",
-          content: buildSystemPrompt(input.memory.relevant(intent.text, 4, scope), status, {
-            language: lang,
-            namespace: scope.namespace,
-            proceduralRulesText: rulesText,
-            ragCitationsText
-          })
+          content: [
+            buildSystemPrompt(memoriesForPrompt, status, {
+              language: lang,
+              namespace: scope.namespace,
+              proceduralRulesText: rulesText,
+              ragCitationsText
+            }),
+            hybridSystem
+          ].filter(Boolean).join("\n\n")
         },
         ...session.recent(8).map(({ role, content }) => ({ role, content })),
         { role: "user", content: intent.text }
