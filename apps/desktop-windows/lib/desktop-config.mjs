@@ -23,7 +23,7 @@ function envInt(name, fallback) {
 
 /** Configuración del escritorio (solo variables de entorno; sin rutas en repo). */
 export function loadDesktopConfig(env = process.env) {
-  const model = env.KORT_DESKTOP_MODEL || env.KORT_MODEL || "qwen3:8b";
+  const model = env.KORT_DESKTOP_MODEL || env.KORT_MODEL || "qwen3.5:4b";
   const envB = (name, fallback) => envBool(name, fallback, env);
   const ollamaEndpoint = env.KORT_DESKTOP_OLLAMA_ENDPOINT || DEFAULT_OLLAMA_ENDPOINT;
   const kortPort = envInt("KORT_DESKTOP_KORT_PORT", 8794);
@@ -34,6 +34,7 @@ export function loadDesktopConfig(env = process.env) {
   const skipTaskbar = envB("KORT_DESKTOP_SKIP_TASKBAR", false);
   const demoPersonalAlerts = envB("KORT_DESKTOP_DEMO_ALERTS", false)
     || envB("KORT_PERSONAL_DEMO_FIXTURES", false);
+  const dataMode = String(env.KORT_DATA_MODE ?? "").trim() === "synthetic" ? "synthetic" : "private";
   const trayEnabled = envB("KORT_DESKTOP_TRAY", true);
   const closeToTray = envB("KORT_DESKTOP_CLOSE_TO_TRAY", true);
   return {
@@ -48,6 +49,7 @@ export function loadDesktopConfig(env = process.env) {
     trayEnabled,
     closeToTray,
     demoPersonalAlerts,
+    dataMode,
     visualIdentityStatus: "PENDING_HUMAN_APPROVAL",
   };
 }

@@ -81,6 +81,17 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       }
       return body;
     },
+    async applyKortAction(accion, extra = {}) {
+      const { ok, status, body } = await request("/accion-kort", {
+        method: "POST",
+        body: JSON.stringify({ accion, ...extra }),
+      });
+      return { ok, status, body };
+    },
+    async getKortState() {
+      const { ok, status, body } = await request("/estado-kort", { method: "GET" });
+      return { ok, status, body };
+    },
     async cancelMission(missionId = null) {
       const { ok, status, body } = await request("/misiones/cancelar", {
         method: "POST",

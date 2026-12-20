@@ -1,6 +1,7 @@
 import { registerKortAvatarElement } from "./kort-identity/kort-avatar-element.mjs";
 import { normalizeToCanonical } from "./kort-identity/states.mjs";
 import { MOTIONS, attachKortMotion, motionAssetUrl, motionState } from "./kort-motion.mjs";
+import { createMicSession } from "./mic-session.mjs";
 
 registerKortAvatarElement("kort-avatar");
 
@@ -75,6 +76,8 @@ let pttActive = false;
 let mediaStream = null;
 let mediaRecorder = null;
 let audioChunks = [];
+const micSession = createMicSession();
+let lastMicActive = false;
 let sendInFlight = false;
 let currentPendingMissionId = null;
 let lastSpriteId = "";
@@ -217,43 +220,80 @@ function markInteractiveSurface(event) {
   window.kortDesktop?.markInteractive?.();
 }
 
-async function ensureMicForPtt() {
-  if (mediaStream) return mediaStream;
-  mediaStream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: false,
+function emitMicState(micActive, reason) {
+  lastMicActive = micActive === true;
+  window.kortDesktop?.reportMicState?.({
+    micActive: lastMicActive,
+    reason,
   });
-  return mediaStream;
+}
+
+function stopMicTracksAlways(reason) {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") {
+    try {
+      mediaRecorder.stop();
+    } catch {
+      /* el cierre de tracks sigue siendo obligatorio */
+    }
+  }
+  mediaRecorder = null;
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((t) => t.stop());
+  }
+  const released = micSession.release(reason);
+  mediaStream = null;
+  pttEl?.classList.remove("recording");
+  avatarEl?.classList.remove("ptt-live");
+  emitMicState(false, reason);
+  return released;
 }
 
 async function startPtt() {
-  if (pttActive || !window.kortDesktop?.voicePushStart) return;
+  if (!window.kortDesktop?.voicePushStart) return;
+  if (pttActive) return;
+  stopMicTracksAlways("pre_ptt");
   pttActive = true;
   pttEl?.classList.add("recording");
   avatarEl?.classList.add("ptt-live");
-  await window.kortDesktop.voicePushStart();
+  const started = await window.kortDesktop.voicePushStart();
+  if (!started?.ok) {
+    pttActive = false;
+    stopMicTracksAlways("ptt_start_failed");
+    return;
+  }
   try {
-    const stream = await ensureMicForPtt();
+    await micSession.acquire();
+    mediaStream = micSession.getStream();
+    emitMicState(micSession.isActive(), "ptt_start");
     audioChunks = [];
-    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder = new MediaRecorder(mediaStream);
     mediaRecorder.ondataavailable = (e) => {
       if (e.data.size > 0) audioChunks.push(e.data);
     };
     mediaRecorder.start();
   } catch {
-    /* sin permiso de mic: el main usará STT mock vacío */
+    pttActive = false;
+    stopMicTracksAlways("error");
+    await window.kortDesktop?.voicePushCancel?.();
   }
 }
 
 async function endPtt() {
-  if (!pttActive) return;
+  if (!pttActive) {
+    stopMicTracksAlways("ptt_end_idle");
+    return;
+  }
   pttActive = false;
   pttEl?.classList.remove("recording");
   avatarEl?.classList.remove("ptt-live");
   const stopRecorder = new Promise((resolve) => {
     if (!mediaRecorder || mediaRecorder.state === "inactive") return resolve();
     mediaRecorder.onstop = resolve;
-    mediaRecorder.stop();
+    try {
+      mediaRecorder.stop();
+    } catch {
+      resolve();
+    }
   });
   await stopRecorder;
   let bytes = new Uint8Array(0);
@@ -261,12 +301,19 @@ async function endPtt() {
     const blob = new Blob(audioChunks, { type: "audio/webm" });
     const buf = await blob.arrayBuffer();
     bytes = new Uint8Array(buf);
-    const mockPrefix = new TextEncoder().encode("kort-mock:utt-founder-projects");
-    if (bytes.length < 32) bytes = mockPrefix;
-  } else {
-    bytes = new TextEncoder().encode("kort-mock:utt-founder-projects");
   }
-  await window.kortDesktop?.voicePushEnd(bytes);
+  stopMicTracksAlways("ptt_end");
+  try {
+    await window.kortDesktop?.voicePushEnd(bytes);
+  } catch {
+    stopMicTracksAlways("error");
+  }
+}
+
+async function cancelPtt() {
+  pttActive = false;
+  stopMicTracksAlways("ptt_cancel");
+  await window.kortDesktop?.voicePushCancel?.();
 }
 
 export function bindDesktopShell() {
@@ -305,6 +352,17 @@ export function bindDesktopShell() {
   if (window.kortDesktop) {
     window.kortDesktop.onViewUpdate(applyView);
     window.kortDesktop.getState().then(applyView);
+    window.kortDesktop.onMicRelease?.((payload) => {
+      const reason = payload?.reason ?? "main_release";
+      if (reason === "barge_in") {
+        stopMicTracksAlways("barge_in");
+        return;
+      }
+      stopMicTracksAlways(reason);
+    });
+    window.kortDesktop.onGuideStop?.(() => {
+      stopMicTracksAlways("guide_stop");
+    });
   }
 
   avatarEl.addEventListener("pointerdown", (e) => {
@@ -368,7 +426,20 @@ export function bindDesktopShell() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") window.kortDesktop?.dismiss();
+    if (e.key === "Escape") {
+      window.kortDesktop?.noteEscape?.();
+      window.kortDesktop?.dismiss();
+    }
+  });
+
+  window.addEventListener("beforeunload", () => {
+    stopMicTracksAlways("window_close");
+  });
+  window.addEventListener("pagehide", () => {
+    stopMicTracksAlways("window_close");
+  });
+  window.addEventListener("error", () => {
+    stopMicTracksAlways("error");
   });
 
   appEl.addEventListener("pointermove", (e) => {
@@ -415,6 +486,7 @@ export function bindDesktopShell() {
   });
 
   pttEl?.addEventListener("pointerup", () => endPtt());
+  pttEl?.addEventListener("pointercancel", () => cancelPtt());
   pttEl?.addEventListener("pointerleave", () => {
     if (pttActive) endPtt();
   });

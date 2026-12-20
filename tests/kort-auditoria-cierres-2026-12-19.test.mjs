@@ -114,7 +114,7 @@ test("workflow conserva suite Windows y el job Kort Lab v1 de PR #42", async () 
 });
 
 test("capacidades diarias siguen en defaults seguros y documentadas", async () => {
-  assert.equal(DAILY_PRIMARY_MODEL, "qwen3:8b");
+  assert.equal(DAILY_PRIMARY_MODEL, "qwen3.5:4b");
   assert.equal(DAILY_FALLBACK_MODEL, "qwen3.5:4b");
   const dir = await mkdtemp(path.join(tmpdir(), "kort-safe-"));
   const caps = await openDailyCapabilities({ home: dir, env: { KORT_GOOGLE_MODE: "live" } });

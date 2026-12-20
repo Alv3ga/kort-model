@@ -1,13 +1,20 @@
 import { interpret } from "./intents.mjs";
+import {
+  DAILY_LOCAL_MODEL,
+  ON_DEMAND_LOCAL_MODEL,
+  isExplicitOnDemandRequest,
+  routeLocalModel
+} from "./llm/local-model-router.mjs";
 
-/** Primario de razonamiento y diálogo (hallazgo físico Acer: think:false). */
-export const DAILY_PRIMARY_MODEL = "qwen3:8b";
-/** Fallback ligero co-residente cuando el primario no está instalado. */
-export const DAILY_FALLBACK_MODEL = "qwen3.5:4b";
+/** Diario por defecto: ligero, visión + completion + tools, think:false. */
+export const DAILY_PRIMARY_MODEL = DAILY_LOCAL_MODEL;
+/** El 8B no es fallback diario: solo bajo demanda explícita. */
+export const DAILY_FALLBACK_MODEL = DAILY_LOCAL_MODEL;
+export const ON_DEMAND_MODEL = ON_DEMAND_LOCAL_MODEL;
 
 export const TIER_MODELS = Object.freeze({
-  1: [DAILY_PRIMARY_MODEL, DAILY_FALLBACK_MODEL, "gemma3:4b"],
-  2: [DAILY_PRIMARY_MODEL, DAILY_FALLBACK_MODEL, "qwen3.5:9b"]
+  1: [DAILY_PRIMARY_MODEL, "gemma3:4b"],
+  2: [DAILY_PRIMARY_MODEL, ON_DEMAND_MODEL]
 });
 
 const COMPLEX_HINT =
@@ -15,9 +22,8 @@ const COMPLEX_HINT =
 
 /**
  * Tier 0: determinista (intents, sin tokens de modelo).
- * Tier 1: conversación / diálogo.
- * Tier 2: consultas complejas o largas.
- * Ambos tiers de modelo usan qwen3:8b como primario y qwen3.5:4b como fallback.
+ * Tier 1: conversación / diálogo diario con qwen3.5:4b.
+ * Tier 2: complejidad; sigue en 4B salvo demanda explícita de qwen3:8b.
  */
 export function routeToTier(text, options = {}) {
   const forced = options.tier;
@@ -40,32 +46,44 @@ export function routeToTier(text, options = {}) {
 export function pickModelForTier(tier, config = {}) {
   const prefer = config.models ?? TIER_MODELS;
   if (tier === 0) return null;
+  if (config.model) return config.model;
+  if (isExplicitOnDemandRequest(config.text ?? "", config)) return ON_DEMAND_MODEL;
   const list = prefer[tier];
   if (!list?.length) throw new Error(`Sin modelos para tier ${tier}`);
-  const chosen = config.model ?? list[0];
-  return chosen;
+  return list[0];
 }
 
 /**
- * Elige el modelo diario: primario si está instalado, si no el fallback ligero.
+ * Elige el modelo diario: qwen3.5:4b salvo demanda explícita de qwen3:8b.
  * `installed` es un Set o iterable de nombres Ollama.
  */
 export function resolveDailyModel({
   requested = null,
   installed = null,
   primary = DAILY_PRIMARY_MODEL,
-  fallback = DAILY_FALLBACK_MODEL
+  fallback = DAILY_FALLBACK_MODEL,
+  text = "",
+  demand8b = false
 } = {}) {
+  const routed = routeLocalModel({
+    text,
+    installed,
+    demand8b: demand8b || requested === ON_DEMAND_MODEL,
+    model: requested
+  });
   const names = installed
     ? installed instanceof Set
       ? installed
       : new Set(installed)
     : null;
   const prefer = requested && String(requested).trim() ? String(requested).trim() : primary;
-  if (!names) return prefer;
-  if (names.has(prefer)) return prefer;
-  if (prefer !== fallback && names.has(fallback)) return fallback;
-  if (names.has(primary)) return primary;
+  if (prefer === ON_DEMAND_MODEL || routed.explicitDemand) {
+    if (!names || names.has(ON_DEMAND_MODEL)) return ON_DEMAND_MODEL;
+    return routed.model;
+  }
+  if (!names) return prefer === ON_DEMAND_MODEL ? ON_DEMAND_MODEL : DAILY_PRIMARY_MODEL;
+  if (names.has(prefer) && prefer !== ON_DEMAND_MODEL) return prefer;
   if (names.has(fallback)) return fallback;
+  if (names.has(primary)) return primary;
   return prefer;
 }
