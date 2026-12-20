@@ -6,7 +6,8 @@ import { wrapUntrustedData } from "../personal-assistant/security/untrusted-data
 import { createOllamaEmbeddingClient, cosineSimilarity, reciprocalRankFusion } from "./embeddings-ollama.mjs";
 import { createHybridFtsIndex } from "./fts-index.mjs";
 import { assertSafeExtension, resolveAllowlistedPath } from "./path-security.mjs";
-import { detectDocumentLang, extractDocumentText } from "./text-extract.mjs";
+import { shouldExcludeFromIndex } from "./secret-exclusion.mjs";
+import { detectDocumentLang, extractDocumentText, isOcrImagePath } from "./text-extract.mjs";
 
 const CHUNK_SIZE = 1200;
 const CHUNK_OVERLAP = 200;
@@ -47,9 +48,26 @@ export async function createLocalHybridRag(options = {}) {
   async function ingestFile(userPath, namespace, ingestOpts = {}) {
     assertDomainId(namespace);
     const { absolute } = await resolveAllowlistedPath(userPath, authorizedRoots);
-    assertSafeExtension(absolute);
-    const { text, pages } = await extractDocumentText(absolute);
+    if (!isOcrImagePath(absolute)) assertSafeExtension(absolute);
+    if (shouldExcludeFromIndex(absolute)) {
+      return { ingested: 0, skipped: true, reason: "secreto_excluido", file: absolute };
+    }
+    index.removeByFile?.(absolute);
+    for (const [chunkId, meta] of [...chunkMeta.entries()]) {
+      if (meta.filePath === absolute) {
+        chunkMeta.delete(chunkId);
+        vectors.delete(chunkId);
+      }
+    }
+    const extracted = await extractDocumentText(absolute, ingestOpts);
+    const text = extracted.text;
+    const pages = extracted.pages;
+    if (shouldExcludeFromIndex(absolute, text)) {
+      return { ingested: 0, skipped: true, reason: "secreto_excluido", file: absolute };
+    }
     const lang = ingestOpts.lang ?? detectDocumentLang(text);
+    const fileStat = await stat(absolute);
+    const modifiedAt = fileStat.mtime.toISOString();
     const parts = chunkText(text);
     const ingested = [];
     for (let i = 0; i < parts.length; i++) {
@@ -62,7 +80,10 @@ export async function createLocalHybridRag(options = {}) {
         lang,
         page,
         section,
-        body: parts[i]
+        body: parts[i],
+        modifiedAt,
+        degraded: extracted.degraded === true,
+        ocr: extracted.ocr ?? null
       };
       await index.ingestChunk({
         id,
@@ -83,7 +104,13 @@ export async function createLocalHybridRag(options = {}) {
     }
     const receiptPayload = { action: "rag.ingest", file: absolute, namespace, chunks: ingested.length };
     const sha256 = createHash("sha256").update(JSON.stringify(receiptPayload)).digest("hex");
-    return { ingested: ingested.length, receipt: { ...receiptPayload, sha256 } };
+    return {
+      ingested: ingested.length,
+      modifiedAt,
+      degraded: extracted.degraded === true,
+      ocr: extracted.ocr ?? null,
+      receipt: { ...receiptPayload, sha256 }
+    };
   }
 
   async function ingestAllowlistedDirectory(dirPath, namespace) {
@@ -148,6 +175,7 @@ export async function createLocalHybridRag(options = {}) {
         namespace: hit.namespace,
         queryLang,
         hybridMode: mode,
+        modifiedAt: hit.modifiedAt ?? chunkMeta.get(hit.chunkId)?.modifiedAt ?? null,
         excerpt: wrapUntrustedData(`rag:${hit.filePath}`, excerpt)
       };
     });
@@ -156,12 +184,56 @@ export async function createLocalHybridRag(options = {}) {
     return { mode, citations, receipt: { ...receiptPayload, sha256 } };
   }
 
+  function removeFile(filePath) {
+    const removed = index.removeByFile?.(filePath) ?? 0;
+    for (const [chunkId, meta] of [...chunkMeta.entries()]) {
+      if (meta.filePath === filePath) {
+        chunkMeta.delete(chunkId);
+        vectors.delete(chunkId);
+      }
+    }
+    return { removed };
+  }
+
+  function removePrefix(prefix) {
+    const removed = index.removeByPrefix?.(prefix) ?? 0;
+    for (const [chunkId, meta] of [...chunkMeta.entries()]) {
+      if (meta.filePath === prefix || meta.filePath.startsWith(`${prefix}/`) || meta.filePath.startsWith(`${prefix}\\`)) {
+        chunkMeta.delete(chunkId);
+        vectors.delete(chunkId);
+      }
+    }
+    return { removed };
+  }
+
   return {
     backend: index.backend,
     authorizedRoots,
     ingestFile,
     ingestAllowlistedDirectory,
     search,
+    removeFile,
+    removePrefix,
+    exportChunks() {
+      return (index.exportChunks?.() ?? []).map((chunk) => ({
+        ...chunk,
+        modifiedAt: chunkMeta.get(chunk.id)?.modifiedAt ?? null
+      }));
+    },
+    async restoreChunks(chunks = []) {
+      for (const chunk of chunks) {
+        await index.ingestChunk(chunk);
+        chunkMeta.set(chunk.id, {
+          namespace: chunk.namespace,
+          filePath: chunk.filePath,
+          lang: chunk.lang,
+          page: chunk.page,
+          section: chunk.section,
+          body: chunk.body,
+          modifiedAt: chunk.modifiedAt ?? null
+        });
+      }
+    },
     get persistedVectorCount() {
       return vectors.size;
     },
@@ -181,7 +253,8 @@ export async function walkAllowlistedFiles(rootDir, authorizedRoots) {
       if (e.isDirectory()) await walk(p);
       else if (e.isFile()) {
         try {
-          assertSafeExtension(p);
+          if (!isOcrImagePath(p)) assertSafeExtension(p);
+          if (shouldExcludeFromIndex(p)) continue;
           await resolveAllowlistedPath(p, authorizedRoots);
           out.push(p);
         } catch {

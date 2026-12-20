@@ -488,6 +488,7 @@ async function buildExpandedSnapshot() {
   const capabilities = kortLoopback ? await kortLoopback.listCapabilities().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const connectors = kortLoopback ? await kortLoopback.listPersonalConnectors().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const personalEvents = kortLoopback ? await kortLoopback.listPersonalEvents().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const knowledge = kortLoopback ? await kortLoopback.listKnowledgeLibrary().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const memories = Array.isArray(memory.body?.memories) ? memory.body.memories : [];
   return {
     simulated: config.dataMode === "synthetic",
@@ -503,6 +504,7 @@ async function buildExpandedSnapshot() {
     capabilities: capabilities.body ?? {},
     connectors: connectors.body ?? { conectores: [] },
     personalEvents: personalEvents.body ?? { events: [] },
+    knowledge: knowledge.body ?? { folders: [] },
     presence: { ...presenceSettings },
     language: uiLanguage,
   };
@@ -875,6 +877,26 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     if (!kortLoopback) return { ok: false, citas: [], motivo: "runtime_no_disponible" };
     return kortLoopback.searchDocuments(String(consulta ?? ""));
+  });
+  ipcMain.handle("kort:listKnowledgeLibrary", async (event) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, folders: [] };
+    return kortLoopback.listKnowledgeLibrary();
+  });
+  ipcMain.handle("kort:revokeKnowledgeFolder", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.revokeKnowledgeFolder(payload ?? {});
+  });
+  ipcMain.handle("kort:prepareKnowledgePackage", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.prepareKnowledgePackage(payload ?? {});
+  });
+  ipcMain.handle("kort:authorizeKnowledgePackage", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.authorizeKnowledgePackage(payload ?? {});
   });
   ipcMain.handle("kort:revokeConnectors", async (event) => {
     assertTrustedIpcSender(event);

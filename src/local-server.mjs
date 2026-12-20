@@ -214,6 +214,28 @@ export function startConversationServer({
         }
         return send(200, await exclusive(() => handle.searchDocuments(payload.consulta)));
       }
+      if (request.method === "GET" && url.pathname === "/documentos/biblioteca") {
+        if (!handle.listKnowledgeLibrary) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listKnowledgeLibrary()));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/revocar") {
+        if (!handle.revokeKnowledgeFolder) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.revokeKnowledgeFolder(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/paquete") {
+        if (!handle.prepareKnowledgePackage) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.prepareKnowledgePackage(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/paquete/autorizar") {
+        if (!handle.authorizeKnowledgePackage) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.authorizeKnowledgePackage({ ...payload, authorized: true })));
+      }
       if (request.method === "GET" && url.pathname === "/misiones") {
         if (!handle.listMissions) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.listMissions()));

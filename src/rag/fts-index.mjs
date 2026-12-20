@@ -144,6 +144,27 @@ export async function createHybridFtsIndex(options = {}) {
           vector: row.vector
         }));
       },
+      exportChunks() {
+        return memory.listDocs().map((doc) => ({
+          id: doc.id,
+          namespace: doc.namespace,
+          filePath: doc.file,
+          lang: doc.lang,
+          page: doc.page,
+          section: doc.section,
+          body: doc.text
+        }));
+      },
+      removeByFile(filePath) {
+        const removed = memory.removeByFile(filePath);
+        vectorRows = vectorRows.filter((row) => row.filePath !== filePath);
+        return removed;
+      },
+      removeByPrefix(prefix) {
+        const removed = memory.removeByPrefix(prefix);
+        vectorRows = vectorRows.filter((row) => !(row.filePath === prefix || row.filePath.startsWith(`${prefix}/`) || row.filePath.startsWith(`${prefix}\\`)));
+        return removed;
+      },
       close() {}
     };
   }
@@ -235,6 +256,33 @@ export async function createHybridFtsIndex(options = {}) {
         },
         vector: JSON.parse(row.vector_json)
       }));
+    },
+    exportChunks() {
+      return db.prepare("SELECT id, namespace, file_path AS filePath, lang, page, section, body FROM rag_chunks").all();
+    },
+    removeByFile(filePath) {
+      const ids = db.prepare("SELECT id FROM rag_chunks WHERE file_path = ?").all(filePath).map((row) => row.id);
+      for (const id of ids) {
+        db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(id);
+        db.prepare("DELETE FROM rag_chunks WHERE id = ?").run(id);
+        db.prepare("DELETE FROM rag_vectors WHERE chunk_id = ?").run(id);
+      }
+      memory.removeByFile(filePath);
+      return ids.length;
+    },
+    removeByPrefix(prefix) {
+      const rows = db.prepare("SELECT id, file_path AS filePath FROM rag_chunks").all();
+      let removed = 0;
+      for (const row of rows) {
+        if (row.filePath === prefix || row.filePath.startsWith(`${prefix}/`) || row.filePath.startsWith(`${prefix}\\`)) {
+          db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(row.id);
+          db.prepare("DELETE FROM rag_chunks WHERE id = ?").run(row.id);
+          db.prepare("DELETE FROM rag_vectors WHERE chunk_id = ?").run(row.id);
+          removed += 1;
+        }
+      }
+      memory.removeByPrefix(prefix);
+      return removed;
     },
     close() {
       db.close();

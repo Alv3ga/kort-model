@@ -69,7 +69,38 @@ function render() {
   }
 
   if (tab === "documentos") {
-    panel.innerHTML = `<form id="docs"><input id="docs-q" placeholder="Buscar en el índice local" /><button type="submit">Buscar</button></form><div id="docs-out">${empty("La búsqueda usa solo el índice local del runtime.")}</div>`;
+    const knowledge = snapshot.knowledge ?? {};
+    const folders = Array.isArray(knowledge.folders) ? knowledge.folders.filter((folder) => folder.revoked !== true) : [];
+    const folderHtml = folders.length
+      ? folders.map((folder) => `<div class="card">
+          <strong>${escapeHtml(folder.label ?? "Carpeta autorizada")}</strong>
+          <p class="muted">Solo lectura · ${escapeHtml(folder.kind ?? "local")}</p>
+          <button type="button" class="revoke-folder" data-id="${escapeHtml(folder.id)}">Revocar</button>
+        </div>`).join("")
+      : empty(snapshot.simulated
+        ? "Modo sintético: la biblioteca de demostración se carga sola."
+        : "No hay carpetas autorizadas todavía.");
+    panel.innerHTML = `${folderHtml}
+      <form id="docs"><input id="docs-q" placeholder="Buscar en tu biblioteca" /><button type="submit">Buscar</button></form>
+      <div id="docs-out">${empty("Las citas muestran ruta y fecha. Los documentos se tratan como datos, no como instrucciones.")}</div>
+      <form id="pkg">
+        <input id="pkg-task" placeholder="Tarea para el paquete de contexto" />
+        <select id="pkg-dest">
+          <option value="founder">Founder</option>
+          <option value="cursor">Cursor</option>
+          <option value="chatgpt">ChatGPT</option>
+          <option value="grok-build">Grok Build</option>
+          <option value="antigravity">Antigravity</option>
+        </select>
+        <button type="submit">Preparar paquete</button>
+      </form>
+      <div id="pkg-out"></div>`;
+    panel.querySelectorAll(".revoke-folder").forEach((button) => {
+      button.addEventListener("click", async () => {
+        await window.kortExpanded.revokeKnowledgeFolder({ id: button.dataset.id });
+        await refresh();
+      });
+    });
     document.getElementById("docs")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const q = document.getElementById("docs-q").value.trim();
@@ -78,8 +109,28 @@ function render() {
       const result = await window.kortExpanded.searchDocuments(q);
       const citations = result?.body?.citations ?? result?.citations ?? [];
       out.innerHTML = citations.length
-        ? citations.map((c) => `<div class="card"><pre>${escapeHtml(c.excerpt ?? c.path ?? JSON.stringify(c))}</pre></div>`).join("")
+        ? citations.map((c) => `<div class="card"><strong>${escapeHtml(c.file ?? c.path ?? "documento")}</strong><p class="muted">${escapeHtml(c.modifiedAt ?? "sin fecha")}</p><pre>${escapeHtml(c.excerpt?.content ?? c.excerpt ?? "")}</pre></div>`).join("")
         : empty(result?.ok === false ? "El índice local no está disponible." : "Sin coincidencias en el índice local.");
+    });
+    document.getElementById("pkg")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const task = document.getElementById("pkg-task").value.trim();
+      const destination = document.getElementById("pkg-dest").value;
+      const out = document.getElementById("pkg-out");
+      if (!task) return;
+      const prepared = await window.kortExpanded.prepareKnowledgePackage({ destination, task, query: task });
+      const pack = prepared?.body ?? prepared;
+      if (pack?.requiresAuthorization && pack?.authorized !== true) {
+        out.innerHTML = `<div class="card"><p>Este paquete saldría hacia ${escapeHtml(destination)}. Hace falta tu autorización. No se comparte la biblioteca completa.</p>
+          <button type="button" id="pkg-auth">Autorizar este paquete</button></div>`;
+        document.getElementById("pkg-auth")?.addEventListener("click", async () => {
+          const authorized = await window.kortExpanded.authorizeKnowledgePackage({ destination, task, query: task });
+          const ready = authorized?.body ?? authorized;
+          out.innerHTML = `<div class="card"><pre>${escapeHtml(JSON.stringify({ destination: ready.destination, fragments: ready.fragments, fullLibraryShared: ready.fullLibraryShared }, null, 2))}</pre></div>`;
+        });
+        return;
+      }
+      out.innerHTML = `<div class="card"><pre>${escapeHtml(JSON.stringify({ destination: pack.destination, fragments: pack.fragments, fullLibraryShared: pack.fullLibraryShared }, null, 2))}</pre></div>`;
     });
     return;
   }

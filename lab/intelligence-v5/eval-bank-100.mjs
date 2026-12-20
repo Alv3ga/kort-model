@@ -23,10 +23,14 @@ const DEV_PATH = path.join(__dirname, "bank-v2-dev-60.json");
 const HELDOUT_PATH = path.join(__dirname, "bank-v2-heldout-40.json");
 const DEFAULT_ENDPOINT = "http://127.0.0.1:11434";
 
+function canonicalBankText(raw) {
+  return String(raw).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+}
+
 export async function verifyBankIntegrity() {
   const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8"));
-  const devRaw = await readFile(DEV_PATH, "utf8");
-  const heldRaw = await readFile(HELDOUT_PATH, "utf8");
+  const devRaw = canonicalBankText(await readFile(DEV_PATH, "utf8"));
+  const heldRaw = canonicalBankText(await readFile(HELDOUT_PATH, "utf8"));
   const devSha = createHash("sha256").update(devRaw).digest("hex");
   const heldSha = createHash("sha256").update(heldRaw).digest("hex");
   if (devSha !== manifest.devSha256 || heldSha !== manifest.heldoutSha256) {

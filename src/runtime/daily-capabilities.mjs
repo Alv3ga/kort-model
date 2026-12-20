@@ -6,6 +6,7 @@ import { createCalendarAdapterFromConfig } from "../personal-assistant/adapters/
 import { createGmailAdapterFromConfig } from "../personal-assistant/adapters/gmail/gmail-adapter.mjs";
 import { isUntrustedData, sanitizeForDisplay } from "../personal-assistant/security/untrusted-data.mjs";
 import { createLocalHybridRag } from "../rag/local-rag.mjs";
+import { openKnowledgeLibrary } from "../rag/knowledge-library.mjs";
 
 /**
  * Cablea RAG, Gmail/Calendar readonly, jobs persistentes y el núcleo existente.
@@ -38,7 +39,9 @@ export async function openDailyCapabilities({
   env = process.env,
   namespace = DEFAULT_DOMAIN,
   credentialStore = null,
-  fetchImpl = fetch
+  fetchImpl = fetch,
+  seal = null,
+  synthetic = false
 } = {}) {
   if (!home) throw new Error("home obligatorio para capacidades diarias");
   const ragRoots = resolveRagRoots(home, env);
@@ -47,9 +50,24 @@ export async function openDailyCapabilities({
   await mkdir(path.join(home, "jobs"), { recursive: true });
   const rag = await createLocalHybridRag({
     authorizedRoots: ragRoots,
-    dbPath: path.join(home, "rag", "rag.sqlite"),
-    vectorsJsonPath: path.join(home, "rag", "rag-vectors.json")
+    dbPath: seal?.key ? ":memory:" : path.join(home, "rag", "rag.sqlite"),
+    vectorsJsonPath: seal?.key ? null : path.join(home, "rag", "rag-vectors.json"),
+    ollama: { enabled: false }
   });
+  const knowledge = await openKnowledgeLibrary({
+    home,
+    seal,
+    rag,
+    synthetic,
+    namespace
+  });
+  if (!synthetic) {
+    await knowledge.authorizeFolder({
+      folderPath: ragRoots[0],
+      kind: "windows_local",
+      label: "Documentos locales"
+    });
+  }
   const jobs = await createKortJobsEngine({
     dataDir: path.join(home, "jobs"),
     preferSqlite: true
@@ -71,6 +89,7 @@ export async function openDailyCapabilities({
   return {
     namespace,
     rag,
+    knowledge,
     ragRoots,
     jobs,
     gmail,
@@ -82,10 +101,11 @@ export async function openDailyCapabilities({
         ? "Modo live pedido sin almacén de credenciales; se usan fixtures sintéticos."
         : null,
     async ingestAuthorizedDocuments() {
-      return rag.ingestAllowlistedDirectory(ragRoots[0], namespace);
+      const scan = await knowledge.scanAll();
+      return { filesIngested: scan.added + scan.modified, scan };
     },
     async searchDocuments(query) {
-      return rag.search(query, { namespace, queryLang: "es", limit: 6 });
+      return knowledge.search(query);
     },
     async readGmail() {
       const snap = await gmail.readSnapshot();
@@ -128,7 +148,7 @@ export async function openDailyCapabilities({
       return lines.join("\n");
     },
     close() {
-      rag.close();
+      knowledge.close();
       jobs.close();
     }
   };

@@ -1,21 +1,112 @@
 import { readFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
 import { assertSafeExtension } from "./path-security.mjs";
+import { runOcrHook } from "./ocr-hook.mjs";
+import { extractXmlText, readZipEntries } from "./zip-xml.mjs";
+
+const TEXT_EXTS = new Set([
+  ".txt",
+  ".md",
+  ".csv",
+  ".json",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".ts",
+  ".tsx",
+  ".py",
+  ".html",
+  ".css",
+  ".yml",
+  ".yaml"
+]);
+const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"]);
+
+export function isOcrImagePath(filePath) {
+  const lower = String(filePath ?? "").toLowerCase();
+  return [...IMAGE_EXTS].some((ext) => lower.endsWith(ext));
+}
 
 /**
- * Extracción local sin red: .txt, .md, .pdf (heurística PDF sin dependencias externas).
+ * Extracción local sin red: texto, Markdown, código, PDF, Word, Excel/CSV y hook OCR.
  */
 
-export async function extractDocumentText(absolutePath) {
+export async function extractDocumentText(absolutePath, options = {}) {
+  if (isOcrImagePath(absolutePath)) {
+    const ocr = await runOcrHook(absolutePath, options.ocr ?? {});
+    return {
+      text: ocr.text || "[ocr-no-disponible]",
+      pages: [{ page: 1, section: "ocr" }],
+      degraded: ocr.degraded || !ocr.text,
+      ocr: ocr.ocr
+    };
+  }
   const ext = assertSafeExtension(absolutePath);
-  const buf = await readFile(absolutePath);
-  if (ext === ".txt" || ext === ".md") {
-    return { text: buf.toString("utf8"), pages: [{ page: 1, section: ext === ".md" ? "markdown" : "text" }] };
+  if (TEXT_EXTS.has(ext)) {
+    const buf = await readFile(absolutePath);
+    const section =
+      ext === ".md" ? "markdown" : ext === ".csv" ? "csv" : ext === ".txt" ? "text" : "code";
+    return { text: buf.toString("utf8"), pages: [{ page: 1, section }], degraded: false };
   }
   if (ext === ".pdf") {
-    return extractPdfText(buf);
+    const buf = await readFile(absolutePath);
+    const extracted = extractPdfText(buf);
+    if (extracted.text && extracted.text !== "[pdf-sin-texto-extraíble]") {
+      return { ...extracted, degraded: false };
+    }
+    const ocr = await runOcrHook(absolutePath, options.ocr ?? {});
+    if (ocr.degraded) {
+      return {
+        text: "[pdf-sin-texto-extraíble]",
+        pages: [{ page: 1, section: "pdf" }],
+        degraded: true,
+        ocr: ocr.ocr
+      };
+    }
+    return {
+      text: ocr.text || "[pdf-sin-texto-extraíble]",
+      pages: [{ page: 1, section: "pdf-ocr" }],
+      degraded: !ocr.text,
+      ocr: ocr.ocr
+    };
+  }
+  if (ext === ".docx") {
+    return extractDocx(await readFile(absolutePath));
+  }
+  if (ext === ".xlsx") {
+    return extractXlsx(await readFile(absolutePath));
+  }
+  if (IMAGE_EXTS.has(ext)) {
+    const ocr = await runOcrHook(absolutePath, options.ocr ?? {});
+    return {
+      text: ocr.text || "[ocr-no-disponible]",
+      pages: [{ page: 1, section: "ocr" }],
+      degraded: ocr.degraded || !ocr.text,
+      ocr: ocr.ocr
+    };
   }
   throw new Error("Tipo no soportado");
+}
+
+function extractDocx(buffer) {
+  const entries = readZipEntries(buffer);
+  const xml = entries.get("word/document.xml");
+  if (!xml) {
+    return { text: "[docx-sin-texto-extraíble]", pages: [{ page: 1, section: "docx" }], degraded: true };
+  }
+  const text = extractXmlText(xml.toString("utf8"));
+  return { text: text || "[docx-sin-texto-extraíble]", pages: [{ page: 1, section: "docx" }], degraded: !text };
+}
+
+function extractXlsx(buffer) {
+  const entries = readZipEntries(buffer);
+  const shared = entries.get("xl/sharedStrings.xml");
+  const sheet = entries.get("xl/worksheets/sheet1.xml") ?? [...entries.entries()].find(([name]) => name.startsWith("xl/worksheets/sheet"))?.[1];
+  const parts = [];
+  if (shared) parts.push(extractXmlText(shared.toString("utf8")));
+  if (sheet) parts.push(extractXmlText(sheet.toString("utf8")));
+  const text = parts.filter(Boolean).join("\n").trim();
+  return { text: text || "[xlsx-sin-texto-extraíble]", pages: [{ page: 1, section: "xlsx" }], degraded: !text };
 }
 
 function extractTextFromPdfStreamBody(body, streamHeader) {

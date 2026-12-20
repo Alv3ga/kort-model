@@ -774,7 +774,7 @@ async function replyTurn(input) {
           return speak(
             session,
             input.text,
-            "No hay citas locales para esa consulta. Indexa documentos autorizados (.txt, .md, .pdf) en la carpeta rag-docs del perfil."
+            "No hay citas locales para esa consulta. Indexa documentos autorizados en las carpetas de Kort Knowledge."
           );
         }
         const lines = result.citations.map((cite, i) => {
@@ -786,7 +786,8 @@ async function replyTurn(input) {
             }
           }
           const excerpt = cite.excerpt ? sanitizeForDisplay(cite.excerpt) : "";
-          return `${i + 1}. ${pathBasename(cite.file)} · p.${cite.page ?? "?"} · ${excerpt}`;
+          const fecha = cite.modifiedAt ? ` · ${cite.modifiedAt}` : "";
+          return `${i + 1}. ${cite.file ?? pathBasename(cite.file)} · p.${cite.page ?? "?"}${fecha} · ${excerpt}`;
         });
         return speak(
           session,

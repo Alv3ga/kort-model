@@ -31,9 +31,33 @@ export async function resolveAllowlistedPath(userPath, authorizedRoots) {
   throw new Error("Ruta fuera de allowlist (fail-closed)");
 }
 
+export const RAG_ALLOWED_EXTENSIONS = Object.freeze([
+  ".txt",
+  ".md",
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".csv",
+  ".json",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".ts",
+  ".tsx",
+  ".py",
+  ".html",
+  ".css",
+  ".yml",
+  ".yaml"
+]);
+
+export function isOcrImagePathSafe(filePath) {
+  return /\.(png|jpe?g|webp|tiff?)$/i.test(String(filePath ?? ""));
+}
+
 export function assertSafeExtension(filePath) {
   const ext = path.extname(filePath).toLowerCase();
-  if (![".txt", ".md", ".pdf"].includes(ext)) {
+  if (!RAG_ALLOWED_EXTENSIONS.includes(ext)) {
     throw new Error(`Extensión no permitida para RAG local: ${ext || "(sin extensión)"}`);
   }
   return ext;

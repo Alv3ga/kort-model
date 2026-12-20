@@ -49,5 +49,38 @@ export function createMemoryBm25Index() {
     return results.sort((a, b) => b.score - a.score).slice(0, limit);
   }
 
-  return { addDoc, searchBm25, size: () => docs.size, clear: () => { docs.clear(); df.clear(); totalLen = 0; } };
+  function rebuildStats() {
+    df.clear();
+    totalLen = 0;
+    for (const doc of docs.values()) {
+      totalLen += doc.tokens.length;
+      for (const t of new Set(doc.tokens)) df.set(t, (df.get(t) ?? 0) + 1);
+    }
+  }
+
+  function removeWhere(predicate) {
+    let removed = 0;
+    for (const [id, doc] of [...docs.entries()]) {
+      if (!predicate(doc)) continue;
+      docs.delete(id);
+      removed += 1;
+    }
+    if (removed) rebuildStats();
+    return removed;
+  }
+
+  return {
+    addDoc,
+    searchBm25,
+    size: () => docs.size,
+    listDocs: () => [...docs.values()],
+    removeByFile(filePath) {
+      return removeWhere((doc) => doc.file === filePath);
+    },
+    removeByPrefix(prefix) {
+      const root = String(prefix ?? "");
+      return removeWhere((doc) => doc.file === root || doc.file.startsWith(root.endsWith("/") || root.endsWith("\\") ? root : `${root}/`) || doc.file.startsWith(`${root}\\`));
+    },
+    clear: () => { docs.clear(); df.clear(); totalLen = 0; }
+  };
 }

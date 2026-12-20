@@ -7,6 +7,7 @@ Identidad visual: `PENDING_HUMAN_APPROVAL`. Los 19 PNG/ICO originales no se modi
 
 Evidencia V5 (`6ae2941`): **(1) CI/VM** · **(2) Simulado** · **(3) Físico Acer 574/574 PASS**.
 Evidencia Ola 1 / V5.1: **(1) CI/VM** · **(2) Simulado** · **(3) Físico en Acer pendiente**.
+Evidencia Ola 2 / Kort Knowledge: **(1) CI/VM** · **(2) Simulado** · **(3) Físico en Acer pendiente**.
 
 ## Matriz
 
@@ -30,6 +31,7 @@ Evidencia Ola 1 / V5.1: **(1) CI/VM** · **(2) Simulado** · **(3) Físico en Ac
 | Seguimientos persistentes V5.1 | `src/personal-assistant/followups/followup-engine.mjs` | V5.1 | `tests/kort-unified-v5-1.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
 | Observador SME Fund 2027 | `src/personal-assistant/adapters/sme-fund/sme-fund-observer.mjs` | V5.1 | `tests/kort-unified-v5-1.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
 | Limpieza UX de etiquetas humanas | `apps/desktop-windows/renderer/expanded.js`, `app.js` | V5.1 | `tests/kort-unified-v5-1.test.mjs`, `apps/desktop-windows/renderer/kort-motion.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
+| Kort Knowledge: biblioteca, FTS5, cifrado, revocación y paquetes | `src/rag/knowledge-library.mjs`, `src/rag/local-rag.mjs`, `expanded.js` | Ola 2 | `tests/kort-knowledge-ola2.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
 
 ## Qué cancela STOP (Sección 13)
 

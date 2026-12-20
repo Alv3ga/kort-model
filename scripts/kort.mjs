@@ -116,7 +116,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
   const proceduralRules = await openProceduralRules(home, { seal });
-  const dailyCapabilities = await openDailyCapabilities({ home, env: process.env });
+  const dailyCapabilities = await openDailyCapabilities({ home, env: process.env, seal, synthetic });
   const privacyCoordinator = await createPrivacyCoordinator({ home, seal });
   const kortRuntime = createKortRuntimeActions({
     reducedMotion: process.env.KORT_DESKTOP_REDUCED_MOTION === "1",
@@ -255,6 +255,11 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           };
         },
         searchDocuments: async (query) => dailyCapabilities.searchDocuments(query),
+        listKnowledgeLibrary: async () => dailyCapabilities.knowledge.snapshot(),
+        revokeKnowledgeFolder: async (payload = {}) => dailyCapabilities.knowledge.revokeFolder(payload.id ?? payload.path),
+        prepareKnowledgePackage: async (payload = {}) => dailyCapabilities.knowledge.preparePackage(payload),
+        authorizeKnowledgePackage: async (payload = {}) =>
+          dailyCapabilities.knowledge.preparePackage({ ...payload, authorized: payload.authorized === true }),
         listJobs: async () => ({ trabajos: await dailyCapabilities.listJobs() }),
         listMissions: async () => missionRuntime.listSnapshot(),
         approveMission: async (payload = {}) => {

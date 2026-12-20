@@ -107,6 +107,31 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       });
       return { ok, status, body };
     },
+    async listKnowledgeLibrary() {
+      const { ok, status, body } = await request("/documentos/biblioteca", { method: "GET" });
+      return { ok, status, body };
+    },
+    async revokeKnowledgeFolder(payload) {
+      const { ok, status, body } = await request("/documentos/revocar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async prepareKnowledgePackage(payload) {
+      const { ok, status, body } = await request("/documentos/paquete", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async authorizeKnowledgePackage(payload) {
+      const { ok, status, body } = await request("/documentos/paquete/autorizar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
     async directorStatus() {
       const { ok, status, body } = await request("/director/estado", { method: "GET" });
       return { ok, status, body };
