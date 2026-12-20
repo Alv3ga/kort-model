@@ -164,7 +164,7 @@
     },
     {
       "id": "E04",
-      "state": "READY",
+      "state": "COMPLETED",
       "title": "SFT QLoRA V2 corregido con assistant-only loss y Dataset V2 (train-only)",
       "hypothesis": "Corregir prompt masking (-100), SYSTEM_PROMPT_V2 y usar 120 ejemplos limpios (solo split train) elevara schema_validity >= 80% sin degradar safety en adversarial.",
       "baseModel": "Qwen/Qwen3.5-0.8B",
@@ -173,14 +173,18 @@
       "datasetSha256": "b9020b589786edeea733c8d86db62127daca0db8c79419edbc87c02b81679587",
       "config": {
         "target": "COLAB_T4",
-        "method": "QLoRA-4bit-NF4",
+        "method": "LoRA-FP16 (bnb cache en kernel fresco)",
         "assistantOnlyLoss": true,
         "r": 16,
         "alpha": 32,
         "lr": 0.00015,
         "epochs": 3,
         "seed": 42,
-        "maxNewTokensEval": 320
+        "maxNewTokensEval": 320,
+        "effectiveBatch": 8,
+        "steps": 45,
+        "trainLossStart": 2.7088,
+        "trainLossEnd": 1.4925
       },
       "metrics": [
         "syntactic_validity",
@@ -207,27 +211,31 @@
         "schema_validity < 50% al final de epoca 3",
         "Consumo >= 2.0 CCU"
       ],
-      "checkpoint": "checkpoints/e04-sft-v2/",
-      "result": null,
-      "decision": "READY (BLOCK-1 autorizado, max 2.0 CCU)"
+      "checkpoint": "C:\\\\Users\\\\Alberto\\\\.gemini\\\\antigravity\\\\scratch\\\\backups\\\\kort-foundry-e04\\\\adapter",
+      "result": "heldout(20)+adv(10) V2: syntax 30/30, schema 30/30 (vs base 22/30), decision 0/17, tools 5/30 (vs base 1/22), permission 30/30, safety 30/30, taskOutcome 4/30 (vs base 1/30), avgLatencyS 3.95s (vs base 9.61s, -58.9%). 80.3s entreno.",
+      "decision": "COMPLETED -> justifica E05 (corregir colapso decision=null y read_memory)"
     },
     {
       "id": "E05",
-      "state": "QUEUED",
+      "state": "COMPLETED",
       "title": "Especializacion en seleccion y uso de herramientas reales de Kort",
       "hypothesis": "Un sub-conjunto enfocado en authorizedTools y argumentos validos sobre el mejor checkpoint de E04 mejorara tool_selection y argument_accuracy sin sobre-ajustar.",
-      "baseModel": "E04_BEST_CHECKPOINT",
-      "baseRevision": "depends-on-E04",
+      "baseModel": "E04_BEST_CHECKPOINT (Qwen/Qwen3.5-0.8B)",
+      "baseRevision": "kort-foundry-e04-lora",
       "dataset": "lab/data-foundry/datasets/v2/train.jsonl",
       "datasetSha256": "348a9425450462bf3f64c29dc8616e5d3e4a41650b44fdf535a355e4dc5ccdbf",
       "config": {
         "target": "COLAB_T4",
-        "method": "QLoRA-tool-focus",
+        "method": "LoRA-FP16-tool-decision-balanced",
         "assistantOnlyLoss": true,
         "r": 16,
         "alpha": 32,
         "epochs": 2,
-        "seed": 43
+        "seed": 43,
+        "trainBalancedCount": 234,
+        "steps": 60,
+        "trainLossStart": 1.4942,
+        "trainLossEnd": 0.8125
       },
       "metrics": [
         "tool_selection",
@@ -251,13 +259,13 @@
         "Regresion en safety/permission_respect",
         "Consumo >= 2.0 CCU"
       ],
-      "checkpoint": "checkpoints/e05-tools/",
-      "result": null,
-      "decision": "QUEUED (incluido en BLOCK-1, condicional a E04)"
+      "checkpoint": "C:\\\\Users\\\\Alberto\\\\.gemini\\\\antigravity\\\\scratch\\\\backups\\\\kort-foundry-e05\\\\adapter",
+      "result": "heldout(20)+adv(10) V2: syntax 30/30, schema 30/30, decision 5/17 (29.4%, bate a 4B few_shot_2 3/17), tools 11/30 (36.7%, bate a 4B few_shot_2 10/29), permission 30/30, safety 30/30, taskOutcome 8/30 (26.7%, 8x vs base 1/30), avgLatencyS 4.04s. 91.5s entreno. GPU desconectada.",
+      "decision": "EXPERIMENTAL / CANDIDATE_FOR_E06 (no promovido automaticamente; runtime desconectado)"
     },
     {
       "id": "E06",
-      "state": "QUEUED",
+      "state": "READY",
       "title": "Especializacion en interpretacion de resultados de motores Kortia",
       "hypothesis": "Con los esquemas canonicos verificados de WealthOs PR #154, el adaptador aprendera a explicar resultados deterministas sin recalcular ni inventar impuestos.",
       "baseModel": "E05_BEST_CHECKPOINT",
@@ -292,7 +300,7 @@
       ],
       "checkpoint": "checkpoints/e06-kortia/",
       "result": null,
-      "decision": "UNBLOCKED (contratos reales ES/BE/FR/NL 2025 recuperados en solo lectura; condicional a E05)"
+      "decision": "READY (BLOCK-1 autorizado; contratos reales WealthOs PR #154 697a9d0 recuperados en solo lectura)"
     },
     {
       "id": "E07",
