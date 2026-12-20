@@ -681,6 +681,19 @@ html.reduce-motion-manual *::after {
 .app.presence-silent .conversation-surface { display: none; }
 .app.presence-compact .conversation-surface { display: block; }
 .app.presence-silent .drag-hint { opacity: 0.92; }
+/* Compact: apila bocadillo, input y píldora sin tapar el campo ni la cabeza de Kort. */
+.app.presence-compact .bubble {
+  max-height: 88px;
+}
+.app.presence-compact .bubble.detail-expanded {
+  max-height: 88px;
+}
+.app.presence-compact .quick-form {
+  top: 120px;
+}
+.app.presence-compact .drag-hint {
+  top: 164px;
+}
 .avatar, .quick-form, .bubble, #alert-chip, .ptt, .silent-toggle,
 .attach-doc, .stop-kort, .expand-space, .close-presence {
   pointer-events: auto;

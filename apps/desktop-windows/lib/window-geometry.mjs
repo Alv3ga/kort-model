@@ -14,13 +14,13 @@ export const COMPANION_TO_WINDOW_OFFSET = Object.freeze({
 /** Rectángulos de UI alineados con apps/desktop-windows/renderer/styles.css (peor caso sin recorte). */
 export const WINDOW_UI_RECTS = Object.freeze({
   avatar: { x: 126, y: 188, width: 108, height: 124 },
-  bubble: { x: 12, y: 28, width: 336, height: 112 },
-  quickForm: { x: 8, y: 146, width: 344, height: 40 },
+  bubble: { x: 12, y: 28, width: 336, height: 88 },
+  quickForm: { x: 8, y: 120, width: 344, height: 40 },
   ptt: { x: 12, y: 204, width: 32, height: 32 },
   silentToggle: { x: 316, y: 204, width: 32, height: 32 },
   alertChip: { x: 324, y: 8, width: 28, height: 28 },
   bubbleExpand: { x: 12, y: 128, width: 120, height: 18 },
-  stateLabel: { x: 118, y: 168, width: 124, height: 18 },
+  stateLabel: { x: 118, y: 164, width: 124, height: 20 },
   attachDoc: { x: 48, y: 204, width: 32, height: 32 },
   stopBtn: { x: 84, y: 204, width: 32, height: 32 },
   expandSpace: { x: 244, y: 204, width: 32, height: 32 },
@@ -29,7 +29,7 @@ export const WINDOW_UI_RECTS = Object.freeze({
 
 export const SILENT_UI_RECTS = Object.freeze({
   avatar: WINDOW_UI_RECTS.avatar,
-  stateLabel: WINDOW_UI_RECTS.stateLabel,
+  stateLabel: { x: 118, y: 168, width: 124, height: 20 },
 });
 
 function clamp(value, min, max) {
