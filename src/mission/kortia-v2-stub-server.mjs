@@ -1,6 +1,6 @@
 /**
  * Doble loopback de Kortia v2. Replica el contrato real de
- * `integration/kortia-unified-v1` @ 083bf9a: envelope, códigos y
+ * `integration/kortia-unified-v1` @ 697a9d0: envelope, códigos y
  * fail-closed. No sustituye al motor vivo del Acer.
  */
 import { randomBytes } from "node:crypto";
@@ -296,10 +296,12 @@ function documentBody(payload) {
     },
     proposal: {
       fileName: payload.fileName,
-      status: "PENDING_CONFIRMATION",
-      extractedInvoiceId: invoiceMatch?.[1] ?? null,
-      extractedGrossAmountEur: Number.isFinite(amount) ? amount : null,
-      missingData: [...(Number.isFinite(amount) ? [] : ["grossAmount"]), ...(invoiceMatch?.[1] ? [] : ["invoiceId"])],
+      status: injection ? "QUARANTINED_INJECTION" : "PENDING_CONFIRMATION",
+      extractedInvoiceId: injection ? null : invoiceMatch?.[1] ?? null,
+      extractedGrossAmountEur: injection ? null : Number.isFinite(amount) ? amount : null,
+      missingData: injection
+        ? ["manual_human_review_required"]
+        : [...(Number.isFinite(amount) ? [] : ["grossAmount"]), ...(invoiceMatch?.[1] ? [] : ["invoiceId"])],
       nextAuthorizedRoute: "/api/kort/invoice-register"
     }
   };

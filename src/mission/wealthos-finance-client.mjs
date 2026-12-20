@@ -14,6 +14,7 @@ import {
   KORTIA_CREATOR_PATH,
   KORTIA_DOCUMENT_PATH,
   KORTIA_EVENTS_PATH,
+  KORTIA_DOCUMENT_QUARANTINED,
   KORTIA_NO_GO,
   KORTIA_OPERATION_CANCELLED,
   KORTIA_POSITION_PATH,
@@ -258,7 +259,12 @@ export function createWealthOsFinanceClient(options = {}) {
     try {
       return validator();
     } catch (error) {
-      if (error?.code === KORTIA_NO_GO || error?.code === KORTIA_OPERATION_CANCELLED || error?.code === KORTIA_TOKEN_REVOKED) {
+      if (
+        error?.code === KORTIA_NO_GO ||
+        error?.code === KORTIA_DOCUMENT_QUARANTINED ||
+        error?.code === KORTIA_OPERATION_CANCELLED ||
+        error?.code === KORTIA_TOKEN_REVOKED
+      ) {
         throw error;
       }
       throw wealthOsError(`Respuesta Kortia v2 rechazada: ${error.message}`, KORTIA_UNAVAILABLE_FAIL_CLOSED);

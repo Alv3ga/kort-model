@@ -882,6 +882,8 @@ async function replyTurn(input) {
           kortiaToken: input.kortiaToken,
           kortiaPayload: input.kortiaPayload,
           kortiaExplain: input.kortiaExplain,
+          defaultCountry: input.defaultCountry,
+          defaultTaxYear: input.defaultTaxYear,
           fetchImpl: input.fetchImpl,
           env: input.env,
           discoveryPath: input.discoveryPath
@@ -961,6 +963,8 @@ async function replyTurn(input) {
             kortiaToken: input.kortiaToken,
             kortiaPayload: input.kortiaPayload,
             kortiaExplain: input.kortiaExplain,
+            defaultCountry: input.defaultCountry,
+            defaultTaxYear: input.defaultTaxYear,
             fetchImpl: input.fetchImpl,
             env: input.env,
             discoveryPath: input.discoveryPath

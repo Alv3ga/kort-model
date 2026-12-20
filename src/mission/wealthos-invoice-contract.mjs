@@ -382,6 +382,8 @@ export const KORTIA_UNAVAILABLE_FAIL_CLOSED = "KORTIA_UNAVAILABLE_FAIL_CLOSED";
 export const KORTIA_OPERATION_CANCELLED = "KORTIA_OPERATION_CANCELLED";
 export const KORTIA_NO_GO = "KORTIA_NO_GO";
 export const KORTIA_TOKEN_REVOKED = "KORTIA_TOKEN_REVOKED";
+export const KORTIA_DOCUMENT_QUARANTINED = "KORTIA_DOCUMENT_QUARANTINED";
+export const KORTIA_INSUFFICIENT_DATA = "INSUFFICIENT_DATA";
 
 const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -563,6 +565,18 @@ export function validateDocumentProposePayload(body) {
   if (body.trustLevel !== "untrusted_data") rejectV2("document-propose debe marcar untrusted_data");
   const proposal = body.proposal;
   if (!proposal || typeof proposal !== "object") rejectV2("document-propose debe devolver proposal");
+  if (proposal.status === "QUARANTINED_INJECTION") {
+    throw wealthOsError(
+      "Kortia puso el documento en cuarentena por inyección (QUARANTINED_INJECTION). No queda confirmado.",
+      KORTIA_DOCUMENT_QUARANTINED,
+      {
+        httpStatus: 200,
+        status: "QUARANTINED_INJECTION",
+        confirmed: false,
+        proposal
+      }
+    );
+  }
   if (proposal.status !== "PENDING_CONFIRMATION") {
     rejectV2("document-propose debe quedar en PENDING_CONFIRMATION");
   }

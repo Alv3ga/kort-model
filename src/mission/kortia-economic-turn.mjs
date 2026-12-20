@@ -4,19 +4,37 @@
  */
 import { createWealthOsFinanceClient } from "./wealthos-finance-client.mjs";
 import {
+  KORTIA_DOCUMENT_QUARANTINED,
+  KORTIA_INSUFFICIENT_DATA,
   KORTIA_NO_GO,
   KORTIA_OPERATION_CANCELLED,
   KORTIA_UNAVAILABLE_FAIL_CLOSED
 } from "./wealthos-invoice-contract.mjs";
 
 const ROUTES = [
-  { id: "document", pattern: /\b(propuesta documental|proponer documento|factura.+(pdf|texto extra[ií]do)|extractedtext)\b/i },
+  {
+    id: "document",
+    pattern:
+      /\b(propuesta documental|proponer documento|revisar.*factura|esta factura|subir.*factura|factura.+(pdf|texto extra[ií]do)|extractedtext)\b/i
+  },
   { id: "events", pattern: /\b(eventos|obligaciones|vencimientos|renovaci[oó]n del seguro)\b/i },
-  { id: "creator", pattern: /\b(creador|youtube|actividad profesional|pluriactividad)\b/i },
-  { id: "cashflow", pattern: /\b(flujo mensual|cashflow|flujo de caja)\b/i },
-  { id: "position", pattern: /\b(patrimonio|liquidez|posici[oó]n actual|net worth)\b/i },
-  { id: "scenario", pattern: /\b(simulaci[oó]n|escenario|amortiz(?:ar|aci[oó]n)|hipoteca|comprar o alquilar)\b/i },
-  { id: "tax", pattern: /\b(irpf|iva|reta|impuesto|declaraci[oó]n de la renta|estimaci[oó]n fiscal|factura)\b/i }
+  { id: "creator", pattern: /\b(creador|youtube|actividad profesional|pluriactividad|aut[oó]nomo)\b/i },
+  {
+    id: "cashflow",
+    pattern:
+      /\b(flujo mensual|cashflow|flujo de caja|ahorrad[oa]|ahorro.*mes|c[oó]mo\s+ha\s+cambiado\s+mi\s+econom[ií]a|evoluci[oó]n\s+econ[oó]mica)\b/i
+  },
+  {
+    id: "position",
+    pattern:
+      /\b(patrimonio|liquidez|dinero.*disponible|posici[oó]n actual|net worth|viviendas?|inmuebles?|rentabilidad.*(vivienda|inmueble|alquiler))\b/i
+  },
+  {
+    id: "scenario",
+    pattern:
+      /\b(simulaci[oó]n|simular|escenario|amortiz(?:ar|aci[oó]n)|hipoteca|comprar o alquilar|qu[eé]\s+pasa\s+si|pierdo\s+un\s+ingreso)\b/i
+  },
+  { id: "tax", pattern: /\b(irpf|iva|reta|impuestos?|declaraci[oó]n de la renta|estimaci[oó]n fiscal|factura)\b/i }
 ];
 
 export function classifyKortiaEconomicQuery(text) {
@@ -116,7 +134,13 @@ export function formatKortiaStructuredExplanation(route, result) {
   ].join("\n");
 }
 
-function payloadFor(route, text, override) {
+function currentPeriod(now = new Date()) {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  return `${year}-${month}`;
+}
+
+function payloadFor(route, text, override, options = {}) {
   if (override && typeof override === "object") return override;
   const embedded = extractJson(text);
   if (embedded) return embedded;
@@ -124,15 +148,17 @@ function payloadFor(route, text, override) {
     case "position":
     case "scenario":
       return {};
-    case "cashflow": {
-      const period = extractPeriod(text);
-      return period ? { period } : null;
-    }
+    case "cashflow":
+      return { period: extractPeriod(text) ?? currentPeriod(options.now) };
     case "tax": {
-      const year = String(text).match(/\b(202[4-7])\b/);
-      const country = /\b(españa|espana|es)\b/i.test(text) ? "ES" : null;
-      if (!year || !country) return { country: country ?? "", taxYear: year ? Number(year[1]) : null };
-      return { country, taxYear: Number(year[1]) };
+      const year = String(text).match(/\b(20\d{2})\b/);
+      const country = /\b(españa|espana)\b/i.test(text) ? "ES" : /\bes\b/i.test(text) ? "ES" : null;
+      const resolvedCountry = country || options.defaultCountry || null;
+      const resolvedYear = year ? Number(year[1]) : options.defaultTaxYear ?? null;
+      if (!resolvedCountry || !Number.isInteger(resolvedYear)) {
+        return { insufficient: true, missingData: [resolvedCountry ? null : "country", resolvedYear ? null : "taxYear"].filter(Boolean) };
+      }
+      return { country: resolvedCountry, taxYear: resolvedYear };
     }
     case "creator":
       return null;
@@ -215,12 +241,19 @@ export async function runKortiaEconomicTurn(input) {
     };
   }
 
-  const payload = payloadFor(route, input.text, input.kortiaPayload);
-  if (payload == null) {
+  const payload = payloadFor(route, input.text, input.kortiaPayload, {
+    defaultCountry: input.defaultCountry,
+    defaultTaxYear: input.defaultTaxYear,
+    now: input.now
+  });
+  if (payload == null || payload.insufficient === true) {
+    const documentAsk = route === "document";
     return {
       failed: true,
-      code: KORTIA_NO_GO,
-      text: `${KORTIA_NO_GO}: faltan datos estructurados para que Kortia calcule. No invento cifras.`
+      code: KORTIA_INSUFFICIENT_DATA,
+      text: documentAsk
+        ? `${KORTIA_INSUFFICIENT_DATA}: necesito el documento o el texto extraído de la factura. No lo envío al motor fiscal y no invento cifras.`
+        : `${KORTIA_INSUFFICIENT_DATA}: faltan datos estructurados para que Kortia calcule. No invento cifras.`
     };
   }
 
@@ -244,6 +277,14 @@ export async function runKortiaEconomicTurn(input) {
         stopped: true,
         code: KORTIA_OPERATION_CANCELLED,
         text: "He detenido la consulta a Kortia por STOP. No hay cifras nuevas."
+      };
+    }
+    if (error?.code === KORTIA_DOCUMENT_QUARANTINED) {
+      return {
+        failed: true,
+        code: KORTIA_DOCUMENT_QUARANTINED,
+        kortia: { status: "QUARANTINED_INJECTION", confirmed: false },
+        text: `${KORTIA_DOCUMENT_QUARANTINED}: el documento quedó en QUARANTINED_INJECTION. No está confirmado y no se usa como propuesta ejecutable.`
       };
     }
     if (error?.code === KORTIA_NO_GO) {

@@ -381,7 +381,7 @@ test("conversación de eventos conserva count y asOfDate", async () => {
   }
 });
 
-test("conversación sin periodo de flujo no inventa el mes", async () => {
+test("conversación sin periodo de flujo usa el mes actual", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "kort-v2-noperiod-"));
   const memory = await openMemory(dir);
   const stub = await startKortiaV2StubServer();
@@ -398,9 +398,9 @@ test("conversación sin periodo de flujo no inventa el mes", async () => {
       kortiaFinance: bridge,
       kortiaExplain: "structured"
     });
-    assert.equal(result.failed, true);
-    assert.match(result.text, /KORTIA_NO_GO/);
-    assert.equal(stub.calls.some((call) => call.path === "/api/kort/cashflow-monthly"), false);
+    assert.equal(result.failed, false);
+    assert.match(result.text, /period=/);
+    assert.equal(stub.calls.some((call) => call.path === "/api/kort/cashflow-monthly"), true);
   } finally {
     await stub.close();
     await memory.close();
