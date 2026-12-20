@@ -43,6 +43,21 @@ export function assertLoopback(endpoint = ENDPOINT) {
   return endpoint;
 }
 
+function combineAbortSignals(timeoutMs, signal) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!signal) return timeout;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([timeout, signal]);
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (timeout.aborted || signal.aborted) {
+    controller.abort();
+    return controller.signal;
+  }
+  timeout.addEventListener("abort", abort, { once: true });
+  signal.addEventListener("abort", abort, { once: true });
+  return controller.signal;
+}
+
 export async function ollamaChat({
   model,
   messages,
@@ -51,7 +66,8 @@ export async function ollamaChat({
   timeoutMs = 120000,
   stream = false,
   onToken = null,
-  keepAlive = DEFAULT_KEEP_ALIVE
+  keepAlive = DEFAULT_KEEP_ALIVE,
+  signal = null
 }) {
   assertLoopback(endpoint);
   const keep_alive = assertKeepAlive(keepAlive);
@@ -66,7 +82,7 @@ export async function ollamaChat({
       messages,
       options: { temperature: 0.2, num_ctx: 4096, num_predict: 500 }
     }),
-    signal: AbortSignal.timeout(timeoutMs)
+    signal: combineAbortSignals(timeoutMs, signal)
   });
   if (!response.ok) throw new Error("Ollama HTTP " + response.status);
   if (!stream) {

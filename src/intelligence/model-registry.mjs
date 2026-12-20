@@ -102,17 +102,27 @@ export const DEFAULT_MODEL_REGISTRY = Object.freeze([
     quantization: "Q4_K_M",
     license: "Apache-2.0",
     provenance: "ollama-library",
-    capabilities: Object.freeze(["chat", "reasoning", "longitudinal", "planning", "tools", "multilingual"]),
+    capabilities: Object.freeze(["chat", "reasoning", "coding", "longitudinal", "planning", "tools", "multilingual"]),
     languages: Object.freeze(["es", "en", "fr", "nl"]),
     contextWindow: 4096,
-    vramGb: 5.8,
-    ramGb: 8.0,
+    vramGb: 6.6,
+    ramGb: 8.5,
     toolSupport: true,
     vision: false,
     tier: 2,
-    status: "pending_download_approval",
-    downloadSizeGb: 5.8,
-    notes: "Candidato Fase 3 Tier 2 para comparar contra qwen3.5:4b y qwen3:8b. Requiere autorización humana antes de `ollama pull qwen3.5:9b`."
+    role: "complex_on_demand",
+    status: "approved",
+    downloadSizeGb: 6.6,
+    measuredBenchV3: Object.freeze({
+      passed: 23,
+      total: 24,
+      overallPct: 95.8,
+      avgTokPerSec: 33.57,
+      p50LatencyMs: 3196,
+      vramPeakMiB: 7126,
+      processorSplit: "13%/87% CPU/GPU"
+    }),
+    notes: "Verificado físicamente en Acer RTX 5060 8 GB (~6,6–7,1 GB VRAM). Rol: tareas complejas bajo demanda con descarga previa (keep_alive: 0). No sustituye automáticamente a qwen3.5:4b."
   }),
   Object.freeze({
     id: "ministral-3:8b",
@@ -121,17 +131,27 @@ export const DEFAULT_MODEL_REGISTRY = Object.freeze([
     quantization: "Q4_K_M",
     license: "Apache-2.0",
     provenance: "ollama-library",
-    capabilities: Object.freeze(["chat", "reasoning", "extraction", "tools", "multilingual"]),
+    capabilities: Object.freeze(["chat", "reasoning", "coding", "extraction", "tools", "multilingual", "european_sovereign"]),
     languages: Object.freeze(["es", "en", "fr", "nl"]),
     contextWindow: 4096,
-    vramGb: 5.2,
-    ramGb: 7.5,
+    vramGb: 6.2,
+    ramGb: 8.5,
     toolSupport: true,
     vision: false,
     tier: 2,
-    status: "pending_download_approval",
-    downloadSizeGb: 5.2,
-    notes: "Candidato europeo (Mistral) Fase 3 con fuerte soporte ES/FR/EN/NL. Requiere autorización humana antes de `ollama pull ministral-3:8b`."
+    role: "european_alternative",
+    status: "approved",
+    downloadSizeGb: 6.0,
+    measuredBenchV3: Object.freeze({
+      passed: 18,
+      total: 24,
+      overallPct: 75.0,
+      avgTokPerSec: 32.26,
+      p50LatencyMs: 6137,
+      vramPeakMiB: 7153,
+      processorSplit: "11%/89% CPU/GPU"
+    }),
+    notes: "Verificado físicamente en Acer RTX 5060 8 GB (~6,0–7,1 GB VRAM). Rol: alternativa europea soberana bajo demanda explícita."
   })
 ]);
 
@@ -142,6 +162,25 @@ const VISION_HINT_RE = /\b(imagen|foto|captura|pantallazo|ocr|escanea|tabla en p
 
 const LONGITUDINAL_HINT_RE =
   /\b(compara|hist[oó]rico|evoluci[oó]n|contradicci[oó]n|varias sesiones|planifica|estrategia|arquitectura|delegaci[oó]n)\b/i;
+
+const COMPLEX_CODING_HINT_RE =
+  /\b(programaci[oó]n compleja|refactoriza|an[aá]lisis documental profundo|revisa este (?:c[oó]digo|repositorio)|depura este)\b/i;
+
+const EUROPEAN_HINT_RE =
+  /\b(alternativa europea|modelo europeo|ministral(?:-3)?(?::8b)?|soberan[ií]a europea)\b/i;
+
+export const KORTIA_LOOPBACK_URL = "http://127.0.0.1:4319";
+
+export async function probeKortiaLoopback({ fetchImpl = fetch, timeoutMs = 800 } = {}) {
+  try {
+    const response = await fetchImpl(`${KORTIA_LOOPBACK_URL}/api/kort/health`, {
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    return { available: response.ok === true, url: KORTIA_LOOPBACK_URL };
+  } catch {
+    return { available: false, url: KORTIA_LOOPBACK_URL };
+  }
+}
 
 export function getModelSpec(modelId, registry = DEFAULT_MODEL_REGISTRY) {
   return registry.find((m) => m.id === modelId) ?? null;
@@ -209,6 +248,8 @@ export function selectModelForTask({
       tier: 0,
       strategy: "deterministic_first_then_explain",
       deterministicEngine: "kortia_wealthos",
+      kortiaEndpoint: KORTIA_LOOPBACK_URL,
+      failClosedIfUnavailable: true,
       model: explainer?.id ?? null,
       requireUnloadPrevious: false,
       reason: "financial_prudence_deterministic_required",
@@ -228,24 +269,56 @@ export function selectModelForTask({
     };
   }
 
+  if (taskType === "european_alternative" || EUROPEAN_HINT_RE.test(text)) {
+    const euModel = registry.find((m) => m.role === "european_alternative" && m.status === "approved" && fitsHardware(m));
+    if (euModel) {
+      return {
+        tier: 2,
+        strategy: "european_alternative_on_demand",
+        model: euModel.id,
+        requireUnloadPrevious: true,
+        reason: "european_sovereign_alternative",
+        language,
+        vramEstimatedGb: euModel.vramGb
+      };
+    }
+  }
+
   const wantsTier2 =
     taskType === "longitudinal" ||
     taskType === "reasoning" ||
     taskType === "planning" ||
+    taskType === "coding" ||
+    taskType === "document_analysis" ||
     baseRoute.tier === 2 ||
-    LONGITUDINAL_HINT_RE.test(text);
+    LONGITUDINAL_HINT_RE.test(text) ||
+    COMPLEX_CODING_HINT_RE.test(text);
 
   if (wantsTier2) {
-    const t2 = registry.find((m) => m.tier === 2 && !m.vision && m.status === "approved" && fitsHardware(m));
+    const t2 =
+      registry.find((m) => m.role === "complex_on_demand" && m.status === "approved" && fitsHardware(m)) ??
+      registry.find((m) => m.tier === 2 && !m.vision && m.status === "approved" && fitsHardware(m));
     if (t2) {
       return {
         tier: 2,
-        strategy: "tier2_on_demand",
+        strategy: t2.role === "complex_on_demand" ? "complex_on_demand" : "tier2_on_demand",
         model: t2.id,
         requireUnloadPrevious: true,
         reason: taskType !== "auto" ? `task:${taskType}` : "longitudinal_or_complex",
         language,
         vramEstimatedGb: t2.vramGb
+      };
+    }
+    const daily = registry.find((m) => m.id === "qwen3.5:4b" && m.status === "approved" && fitsHardware(m));
+    if (daily) {
+      return {
+        tier: 1,
+        strategy: "degraded_to_daily",
+        model: daily.id,
+        requireUnloadPrevious: false,
+        reason: "complex_model_unavailable_degraded_to_qwen3.5_4b",
+        language,
+        vramEstimatedGb: daily.vramGb
       };
     }
   }

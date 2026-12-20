@@ -82,8 +82,10 @@ async function saveVectorsJson(filePath, rows) {
 export async function createHybridFtsIndex(options = {}) {
   const dbPath = options.dbPath ?? ":memory:";
   const vectorsJsonPath =
-    options.vectorsJsonPath ??
-    (dbPath !== ":memory:" ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json` : null);
+    options.vectorsJsonPath === null
+      ? null
+      : options.vectorsJsonPath ??
+        (dbPath !== ":memory:" ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json` : null);
   const sqlite = await loadNodeSqlite();
   const memory = createMemoryBm25Index();
 
@@ -145,6 +147,9 @@ export async function createHybridFtsIndex(options = {}) {
           vector: row.vector
         }));
       },
+      listDocs() {
+        return this.exportChunks();
+      },
       exportChunks() {
         return memory.listDocs().map((doc) => ({
           id: doc.id,
@@ -155,6 +160,15 @@ export async function createHybridFtsIndex(options = {}) {
           section: doc.section,
           body: doc.text
         }));
+      },
+      async exportVectors() {
+        return this.loadPersistedVectors();
+      },
+      async restoreVectors(rows = []) {
+        vectorRows = [];
+        for (const row of rows) {
+          await this.persistVector(row.chunkId, row.meta ?? row, row.vector);
+        }
       },
       removeByFile(filePath) {
         const removed = memory.removeByFile(filePath);
@@ -263,8 +277,20 @@ export async function createHybridFtsIndex(options = {}) {
         vector: JSON.parse(row.vector_json)
       }));
     },
+    listDocs() {
+      return this.exportChunks();
+    },
     exportChunks() {
       return db.prepare("SELECT id, namespace, file_path AS filePath, lang, page, section, body FROM rag_chunks").all();
+    },
+    async exportVectors() {
+      return this.loadPersistedVectors();
+    },
+    async restoreVectors(rows = []) {
+      db.exec("DELETE FROM rag_vectors;");
+      for (const row of rows) {
+        await this.persistVector(row.chunkId, row.meta ?? row, row.vector);
+      }
     },
     removeByFile(filePath) {
       const key = indexPathKey(filePath);

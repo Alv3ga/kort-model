@@ -23,6 +23,13 @@ export function resolvePrivacyPaths(home, overrides = {}) {
     ragSqliteAlt: path.join(root, "rag.sqlite"),
     ragVectors: overrides.ragVectors ?? path.join(root, "rag", "rag-vectors.json"),
     ragVectorsAlt: path.join(root, "rag-vectors.json"),
+    ragSqliteWal: path.join(root, "rag", "rag.sqlite-wal"),
+    ragSqliteShm: path.join(root, "rag", "rag.sqlite-shm"),
+    ragSqliteJournal: path.join(root, "rag", "rag.sqlite-journal"),
+    knowledgeLibrarySealed: path.join(root, "rag", "knowledge-library.sealed"),
+    knowledgeIndexSealed: path.join(root, "rag", "knowledge-index.sealed"),
+    knowledgeLibraryJson: path.join(root, "rag", "knowledge-library.json"),
+    knowledgeIndexJson: path.join(root, "rag", "knowledge-index.json"),
     ragDocs: overrides.ragDocs ?? path.join(root, "rag-docs"),
     jobsDir: overrides.jobsDir ?? path.join(root, "jobs"),
     jobsSqlite: overrides.jobsSqlite ?? path.join(root, "jobs", "kort-jobs.sqlite"),
@@ -81,6 +88,10 @@ export async function discoverExisting(paths) {
   return {
     ragSqlite: await firstExisting([paths.ragSqlite, paths.ragSqliteAlt]),
     ragVectors: await firstExisting([paths.ragVectors, paths.ragVectorsAlt]),
+    knowledgeLibrarySealed: (await pathExists(paths.knowledgeLibrarySealed)) ? paths.knowledgeLibrarySealed : null,
+    knowledgeIndexSealed: (await pathExists(paths.knowledgeIndexSealed)) ? paths.knowledgeIndexSealed : null,
+    knowledgeLibraryJson: (await pathExists(paths.knowledgeLibraryJson)) ? paths.knowledgeLibraryJson : null,
+    knowledgeIndexJson: (await pathExists(paths.knowledgeIndexJson)) ? paths.knowledgeIndexJson : null,
     jobsSqlite: (await pathExists(paths.jobsSqlite)) ? paths.jobsSqlite : null,
     jobsJson: await firstExisting([paths.jobsJson, paths.jobsJsonAlt])
   };

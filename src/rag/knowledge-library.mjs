@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { canonicalExistingPath, pathIsUnderPrefix } from "./path-security.mjs";
 import { writeAtomic } from "../durable-file.mjs";
@@ -15,6 +15,16 @@ import { shouldExcludeFromIndex } from "./secret-exclusion.mjs";
 
 const LIBRARY_LABEL = "kort-knowledge-library";
 const INDEX_LABEL = "kort-knowledge-index";
+
+const LEGACY_PLAINTEXT_DERIVATIVES = [
+  "rag.sqlite",
+  "rag.sqlite-wal",
+  "rag.sqlite-shm",
+  "rag.sqlite-journal",
+  "rag-vectors.json",
+  "knowledge-library.json",
+  "knowledge-index.json"
+];
 
 function inferProject(filePath) {
   const normalized = String(filePath ?? "").replace(/\\/g, "/").toLowerCase();
@@ -73,6 +83,32 @@ export async function openKnowledgeLibrary(options = {}) {
   await mkdir(ragDir, { recursive: true });
   const catalogPath = path.join(ragDir, key ? "knowledge-library.sealed" : "knowledge-library.json");
   const indexPath = path.join(ragDir, key ? "knowledge-index.sealed" : "knowledge-index.json");
+  const plaintextCatalogPath = path.join(ragDir, "knowledge-library.json");
+  const plaintextIndexPath = path.join(ragDir, "knowledge-index.json");
+
+  async function migratePlaintextIfNeeded(plainPath, sealedPath, label) {
+    if (!key) return;
+    try {
+      await stat(sealedPath);
+      return;
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    const migrated = await readMaybeSealed(plainPath, key, label);
+    if (migrated) await writeMaybeSealed(sealedPath, migrated, key, label);
+  }
+
+  async function purgeLegacyPlaintextDerivatives() {
+    if (!key) return;
+    for (const name of LEGACY_PLAINTEXT_DERIVATIVES) {
+      await rm(path.join(ragDir, name), { force: true }).catch(() => {});
+    }
+  }
+
+  if (key) {
+    await migratePlaintextIfNeeded(plaintextCatalogPath, catalogPath, LIBRARY_LABEL);
+    await migratePlaintextIfNeeded(plaintextIndexPath, indexPath, INDEX_LABEL);
+  }
 
   const catalog = (await readMaybeSealed(catalogPath, key, LIBRARY_LABEL)) ?? {
     version: 1,
@@ -83,21 +119,71 @@ export async function openKnowledgeLibrary(options = {}) {
   const rag = options.rag ?? (await createLocalHybridRag({
     authorizedRoots: catalog.folders.map((folder) => folder.path),
     dbPath: ":memory:",
+    vectorsJsonPath: key ? null : undefined,
     ollama: { enabled: false }
   }));
 
+  if (key) {
+    const injectedDbPath = options.ragDbPath ?? rag.dbPath ?? null;
+    if (injectedDbPath && injectedDbPath !== ":memory:") {
+      throw new Error("Índice RAG en disco con seal.key rechazado (fail-closed)");
+    }
+  }
+
   const persisted = await readMaybeSealed(indexPath, key, INDEX_LABEL);
   const alreadyIndexed = typeof rag.exportChunks === "function" ? rag.exportChunks() : [];
-  if (!alreadyIndexed.length && persisted?.chunks?.length && typeof rag.restoreChunks === "function") {
+  if (!alreadyIndexed.length && persisted && typeof rag.restoreSnapshot === "function") {
+    await rag.restoreSnapshot(persisted);
+  } else if (!alreadyIndexed.length && persisted?.chunks?.length && typeof rag.restoreChunks === "function") {
     await rag.restoreChunks(persisted.chunks);
   }
+
+  if (key) await purgeLegacyPlaintextDerivatives();
 
   const drive = createDriveReadonlyAdapter({ mode: "fixture" });
 
   async function persist() {
     await writeMaybeSealed(catalogPath, catalog, key, LIBRARY_LABEL);
-    const chunks = typeof rag.exportChunks === "function" ? rag.exportChunks() : [];
-    await writeMaybeSealed(indexPath, { version: 1, chunks }, key, INDEX_LABEL);
+    const snapshot =
+      typeof rag.exportSnapshot === "function"
+        ? rag.exportSnapshot()
+        : { version: 1, chunks: typeof rag.exportChunks === "function" ? rag.exportChunks() : [] };
+    await writeMaybeSealed(indexPath, snapshot, key, INDEX_LABEL);
+    if (key) await purgeLegacyPlaintextDerivatives();
+  }
+
+  async function verifyAtRestEncryption() {
+    const files = [];
+    const plaintextDerivativesFound = [];
+    let entries = [];
+    try {
+      entries = await readdir(ragDir, { withFileTypes: true });
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    for (const ent of entries) {
+      if (!ent.isFile()) continue;
+      const full = path.join(ragDir, ent.name);
+      const buf = await readFile(full);
+      const isKort1Sealed = buf.length >= 5 && buf.subarray(0, 5).toString("ascii") === "KORT1";
+      const isTemp = /\.(tmp|temp)$/i.test(ent.name) || ent.name.endsWith("~");
+      files.push({ name: ent.name, sizeBytes: buf.length, isKort1Sealed, isTemp });
+      if (key && (!isKort1Sealed || isTemp)) plaintextDerivativesFound.push(ent.name);
+    }
+    const diskRag =
+      key && rag.dbPath && rag.dbPath !== ":memory:"
+        ? [`injected-dbPath:${rag.dbPath}`]
+        : [];
+    const leaks = [...plaintextDerivativesFound, ...diskRag];
+    return {
+      ok: Boolean(key) && leaks.length === 0,
+      fullAtRestEncryption: Boolean(key),
+      encryptedCatalog: Boolean(key),
+      encryptedIndexAndChunks: Boolean(key),
+      encryptedVectorCaches: Boolean(key),
+      plaintextDerivativesFound: leaks,
+      files
+    };
   }
 
   function authorizedRoots() {
@@ -330,13 +416,17 @@ export async function openKnowledgeLibrary(options = {}) {
 
   if (synthetic && catalog.folders.length === 0) {
     await seedSyntheticCorpus();
+  } else if (key) {
+    await persist();
   }
 
   return {
     rag,
     catalogPath,
     indexPath,
+    ragDir,
     sealed: Boolean(key),
+    verifyAtRestEncryption,
     listFolders() {
       return catalog.folders.map((folder) => ({ ...folder }));
     },

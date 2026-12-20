@@ -129,6 +129,13 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     ttsHoldMs: 250,
     synthetic
   });
+  let turnAbort = new AbortController();
+  let unregisterTurnAbort = kortRuntime.stopController.registerAbortable(turnAbort);
+  const armTurnAbort = () => {
+    unregisterTurnAbort?.();
+    turnAbort = new AbortController();
+    unregisterTurnAbort = kortRuntime.stopController.registerAbortable(turnAbort);
+  };
   const kortState = kortRuntime;
   const missionRepoRoot = process.env.KORT_MISSION_REPO || ROOT;
   const missionRuntime = await createKortMissionRuntime({
@@ -161,7 +168,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     mode: synthetic ? "synthetic" : "live",
     getEventStore: () => personalIntelligence.getEventStore()
   });
-  const aiCoordinator = await openAiCoordinator({ dir: path.join(home, "intelligence") });
+  const aiCoordinator = await openAiCoordinator({ dir: path.join(home, "intelligence"), seal });
   const subscriptionRegistry = await openSubscriptionRegistry({ dir: path.join(home, "intelligence") });
   if (!(await Promise.resolve(subscriptionRegistry.analyze())).recommendations.length) {
     await subscriptionRegistry.upsertService({
@@ -239,7 +246,13 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
         listCapabilities: async () => listUnifiedCapabilities(),
         getKortState: async () => kortRuntime.snapshot(),
         subscribeKortState: (listener) => kortRuntime.subscribe(listener),
-        applyKortAction: async (payload = {}) => kortRuntime.runAction(payload.accion, payload),
+        applyKortAction: async (payload = {}) => {
+          const result = await kortRuntime.runAction(payload.accion, payload);
+          if (payload.accion === "recuperacion" || payload.accion === "stop") {
+            if (payload.accion === "recuperacion") armTurnAbort();
+          }
+          return result;
+        },
         recentSession: async () => ({
           mensajes: session.recent(8).map(({ role, content, at, citations }) => ({
             role,
@@ -515,6 +528,7 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
               if (error?.code !== "STOP_ACTIVE") throw error;
             }
           }
+          if (turnAbort.signal.aborted) armTurnAbort();
           const result = await reply({
             text,
             memory,
@@ -522,7 +536,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             proceduralRules,
             loadFounder,
             financeText: finances,
-            chat,
+            chat: (messages, chatOptions = {}) => chat(messages, { ...chatOptions, signal: turnAbort.signal }),
+            signal: turnAbort.signal,
             language,
             locale,
             missionRuntime,

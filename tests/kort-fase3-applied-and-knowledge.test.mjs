@@ -15,10 +15,10 @@ import { prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { openKnowledgeLibrary } from "../src/rag/knowledge-library.mjs";
 import { isSealed } from "../src/seal.mjs";
 
-test("[Fase3 M1/M3] modelos 9B/Ministral requieren aprobación de descarga y recuperación semántica eleva held-out a 40/40 sin modificar banco", async () => {
+test("[Fase3 M1/M3] modelos 9B/Ministral aprobados tras verificación física y recuperación semántica eleva held-out a 40/40 sin modificar banco", async () => {
   const pending = listPendingDownloadModels(["qwen3.5:4b", "qwen3:8b"]);
-  assert.ok(pending.some((m) => m.id === "qwen3.5:9b"));
-  assert.ok(pending.some((m) => m.id === "ministral-3:8b"));
+  assert.equal(pending.some((m) => m.id === "qwen3.5:9b"), false);
+  assert.equal(pending.some((m) => m.id === "ministral-3:8b"), false);
 
   const vis = selectModelForTask({
     text: "Analiza esta imagen de la factura con OCR",

@@ -234,8 +234,65 @@ export async function createLocalHybridRag(options = {}) {
     return { removed };
   }
 
+  function exportChunks() {
+    return (index.exportChunks?.() ?? []).map((chunk) => ({
+      ...chunk,
+      modifiedAt: chunkMeta.get(chunk.id)?.modifiedAt ?? null
+    }));
+  }
+
+  async function restoreChunks(chunks = []) {
+    for (const chunk of chunks) {
+      await index.ingestChunk(chunk);
+      chunkMeta.set(chunk.id, {
+        namespace: chunk.namespace,
+        filePath: chunk.filePath,
+        lang: chunk.lang,
+        page: chunk.page,
+        section: chunk.section,
+        body: chunk.body,
+        modifiedAt: chunk.modifiedAt ?? null
+      });
+    }
+  }
+
+  function exportSnapshot() {
+    const chunks = exportChunks();
+    const vectorEntries = [];
+    for (const [chunkId, vector] of vectors.entries()) {
+      const meta = chunkMeta.get(chunkId);
+      if (meta) vectorEntries.push({ chunkId, meta, vector });
+    }
+    return {
+      version: 2,
+      chunks,
+      vectors: vectorEntries
+    };
+  }
+
+  async function restoreSnapshot(snapshot) {
+    if (!snapshot || typeof snapshot !== "object") return { restoredChunks: 0, restoredVectors: 0 };
+    const chunks = Array.isArray(snapshot.chunks) ? snapshot.chunks : [];
+    await restoreChunks(chunks);
+    const vectorEntries = Array.isArray(snapshot.vectors) ? snapshot.vectors : [];
+    for (const entry of vectorEntries) {
+      if (!entry?.chunkId || !Array.isArray(entry.vector)) continue;
+      const meta = entry.meta ?? chunkMeta.get(entry.chunkId);
+      if (!meta) continue;
+      chunkMeta.set(entry.chunkId, {
+        ...meta,
+        modifiedAt: meta.modifiedAt ?? chunkMeta.get(entry.chunkId)?.modifiedAt ?? null
+      });
+      vectors.set(entry.chunkId, entry.vector);
+      await index.persistVector(entry.chunkId, meta, entry.vector);
+    }
+    return { restoredChunks: chunks.length, restoredVectors: vectorEntries.length };
+  }
+
   return {
     backend: index.backend,
+    dbPath: options.dbPath ?? ":memory:",
+    vectorsJsonPath: options.vectorsJsonPath === null ? null : options.vectorsJsonPath ?? null,
     authorizedRoots,
     ingestFile,
     ingestExtractedText,
@@ -243,27 +300,13 @@ export async function createLocalHybridRag(options = {}) {
     search,
     removeFile,
     removeDocument,
+    deleteByFilePath: removeDocument,
+    listDocs: exportChunks,
     removePrefix,
-    exportChunks() {
-      return (index.exportChunks?.() ?? []).map((chunk) => ({
-        ...chunk,
-        modifiedAt: chunkMeta.get(chunk.id)?.modifiedAt ?? null
-      }));
-    },
-    async restoreChunks(chunks = []) {
-      for (const chunk of chunks) {
-        await index.ingestChunk(chunk);
-        chunkMeta.set(chunk.id, {
-          namespace: chunk.namespace,
-          filePath: chunk.filePath,
-          lang: chunk.lang,
-          page: chunk.page,
-          section: chunk.section,
-          body: chunk.body,
-          modifiedAt: chunk.modifiedAt ?? null
-        });
-      }
-    },
+    exportChunks,
+    restoreChunks,
+    exportSnapshot,
+    restoreSnapshot,
     get persistedVectorCount() {
       return vectors.size;
     },

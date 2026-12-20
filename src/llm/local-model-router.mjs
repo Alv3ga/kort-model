@@ -10,6 +10,10 @@ export const ON_DEMAND_LOCAL_MODEL = "qwen3:8b";
 export const VRAM_BUDGET_MB = 8192;
 export const DEFAULT_THINK = false;
 
+export const COMPLEX_LOCAL_MODEL = "qwen3.5:9b";
+export const EUROPEAN_LOCAL_MODEL = "ministral-3:8b";
+export const VISION_LOCAL_MODEL = "gemma3:4b";
+
 export const LOCAL_MODEL_PROFILES = Object.freeze({
   "qwen3.5:4b": Object.freeze({
     id: "qwen3.5:4b",
@@ -23,6 +27,27 @@ export const LOCAL_MODEL_PROFILES = Object.freeze({
     role: "on-demand",
     capabilities: Object.freeze(["completion", "tools"]),
     vramMb: 7200,
+    thinkDefault: false
+  }),
+  "qwen3.5:9b": Object.freeze({
+    id: "qwen3.5:9b",
+    role: "complex_on_demand",
+    capabilities: Object.freeze(["completion", "tools"]),
+    vramMb: 7100,
+    thinkDefault: false
+  }),
+  "ministral-3:8b": Object.freeze({
+    id: "ministral-3:8b",
+    role: "european_alternative",
+    capabilities: Object.freeze(["completion", "tools"]),
+    vramMb: 7100,
+    thinkDefault: false
+  }),
+  "gemma3:4b": Object.freeze({
+    id: "gemma3:4b",
+    role: "specialized_vision_on_demand",
+    capabilities: Object.freeze(["vision", "ocr"]),
+    vramMb: 4800,
     thinkDefault: false
   })
 });
@@ -43,8 +68,8 @@ export function estimateVramMb(models) {
 
 export function assertVramBudget(residentModels, { budgetMb = VRAM_BUDGET_MB } = {}) {
   const unique = [...new Set(residentModels.filter(Boolean))];
-  if (unique.includes(DAILY_LOCAL_MODEL) && unique.includes(ON_DEMAND_LOCAL_MODEL)) {
-    const error = new Error("Carga concurrente de qwen3.5:4b y qwen3:8b prohibida en 8 GB VRAM");
+  if (unique.length > 1) {
+    const error = new Error("Carga concurrente de modelos prohibida en 8 GB VRAM");
     error.code = "VRAM_CONCURRENT_FORBIDDEN";
     throw error;
   }
@@ -82,7 +107,8 @@ export function routeLocalModel({
       : new Set(installed)
     : null;
   const wants8b = isExplicitOnDemandRequest(text, { demand8b, model, reason });
-  const target = wants8b ? ON_DEMAND_LOCAL_MODEL : DAILY_LOCAL_MODEL;
+  const requested = model && LOCAL_MODEL_PROFILES[model] ? model : null;
+  let target = requested ?? (wants8b ? ON_DEMAND_LOCAL_MODEL : DAILY_LOCAL_MODEL);
 
   if (names && !names.has(target)) {
     if (target === ON_DEMAND_LOCAL_MODEL) {
@@ -90,10 +116,9 @@ export function routeLocalModel({
       error.code = "ON_DEMAND_MODEL_MISSING";
       throw error;
     }
-    if (names.has(ON_DEMAND_LOCAL_MODEL) && !wants8b) {
-      // El 8B instalado no se usa como diario.
-    }
-    if (!names.has(DAILY_LOCAL_MODEL)) {
+    if (target !== DAILY_LOCAL_MODEL && names.has(DAILY_LOCAL_MODEL)) {
+      target = DAILY_LOCAL_MODEL;
+    } else if (!names.has(DAILY_LOCAL_MODEL)) {
       const error = new Error("qwen3.5:4b no está instalado");
       error.code = "DAILY_MODEL_MISSING";
       throw error;
@@ -116,8 +141,8 @@ export function routeLocalModel({
     think: DEFAULT_THINK,
     capabilities: modelProfile(target)?.capabilities ?? [],
     unload,
-    keepAlive: wants8b ? "0" : DEFAULT_KEEP_ALIVE,
-    restoreDailyAfter: wants8b,
+    keepAlive: target === DAILY_LOCAL_MODEL ? DEFAULT_KEEP_ALIVE : "0",
+    restoreDailyAfter: target !== DAILY_LOCAL_MODEL,
     vram,
     concurrentLoad: false
   };
@@ -167,6 +192,7 @@ export function describeLocalRoutingPolicy() {
   return {
     daily: DAILY_LOCAL_MODEL,
     onDemand: ON_DEMAND_LOCAL_MODEL,
+    verifiedCatalog: [DAILY_LOCAL_MODEL, COMPLEX_LOCAL_MODEL, EUROPEAN_LOCAL_MODEL, VISION_LOCAL_MODEL],
     thinkDefault: DEFAULT_THINK,
     vramBudgetMb: VRAM_BUDGET_MB,
     concurrentLoad: false,

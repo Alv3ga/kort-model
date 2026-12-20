@@ -76,6 +76,9 @@ export function createMemoryBm25Index() {
     searchBm25,
     size: () => docs.size,
     listDocs: () => [...docs.values()],
+    deleteByFilePath(filePath) {
+      return this.removeByFile(filePath);
+    },
     removeByFile(filePath) {
       const key = indexPathKey(filePath);
       return removeWhere((doc) => indexPathKey(doc.file) === key);

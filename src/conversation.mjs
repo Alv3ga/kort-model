@@ -17,6 +17,7 @@ import { answerStatus } from "./founder-status.mjs";
 import { DEFAULT_DOMAIN } from "./domains/skill-packs.mjs";
 import { interpret } from "./intents.mjs";
 import { t, toneForDomain } from "./i18n/index.mjs";
+import { probeKortiaLoopback } from "./intelligence/model-registry.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
 import { parseInvoiceFromUserText } from "./mission/kortia-finance-bridge.mjs";
 import {
@@ -858,9 +859,21 @@ async function replyTurn(input) {
         language: lang
       });
       if (hybrid.handledDeterministically) {
-        return speak(session, input.text, hybrid.text, {
-          hybrid,
-          failed: hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION",
+        let hybridOut = hybrid;
+        if (hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE") {
+          const kortia = await probeKortiaLoopback({ fetchImpl: input.fetchImpl ?? fetch });
+          hybridOut = {
+            ...hybrid,
+            kortiaAvailable: kortia.available,
+            kortiaEndpoint: kortia.url,
+            text: kortia.available
+              ? `${hybrid.text} Kortia está disponible en 127.0.0.1:4319; el cálculo queda delegado a ese motor determinista.`
+              : `${hybrid.text} Kortia no responde en 127.0.0.1:4319; me abstengo y no invento cifras.`
+          };
+        }
+        return speak(session, input.text, hybridOut.text, {
+          hybrid: hybridOut,
+          failed: hybridOut.decision === "BLOCK_UNTRUSTED_OR_PERMISSION",
           ...(turnCitations.length ? { citations: turnCitations } : {})
         });
       }
@@ -890,8 +903,14 @@ async function replyTurn(input) {
       ];
       let draft;
       try {
-        draft = await chat(messages);
+        draft = await chat(messages, { signal: input.signal ?? null });
       } catch (error) {
+        if (error?.name === "AbortError" || error?.code === "STOP_ACTIVE" || input.signal?.aborted) {
+          return speak(session, input.text, "He detenido la inferencia por STOP. El runtime local sigue operativo.", {
+            failed: true,
+            stopped: true
+          });
+        }
         const detail = sanitizeProviderError(error?.message);
         return speak(session, input.text, "No he podido consultar el modelo local. " + detail, {
           failed: true,

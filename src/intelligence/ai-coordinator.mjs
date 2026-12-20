@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { writeAtomic } from "../durable-file.mjs";
 import { AVAILABILITY, PRIVACY_CLASS } from "../mission/provider-inventory.mjs";
 import { selectMissionProvider, SENSITIVITY } from "../mission/provider-router.mjs";
+import { isSealed, openText, sealText } from "../seal.mjs";
 
 const PERMITTED_INTEGRATION_CHANNELS = Object.freeze({
   kort_local: "local_loopback_ollama_and_tools",
@@ -14,8 +15,20 @@ const PERMITTED_INTEGRATION_CHANNELS = Object.freeze({
   chatgpt: "user_approved_context_pack_or_github"
 });
 
+const LEDGER_LABEL = "kort-ai-coordination-ledger";
+
+function normalizeFingerprintPart(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function taskFingerprint({ objective = "", repo = "", scope = "" } = {}) {
-  const norm = `${String(objective).toLowerCase().replace(/\s+/g, " ").trim()}|${String(repo).toLowerCase()}|${String(scope).toLowerCase()}`;
+  const norm = `${normalizeFingerprintPart(objective)}|${normalizeFingerprintPart(repo)}|${normalizeFingerprintPart(scope)}`;
   return createHash("sha256").update(norm).digest("hex").slice(0, 16);
 }
 
@@ -25,33 +38,60 @@ function taskFingerprint({ objective = "", repo = "", scope = "" } = {}) {
  * impone local-first en datos privados, evita duplicidades por fingerprint y exige puerta humana
  * antes de cualquier transferencia externa o despacho.
  */
-export async function openAiCoordinator({ dir, filename = "ai-coordination-ledger.json", now = () => Date.now() } = {}) {
+export async function openAiCoordinator({
+  dir,
+  filename = null,
+  seal = null,
+  now = () => Date.now()
+} = {}) {
   if (!dir) throw new Error("Se requiere dir para ai-coordination-ledger");
-  const filePath = path.join(dir, filename);
+  const key = seal?.key ?? null;
+  const resolvedName = filename ?? (key ? "ai-coordination-ledger.sealed" : "ai-coordination-ledger.json");
+  const filePath = path.join(dir, resolvedName);
+  const plaintextPath = path.join(dir, "ai-coordination-ledger.json");
 
   let state = {
     version: 1,
     tasks: []
   };
 
+  async function loadFrom(target) {
+    const bytes = await readFile(target);
+    const raw = isSealed(bytes) ? openText(bytes, key, LEDGER_LABEL) : bytes.toString("utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.version === 1 && Array.isArray(parsed.tasks)) {
+      state = parsed;
+      return true;
+    }
+    return false;
+  }
+
   async function load() {
     try {
-      const raw = await readFile(filePath, "utf8");
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.tasks)) {
-        state = parsed;
-      }
+      await loadFrom(filePath);
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
+      if (key && filePath !== plaintextPath) {
+        try {
+          await loadFrom(plaintextPath);
+        } catch (plainError) {
+          if (plainError?.code !== "ENOENT") throw plainError;
+        }
+      }
     }
   }
 
   async function save() {
     await mkdir(path.dirname(filePath), { recursive: true });
-    await writeAtomic(filePath, `${JSON.stringify(state, null, 2)}\n`);
+    const json = `${JSON.stringify(state, null, 2)}\n`;
+    await writeAtomic(filePath, key ? sealText(json, key, LEDGER_LABEL) : json);
+    if (key && filePath !== plaintextPath) {
+      await rm(plaintextPath, { force: true }).catch(() => {});
+    }
   }
 
   await load();
+  if (key) await save();
 
   return {
     filePath,
@@ -66,7 +106,12 @@ export async function openAiCoordinator({ dir, filename = "ai-coordination-ledge
     async planAndRoute(inventory, request = {}) {
       const fp = taskFingerprint(request);
       const existing = state.tasks.find(
-        (t) => t.fingerprint === fp && (t.status === "in_progress" || t.status === "completed" || t.status === "draft_pending_approval")
+        (t) =>
+          t.fingerprint === fp &&
+          (t.status === "in_progress" ||
+            t.status === "completed" ||
+            t.status === "draft_pending_approval" ||
+            t.status === "ready_local")
       );
       if (existing) {
         return {

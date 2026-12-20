@@ -6,7 +6,9 @@ import {
   resolveDailyModel,
   routeToTier
 } from "./model-router.mjs";
+import { probeKortiaLoopback, selectModelForTask } from "./intelligence/model-registry.mjs";
 import {
+  DAILY_LOCAL_MODEL,
   ensureExclusiveResident,
   isExplicitOnDemandRequest,
   routeLocalModel
@@ -70,7 +72,8 @@ export function createOllamaProvider({
         timeoutMs,
         stream: useStream,
         onToken: options.onToken ?? onToken,
-        keepAlive: options.keepAlive ?? keep_alive
+        keepAlive: options.keepAlive ?? keep_alive,
+        signal: options.signal ?? null
       });
     }
   };
@@ -85,11 +88,18 @@ export function createRoutedOllamaProvider({
   timeoutMs = 120000,
   models = undefined,
   stream = false,
-  keepAlive = DEFAULT_KEEP_ALIVE
+  keepAlive = DEFAULT_KEEP_ALIVE,
+  installed = null
 } = {}) {
   assertLoopback(endpoint);
   const tierModels = models ?? undefined;
   const keep_alive = assertKeepAlive(keepAlive);
+  let resident = [];
+  const installedList = installed
+    ? installed instanceof Set
+      ? [...installed]
+      : [...installed]
+    : null;
   return {
     id: "ollama:routed",
     kind: "ollama-routed",
@@ -98,29 +108,73 @@ export function createRoutedOllamaProvider({
     timeoutMs,
     stream,
     keepAlive: keep_alive,
+    get residentModels() {
+      return [...resident];
+    },
     async complete(messages, options = {}) {
+      if (options.signal?.aborted) {
+        const error = new Error("STOP");
+        error.code = "STOP_ACTIVE";
+        throw error;
+      }
       const userText =
         [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
       const route = routeToTier(userText, { tier: options.tier });
-      if (route.tier === 0) {
+      const selection = selectModelForTask({
+        text: userText,
+        taskType: options.taskType ?? "auto",
+        installedModels: installedList,
+        availableVramGb: 8
+      });
+      if (selection.strategy === "deterministic_first_then_explain") {
+        const kortia = await probeKortiaLoopback({ fetchImpl });
+        const error = new Error(
+          kortia.available
+            ? "Consulta fiscal delegada a Kortia en 127.0.0.1:4319"
+            : "Kortia no está disponible en 127.0.0.1:4319; abstención fail-closed"
+        );
+        error.code = kortia.available ? "KORTIA_DELEGATION_REQUIRED" : "KORTIA_UNAVAILABLE_FAIL_CLOSED";
+        error.kortia = kortia;
+        throw error;
+      }
+      if (route.tier === 0 && !options.model && selection.strategy === "deterministic_intent") {
         throw new Error("Tier 0: sin modelo");
       }
       const local = routeLocalModel({
         text: userText,
         demand8b: options.demand8b === true,
-        model: options.model ?? null
+        model: options.model ?? null,
+        installed: installedList,
+        resident
       });
       const model = options.model
-        ?? (local.explicitDemand ? ON_DEMAND_MODEL : pickModelForTier(route.tier, { models: tierModels, text: userText }));
-      return ollamaChat({
+        ?? (local.explicitDemand
+          ? ON_DEMAND_MODEL
+          : selection.model ?? pickModelForTier(route.tier, { models: tierModels, text: userText }));
+      if (!model) throw new Error("Sin modelo local compatible");
+      if (resident.some((name) => name && name !== model) || selection.requireUnloadPrevious) {
+        const exclusive = await ensureExclusiveResident({
+          target: model,
+          resident,
+          endpoint,
+          fetchImpl
+        });
+        resident = exclusive.resident;
+      } else {
+        resident = [model];
+      }
+      const text = await ollamaChat({
         model,
         messages,
         endpoint,
         fetchImpl,
         timeoutMs,
         stream: options.stream ?? stream,
-        keepAlive: options.keepAlive ?? (local.explicitDemand ? 0 : keep_alive)
+        keepAlive: options.keepAlive ?? (model === DAILY_LOCAL_MODEL ? keep_alive : 0),
+        signal: options.signal ?? null
       });
+      resident = [model];
+      return text;
     },
     route(text, options = {}) {
       return routeToTier(text, options);
@@ -131,7 +185,7 @@ export function createRoutedOllamaProvider({
 /** Adaptador compatible con `reply({ chat })` sin acoplar el núcleo a Ollama. */
 export function providerChat(provider) {
   if (!provider) return null;
-  return (messages) => provider.complete(messages);
+  return (messages, options = {}) => provider.complete(messages, options);
 }
 
 async function listInstalledOllamaModels(endpoint, fetchImpl) {
@@ -185,7 +239,8 @@ export async function createRoutedOllamaProviderWithFallback({
     timeoutMs,
     stream,
     keepAlive,
-    models: { 1: [tier1, DAILY_FALLBACK_MODEL], 2: [tier2, DAILY_FALLBACK_MODEL] }
+    models: { 1: [tier1, DAILY_FALLBACK_MODEL], 2: [tier2, DAILY_FALLBACK_MODEL] },
+    installed
   });
   return {
     ...routed,

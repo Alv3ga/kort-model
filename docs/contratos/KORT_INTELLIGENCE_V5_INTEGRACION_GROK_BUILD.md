@@ -44,8 +44,18 @@
 5. **Política de visión/OCR local verificada físicamente en RTX 5060 (8 GB):**
    - Usar **`gemma3:4b`** (3,3 GB VRAM, `keep_alive: 0`) bajo demanda. `src/rag/ocr-hook.mjs` prueba primero ese backend, luego tesseract y, si ambos faltan, degrada de forma explícita.
    - `llava:latest` queda `deprecated_refuses_es_ocr` y `llama3.2-vision:latest` queda `incompatible_8gb_http500`.
-   - Las descargas `qwen3.5:9b` y `ministral-3:8b` permanecen `pending_download_approval`.
+   - `qwen3.5:9b` queda `approved` / `complex_on_demand` (~6,6–7,1 GB VRAM) y `ministral-3:8b` queda `approved` / `european_alternative` (~6,0–7,1 GB VRAM). El diario sigue siendo `qwen3.5:4b` y nunca se sustituye automáticamente.
+   - Antes de cargar un modelo distinto en 8 GB se descarga el residente (`keep_alive: 0` / `ensureExclusiveResident`). `STOP` aborta la inferencia de cualquiera de los 4 modelos mediante `AbortSignal`.
 6. **Transparencia de conectores:** cada tarjeta expone `implementationStatus` y `liveVerificationStatus` por separado, más `verifiedAt` y `verificationEvidence`. Un resultado solo sintético nunca se presenta como verificación contra un servicio externo real.
+7. **Privacidad documental en reposo (motor único `src/rag/*`):** con `seal.key`, el catálogo y el snapshot completo (`chunks` + `vectors` + `modifiedAt`) se persisten cifrados `KORT1` en `knowledge-library.sealed` y `knowledge-index.sealed`. FTS5 opera en `:memory:` y `vectorsJsonPath: null` impide escribir `*-vectors.json` en claro. Al abrir se migran y purgan derivados legados (`rag.sqlite*`, `rag-vectors.json`, `knowledge-*.json`). `verifyAtRestEncryption()` exige cabecera `KORT1` y cero fugas en `home/rag/`.
+
+## 4. Límites físicos de la privacidad documental
+
+El cifrado en reposo protege los ficheros persistidos. No cubre estos límites físicos:
+
+- **RAM en ejecución:** mientras Kort indexa o consulta, fragmentos y vectores viven en memoria del proceso. Un volcado de RAM o un depurador con privilegios puede leerlos.
+- **Paginación e hibernación de Windows:** `pagefile.sys` y `hiberfil.sys` pueden conservar páginas de esa RAM. Kort no cifra el archivo de paginación ni el de hibernación.
+- **SSD/NVMe y wear-leveling:** borrar o sobrescribir un fichero no garantiza destrucción forense. El controlador puede conservar copias en bloques retirados. La purga de Kort es lógica/funcional, no un wipe certificado del soporte.
 
 ## 3. Procedimiento de importación segura desde bundle Git
 
