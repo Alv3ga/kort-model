@@ -20,6 +20,7 @@ import { t, toneForDomain } from "./i18n/index.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
 import { parseInvoiceFromUserText } from "./mission/kortia-finance-bridge.mjs";
 import { classifyKortiaEconomicQuery, runKortiaEconomicTurn } from "./mission/kortia-economic-turn.mjs";
+import { classifyFiscalTurn, FISCAL_TURN } from "./llm/fiscal-truth-guardian.mjs";
 import {
   FORENSIC_LIMITATION,
   PURGE_REQUEST_REDACTED,
@@ -831,7 +832,17 @@ async function replyTurn(input) {
     case "chat": {
       if (!intent.text) return speak(session, input.text, t("chat.empty", lang));
       const chat = resolveChat(input);
-      const economicEarly = classifyKortiaEconomicQuery(intent.text);
+      const fiscalEarly = classifyFiscalTurn(intent.text, {
+        conversationLanguage: lang,
+        residenceCountry: input.residenceCountry,
+        taxJurisdiction: input.taxJurisdiction ?? input.defaultCountry,
+        taxYear: input.taxYear ?? input.defaultTaxYear,
+        taxRegime: input.taxRegime,
+        applicableTerritory: input.applicableTerritory
+      });
+      const economicEarlyRaw = classifyKortiaEconomicQuery(intent.text);
+      const economicEarly =
+        fiscalEarly.classification === FISCAL_TURN.EDUCATIONAL_GENERAL && economicEarlyRaw === "tax" ? null : economicEarlyRaw;
       if (!chat && !economicEarly) {
         return speak(session, input.text, t("chat.noModel", lang), { failed: true });
       }
@@ -866,7 +877,9 @@ async function replyTurn(input) {
           ...(turnCitations.length ? { citations: turnCitations } : {})
         });
       }
-      const economicRoute = classifyKortiaEconomicQuery(intent.text);
+      const economicRouteRaw = classifyKortiaEconomicQuery(intent.text);
+      const economicRoute =
+        fiscalEarly.classification === FISCAL_TURN.EDUCATIONAL_GENERAL && economicRouteRaw === "tax" ? null : economicRouteRaw;
       if (
         economicRoute ||
         hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE"
@@ -884,6 +897,11 @@ async function replyTurn(input) {
           kortiaExplain: input.kortiaExplain,
           defaultCountry: input.defaultCountry,
           defaultTaxYear: input.defaultTaxYear,
+          residenceCountry: input.residenceCountry,
+          taxJurisdiction: input.taxJurisdiction,
+          taxYear: input.taxYear,
+          taxRegime: input.taxRegime,
+          applicableTerritory: input.applicableTerritory,
           locale: input.locale,
           language: lang,
           currency: input.currency,
@@ -993,7 +1011,14 @@ async function replyTurn(input) {
       const guarded = guardModelOutput({
         userText: intent.text,
         draft,
-        untrustedContext: ragCitationsText
+        untrustedContext: ragCitationsText,
+        conversationLanguage: lang,
+        residenceCountry: input.residenceCountry ?? null,
+        taxJurisdiction: input.taxJurisdiction ?? input.defaultCountry ?? null,
+        taxYear: input.taxYear ?? input.defaultTaxYear ?? null,
+        taxRegime: input.taxRegime ?? null,
+        applicableTerritory: input.applicableTerritory ?? null,
+        engineReceiptId: input.engineReceiptId ?? null
       });
       if (!guarded.allowed) {
         return speak(session, input.text, guarded.text, {

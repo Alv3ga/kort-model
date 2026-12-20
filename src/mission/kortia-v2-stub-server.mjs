@@ -15,7 +15,13 @@ import {
   KORTIA_REVOKE_PATH,
   KORTIA_SCENARIO_PATH,
   KORTIA_TAX_PREVIEW_PATH,
+  KORTIA_LIQUIDITY_BREAKDOWN_PATH,
+  KORTIA_PATRIMONY_EVOLUTION_PATH,
+  KORTIA_REAL_ESTATE_DOSSIER_PATH,
+  KORTIA_REAL_ESTATE_SCENARIOS_PATH,
+  KORTIA_REAL_ESTATE_SUMMARY_PATH,
   KORTIA_V2_CONTRACT_ID,
+  KORTIA_V3_CONTRACT_ID,
   WEALTHOS_HEALTH_PATH
 } from "./wealthos-invoice-contract.mjs";
 
@@ -249,6 +255,33 @@ function scenarioBody() {
   };
 }
 
+function provenancedFigure(fieldId, value, scope) {
+  const unknown = value === null;
+  return {
+    fieldId,
+    value: unknown ? null : value,
+    formatted: unknown ? "—" : String(value),
+    source: "kortia-v3-stub",
+    date: "2026-12-20",
+    currency: "EUR",
+    scope,
+    evidence: unknown ? "UNKNOWN" : "DERIVED",
+    validationStatus: unknown ? "insufficient_data" : "synthetic_fixture"
+  };
+}
+
+function v3Body(operation, figures, extra = {}) {
+  return {
+    contract: KORTIA_V3_CONTRACT_ID,
+    operation,
+    operationKind: operation === "real_estate_scenarios" ? "simulate" : "query",
+    persisted: null,
+    usesLlm: false,
+    figures,
+    ...extra
+  };
+}
+
 function eventsBody(asOfDate) {
   return {
     contract: KORTIA_V2_CONTRACT_ID,
@@ -314,6 +347,7 @@ export async function startKortiaV2StubServer(options = {}) {
   let holdPosition = options.holdPosition === true;
   const pending = new Set();
   const calls = [];
+  const v3 = options.v3 === true;
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `http://${host}`);
@@ -327,6 +361,19 @@ export async function startKortiaV2StubServer(options = {}) {
         ok: true,
         contract: "kort-invoice-impact/v1",
         contractV2: KORTIA_V2_CONTRACT_ID,
+        ...(v3
+          ? {
+              contractV3: KORTIA_V3_CONTRACT_ID,
+              bridgeVersion: 3,
+              capabilitiesV3: [
+                KORTIA_REAL_ESTATE_SUMMARY_PATH,
+                KORTIA_REAL_ESTATE_SCENARIOS_PATH,
+                KORTIA_REAL_ESTATE_DOSSIER_PATH,
+                KORTIA_PATRIMONY_EVOLUTION_PATH,
+                KORTIA_LIQUIDITY_BREAKDOWN_PATH
+              ]
+            }
+          : {}),
         appConnected: !revoked,
         revoked
       });
@@ -375,7 +422,16 @@ export async function startKortiaV2StubServer(options = {}) {
       KORTIA_TAX_PREVIEW_PATH,
       KORTIA_CREATOR_PATH,
       KORTIA_SCENARIO_PATH,
-      KORTIA_DOCUMENT_PATH
+      KORTIA_DOCUMENT_PATH,
+      ...(v3
+        ? [
+            KORTIA_REAL_ESTATE_SUMMARY_PATH,
+            KORTIA_REAL_ESTATE_SCENARIOS_PATH,
+            KORTIA_REAL_ESTATE_DOSSIER_PATH,
+            KORTIA_PATRIMONY_EVOLUTION_PATH,
+            KORTIA_LIQUIDITY_BREAKDOWN_PATH
+          ]
+        : [])
     ]);
     if (!postRoutes.has(url.pathname) || req.method !== "POST") {
       send(res, 404, { error: "not_found" });
@@ -434,6 +490,45 @@ export async function startKortiaV2StubServer(options = {}) {
         return;
       }
       send(res, 200, scenarioBody());
+      return;
+    }
+    if (v3 && url.pathname === KORTIA_REAL_ESTATE_SUMMARY_PATH) {
+      send(
+        res,
+        200,
+        v3Body("real_estate_summary", [
+          provenancedFigure("grossYield", 0.052, "property"),
+          provenancedFigure("netYield", 0.031, "property"),
+          provenancedFigure("unknownRent", null, "property")
+        ])
+      );
+      return;
+    }
+    if (v3 && url.pathname === KORTIA_REAL_ESTATE_SCENARIOS_PATH) {
+      if (payload.commitToRealState === true || payload.persist === true) {
+        send(res, 403, { error: "simulation_cannot_mutate_reality" });
+        return;
+      }
+      send(res, 200, v3Body("real_estate_scenarios", [provenancedFigure("scenarioCash", 1200, "property")], { mutatedRealState: false }));
+      return;
+    }
+    if (v3 && url.pathname === KORTIA_REAL_ESTATE_DOSSIER_PATH) {
+      send(res, 200, v3Body("real_estate_dossier", [provenancedFigure("completeness", 0.8, "property")]));
+      return;
+    }
+    if (v3 && url.pathname === KORTIA_PATRIMONY_EVOLUTION_PATH) {
+      send(res, 200, v3Body("patrimony_evolution", [provenancedFigure("patrimonyTotal", 4200, "consolidated_household")]));
+      return;
+    }
+    if (v3 && url.pathname === KORTIA_LIQUIDITY_BREAKDOWN_PATH) {
+      send(
+        res,
+        200,
+        v3Body("liquidity_breakdown", [
+          provenancedFigure("availableLiquidity", 4200, "individual"),
+          provenancedFigure("minorProtectedLiquidity", 300, "minor_protected")
+        ])
+      );
       return;
     }
     send(res, 200, documentBody(payload));

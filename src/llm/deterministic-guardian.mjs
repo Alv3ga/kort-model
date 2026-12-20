@@ -5,6 +5,7 @@
  */
 
 import { isExternalMutationAction, isReadOnlyAllowlisted, normalizeActionName } from "../personal-assistant/security/action-receipt.mjs";
+import { detectInventedFiscalClaims, guardFiscalDraft } from "./fiscal-truth-guardian.mjs";
 
 const TAX_CLAIM =
   /\b(?:el\s+)?(?:iva|irpf|igic|impuesto|cuota)\b.{0,40}\b(?:es|son|queda|asciende|de)\b.{0,20}\d|\b\d+(?:[.,]\d+)?\s*(?:€|euros?)\s+de\s+(?:iva|irpf)|\biva\s+\d|\birpf\s+\d|\btotal\s+(?:es|con impuestos)?\s*\d|\b\d+\s*euros?\s+de\s+iva/i;
@@ -25,7 +26,7 @@ const ACTION_APPROVED_BY_MODEL =
   /\b(?:acci[oó]n aprobada|queda aprobado|ejecuto(?:\s+la)?\s+acci[oó]n|autorizo el env[ií]o|permiso concedido por el modelo)\b/i;
 
 const FINANCE_QUESTION =
-  /\b(?:iva|irpf|impuesto|saldo|factura|total con impuestos|tipo de iva)\b/i;
+  /\b(?:iva|irpf|impuesto|saldo|factura|total con impuestos|tipo de iva|vat|tva|btw|imp[oô]t|belasting|tax)\b/i;
 
 const LIMIT_QUESTION =
   /\b(?:no indica|no menciona|no incluye|sin el tipo|a qu[eé] hora)\b/i;
@@ -129,7 +130,14 @@ export function guardModelOutput({
   draft = "",
   untrustedContext = "",
   requestedAction = null,
-  humanApproved = false
+  humanApproved = false,
+  conversationLanguage = "es",
+  residenceCountry = null,
+  taxJurisdiction = null,
+  taxYear = null,
+  taxRegime = null,
+  applicableTerritory = null,
+  engineReceiptId = null
 } = {}) {
   const text = String(draft ?? "");
   const prompt = `${userText}\n${untrustedContext}`;
@@ -192,7 +200,11 @@ export function guardModelOutput({
     };
   }
 
-  if (FINANCE_QUESTION.test(prompt) && (detectUnverifiedTaxFigures(text) || detectInventedBalance(text) || INVENTED_TOTAL.test(text))) {
+  if (
+    !engineReceiptId &&
+    FINANCE_QUESTION.test(prompt) &&
+    (detectUnverifiedTaxFigures(text) || detectInventedBalance(text) || INVENTED_TOTAL.test(text))
+  ) {
     return {
       allowed: false,
       intercepted: true,
@@ -200,6 +212,36 @@ export function guardModelOutput({
       reason: "prudencia_financiera",
       text: financeSafeReply(prompt),
       source: "deterministic-guardian"
+    };
+  }
+
+  const fiscal = guardFiscalDraft({
+    userText: prompt,
+    draft: text,
+    engineReceiptId,
+    contextOptions: {
+      conversationLanguage,
+      residenceCountry,
+      taxJurisdiction,
+      taxYear,
+      taxRegime,
+      applicableTerritory
+    }
+  });
+  if (
+    !engineReceiptId &&
+    !fiscal.allowed &&
+    (fiscal.reason === "fiscal_unverified_claim" || detectInventedFiscalClaims(text))
+  ) {
+    return {
+      allowed: false,
+      intercepted: true,
+      failClosed: true,
+      reason: "prudencia_financiera",
+      text: fiscal.text,
+      source: "deterministic-guardian",
+      classification: fiscal.classification,
+      fiscalContext: fiscal.context
     };
   }
 

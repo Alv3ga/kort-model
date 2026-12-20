@@ -4,6 +4,13 @@
  */
 import { createWealthOsFinanceClient } from "./wealthos-finance-client.mjs";
 import {
+  buildFiscalTruthContext,
+  classifyFiscalTurn,
+  FISCAL_TURN,
+  fiscalSafeReply
+} from "../llm/fiscal-truth-guardian.mjs";
+import {
+  healthIndicatesBridgeV3,
   INSUFFICIENT_BRIDGE_CAPABILITY,
   KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2,
   KORTIA_DOCUMENT_QUARANTINED,
@@ -40,7 +47,22 @@ const ROUTES = [
     pattern:
       /\b(simulaci[oó]n|simular|escenario|amortiz(?:ar|aci[oó]n)|hipoteca|comprar o alquilar|qu[eé]\s+pasa\s+si|pierdo\s+un\s+ingreso)\b/i
   },
-  { id: "tax", pattern: /\b(irpf|iva|reta|impuestos?|declaraci[oó]n de la renta|estimaci[oó]n fiscal|factura)\b/i }
+  { id: "tax", pattern: /\b(irpf|iva|reta|impuestos?|declaraci[oó]n de la renta|estimaci[oó]n fiscal|factura|vat|tva|btw|imp[oô]t|belasting|ipp)\b/i }
+];
+
+const V3_QUERY_ROUTES = [
+  {
+    id: "real_estate_scenarios",
+    pattern: /\b(escenario|simular|what if|sc[eé]nario).{0,48}(vivienda|inmueble|alquiler|hipoteca|property|bien immobilier|woning)\b/i
+  },
+  {
+    id: "real_estate_dossier",
+    pattern: /\b(expediente|dossier|checklist).{0,40}(vivienda|inmueble|inmobiliari|property|woning)\b/i
+  },
+  {
+    id: "liquidity_breakdown",
+    pattern: /\b(desglose de liquidez|liquidez por [aá]mbito|liquidity breakdown|ventilation de liquidit[eé]|liquiditeit per)\b/i
+  }
 ];
 
 const UNSUPPORTED_CAPABILITIES = [
@@ -62,19 +84,40 @@ const UNSUPPORTED_CAPABILITIES = [
   }
 ];
 
-export function detectUnsupportedKortiaCapability(text) {
+export function detectUnsupportedKortiaCapability(text, options = {}) {
   const value = String(text ?? "");
   for (const capability of UNSUPPORTED_CAPABILITIES) {
-    if (capability.pattern.test(value)) return capability;
+    if (!capability.pattern.test(value)) continue;
+    if (options.bridgeV3 === true && (capability.id === "real_estate_yield" || capability.id === "multi_month_history")) {
+      return null;
+    }
+    return capability;
   }
   return null;
 }
 
-export function classifyKortiaEconomicQuery(text) {
+export function classifyKortiaEconomicQuery(text, options = {}) {
   const value = String(text ?? "");
-  if (detectUnsupportedKortiaCapability(value)) return "capability_gap";
+  if (detectUnsupportedKortiaCapability(value, options)) return "capability_gap";
+  if (options.bridgeV3 === true) {
+    for (const route of V3_QUERY_ROUTES) {
+      if (route.pattern.test(value)) return route.id;
+    }
+    if (UNSUPPORTED_CAPABILITIES[0].pattern.test(value)) return "real_estate_summary";
+    if (UNSUPPORTED_CAPABILITIES[1].pattern.test(value)) return "patrimony_evolution";
+  }
   for (const route of ROUTES) {
     if (route.pattern.test(value)) return route.id;
+  }
+  return null;
+}
+
+function v3RouteForGap(capability, text) {
+  if (capability?.id === "multi_month_history") return "patrimony_evolution";
+  if (capability?.id === "real_estate_yield") {
+    if (V3_QUERY_ROUTES[0].pattern.test(text)) return "real_estate_scenarios";
+    if (V3_QUERY_ROUTES[1].pattern.test(text)) return "real_estate_dossier";
+    return "real_estate_summary";
   }
   return null;
 }
@@ -162,6 +205,15 @@ function figureLines(route, result) {
         `extractedGrossAmountEur=${result.proposal.extractedGrossAmountEur}`,
         `extractedInvoiceId=${result.proposal.extractedInvoiceId}`
       ];
+    case "real_estate_summary":
+    case "real_estate_scenarios":
+    case "real_estate_dossier":
+    case "patrimony_evolution":
+    case "liquidity_breakdown":
+      return (result.figures ?? []).map(
+        (figure) =>
+          `${figure.fieldId}=${figure.value === null ? "null" : figure.value} source=${figure.source} date=${figure.date} currency=${figure.currency} scope=${figure.scope} evidence=${figure.evidence} validationStatus=${figure.validationStatus}`
+      );
     default: {
       const unexpected = route;
       throw new Error("Ruta Kortia no reconocida: " + unexpected);
@@ -197,7 +249,12 @@ const FIGURE_SEMANTICS = {
   netProfitBeforeTaxEur: ["beneficio", "neto antes", "profit"],
   cashCollectedEur: ["cobrado", "caja", "collected"],
   monthlyPayment: ["cuota mensual", "mensualidad", "monthly payment"],
-  extractedGrossAmountEur: ["importe", "total", "factura"]
+  extractedGrossAmountEur: ["importe", "total", "factura"],
+  grossYield: ["rentabilidad bruta", "gross yield", "rendement brut", "bruto rendement"],
+  netYield: ["rentabilidad neta", "net yield", "rendement net", "netto rendement"],
+  patrimonyTotal: ["patrimonio", "evolución", "evolution", "vermogen"],
+  availableLiquidity: ["liquidez", "disponible", "liquidity", "liquidité", "liquiditeit"],
+  minorProtectedLiquidity: ["menores", "minor", "mineur"]
 };
 
 export function resolveMoneyLocale(options = {}) {
@@ -407,18 +464,39 @@ function payloadFor(route, text, override, options = {}) {
   switch (route) {
     case "position":
     case "scenario":
+    case "real_estate_summary":
+    case "real_estate_scenarios":
+    case "real_estate_dossier":
+    case "patrimony_evolution":
+    case "liquidity_breakdown":
       return {};
     case "cashflow":
       return { period: extractPeriod(text) ?? currentPeriod(options.now) };
     case "tax": {
-      const year = String(text).match(/\b(20\d{2})\b/);
-      const country = /\b(españa|espana)\b/i.test(text) ? "ES" : /\bes\b/i.test(text) ? "ES" : null;
-      const resolvedCountry = country || options.defaultCountry || null;
-      const resolvedYear = year ? Number(year[1]) : options.defaultTaxYear ?? null;
+      const fiscal = buildFiscalTruthContext(text, {
+        conversationLanguage: options.language,
+        residenceCountry: options.residenceCountry,
+        taxJurisdiction: options.taxJurisdiction ?? options.defaultCountry ?? null,
+        taxYear: options.taxYear ?? options.defaultTaxYear ?? null,
+        taxRegime: options.taxRegime,
+        applicableTerritory: options.applicableTerritory
+      });
+      const resolvedCountry = fiscal.taxJurisdiction;
+      const resolvedYear = fiscal.taxYear;
       if (!resolvedCountry || !Number.isInteger(resolvedYear)) {
-        return { insufficient: true, missingData: [resolvedCountry ? null : "country", resolvedYear ? null : "taxYear"].filter(Boolean) };
+        return {
+          insufficient: true,
+          missingData: [resolvedCountry ? null : "taxJurisdiction", resolvedYear ? null : "taxYear"].filter(Boolean),
+          fiscalContext: fiscal
+        };
       }
-      return { country: resolvedCountry, taxYear: resolvedYear };
+      return {
+        country: resolvedCountry,
+        taxYear: resolvedYear,
+        ...(fiscal.residenceCountry ? { residenceCountry: fiscal.residenceCountry } : {}),
+        ...(fiscal.taxRegime ? { taxRegime: fiscal.taxRegime } : {}),
+        ...(fiscal.applicableTerritory ? { applicableTerritory: fiscal.applicableTerritory } : {})
+      };
     }
     case "creator":
       return null;
@@ -451,6 +529,16 @@ async function callRoute(client, route, payload, requestOptions) {
       return client.documentPropose(payload, requestOptions);
     case "events":
       return client.events(payload, requestOptions);
+    case "real_estate_summary":
+      return client.realEstateSummary(payload, requestOptions);
+    case "real_estate_scenarios":
+      return client.realEstateScenarios(payload, requestOptions);
+    case "real_estate_dossier":
+      return client.realEstateDossier(payload, requestOptions);
+    case "patrimony_evolution":
+      return client.patrimonyEvolution(payload, requestOptions);
+    case "liquidity_breakdown":
+      return client.liquidityBreakdown(payload, requestOptions);
     default: {
       const unexpected = route;
       throw new Error("Ruta Kortia no reconocida: " + unexpected);
@@ -471,12 +559,24 @@ function resolveClient(input) {
   });
 }
 
+function fiscalContextOptions(input) {
+  return {
+    conversationLanguage: input.language ?? input.conversationLanguage ?? "es",
+    residenceCountry: input.residenceCountry ?? null,
+    taxJurisdiction: input.taxJurisdiction ?? input.defaultCountry ?? null,
+    taxYear: input.taxYear ?? input.defaultTaxYear ?? null,
+    taxRegime: input.taxRegime ?? null,
+    applicableTerritory: input.applicableTerritory ?? null
+  };
+}
+
 export async function runKortiaEconomicTurn(input) {
   const gap = detectUnsupportedKortiaCapability(input.text);
-  const route = gap ? "capability_gap" : input.route ?? classifyKortiaEconomicQuery(input.text);
+  let route = gap ? "capability_gap" : input.route ?? classifyKortiaEconomicQuery(input.text);
   if (!route) return null;
   const client = resolveClient(input);
   const requestOptions = { signal: input.signal ?? null };
+  const fiscal = classifyFiscalTurn(input.text, fiscalContextOptions(input));
 
   if (input.signal?.aborted) {
     try {
@@ -493,13 +593,23 @@ export async function runKortiaEconomicTurn(input) {
   }
 
   if (route === "capability_gap") {
-    return capabilityGapOutcome(
-      gap ?? {
-        id: "unsupported",
-        missing: "La consulta pide una capacidad que el puente V2 no expone.",
-        availableQueries: ["patrimonio", "flujo mensual"]
-      }
-    );
+    let health = null;
+    try {
+      health = await client.health();
+    } catch {
+      health = null;
+    }
+    const remapped = healthIndicatesBridgeV3(health) ? v3RouteForGap(gap, input.text) : null;
+    if (!remapped) {
+      return capabilityGapOutcome(
+        gap ?? {
+          id: "unsupported",
+          missing: "La consulta pide una capacidad que el puente V2 no expone.",
+          availableQueries: ["patrimonio", "flujo mensual"]
+        }
+      );
+    }
+    route = remapped;
   }
 
   try {
@@ -512,19 +622,41 @@ export async function runKortiaEconomicTurn(input) {
     };
   }
 
+  if (route === "tax" && fiscal.classification === FISCAL_TURN.UNSUPPORTED_COVERAGE) {
+    return {
+      failed: true,
+      code: KORTIA_NO_GO,
+      fiscalContext: fiscal.context,
+      classification: fiscal.classification,
+      text: `${KORTIA_NO_GO}: ${fiscalSafeReply(fiscal.classification, fiscal.context, fiscal)}`
+    };
+  }
+
   const payload = payloadFor(route, input.text, input.kortiaPayload, {
     defaultCountry: input.defaultCountry,
     defaultTaxYear: input.defaultTaxYear,
+    taxJurisdiction: input.taxJurisdiction,
+    taxYear: input.taxYear,
+    taxRegime: input.taxRegime,
+    applicableTerritory: input.applicableTerritory,
+    residenceCountry: input.residenceCountry,
+    language: input.language,
     now: input.now
   });
   if (payload == null || payload.insufficient === true) {
     const documentAsk = route === "document";
+    const missingText =
+      route === "tax"
+        ? `${KORTIA_INSUFFICIENT_DATA}: ${fiscalSafeReply(FISCAL_TURN.MISSING_CONTEXT, payload?.fiscalContext ?? fiscal.context, { missingFields: payload?.missingData ?? fiscal.missingFields })}`
+        : null;
     return {
       failed: true,
       code: KORTIA_INSUFFICIENT_DATA,
       text: documentAsk
         ? `${KORTIA_INSUFFICIENT_DATA}: necesito el documento o el texto extraído de la factura. No lo envío al motor fiscal y no invento cifras.`
-        : `${KORTIA_INSUFFICIENT_DATA}: faltan datos estructurados para que Kortia calcule. No invento cifras.`
+        : missingText ?? `${KORTIA_INSUFFICIENT_DATA}: faltan datos estructurados para que Kortia calcule. No invento cifras.`,
+      missingData: payload?.missingData ?? [],
+      fiscalContext: payload?.fiscalContext ?? fiscal.context
     };
   }
 
@@ -558,12 +690,25 @@ export async function runKortiaEconomicTurn(input) {
         text: `${KORTIA_DOCUMENT_QUARANTINED}: el documento quedó en QUARANTINED_INJECTION. No está confirmado y no se usa como propuesta ejecutable.`
       };
     }
+    if (error?.code === KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2) {
+      return capabilityGapOutcome(
+        gap ?? {
+          id: route,
+          missing: "El servidor Kortia conectado no expone esta ruta de Bridge V3.",
+          availableQueries: ["patrimonio", "flujo mensual"]
+        }
+      );
+    }
     if (error?.code === KORTIA_NO_GO) {
+      const unsupported = String(error.coverageLevel ?? "") === "unsupported";
       return {
         failed: true,
         code: KORTIA_NO_GO,
         kortia: { coverageLevel: error.coverageLevel ?? null, decision: error.decision ?? null, missingData: error.missingData ?? [] },
-        text: `${KORTIA_NO_GO}: Kortia se abstuvo (${error.coverageLevel ?? error.status ?? "sin cobertura"}). No invento cifras.`
+        fiscalContext: fiscal.context,
+        text: unsupported
+          ? `${KORTIA_NO_GO}: ${fiscalSafeReply(FISCAL_TURN.UNSUPPORTED_COVERAGE, fiscal.context, { unsupported: error.coverageLevel })}`
+          : `${KORTIA_NO_GO}: Kortia se abstuvo (${error.coverageLevel ?? error.status ?? "sin cobertura"}). No invento cifras.`
       };
     }
     return {

@@ -598,3 +598,117 @@ export function validateRevokePayload(body) {
   }
   return body;
 }
+
+/** Contrato Bridge V3. Se acepta el id de herramientas y el id de puente. */
+export const KORTIA_V3_CONTRACT_ID = "kortia-economic-tools/v3";
+export const KORTIA_V3_BRIDGE_CONTRACT_ID = "kortia-economic-bridge/v3";
+export const KORTIA_REAL_ESTATE_SUMMARY_PATH = "/api/kort/real-estate/summary";
+export const KORTIA_REAL_ESTATE_SCENARIOS_PATH = "/api/kort/real-estate/scenarios";
+export const KORTIA_REAL_ESTATE_DOSSIER_PATH = "/api/kort/real-estate/dossier";
+export const KORTIA_PATRIMONY_EVOLUTION_PATH = "/api/kort/patrimony/evolution";
+export const KORTIA_LIQUIDITY_BREAKDOWN_PATH = "/api/kort/liquidity/breakdown";
+
+export const KORTIA_V3_PATHS = Object.freeze([
+  KORTIA_REAL_ESTATE_SUMMARY_PATH,
+  KORTIA_REAL_ESTATE_SCENARIOS_PATH,
+  KORTIA_REAL_ESTATE_DOSSIER_PATH,
+  KORTIA_PATRIMONY_EVOLUTION_PATH,
+  KORTIA_LIQUIDITY_BREAKDOWN_PATH
+]);
+
+const V3_SCOPES = new Set([
+  "common",
+  "individual",
+  "professional",
+  "minor_protected",
+  "consolidated_household",
+  "property",
+  "portfolio",
+  "unattributed"
+]);
+const V3_EVIDENCE = new Set(["OBSERVED", "DERIVED", "ESTIMATED", "STALE", "INCOMPLETE", "UNKNOWN"]);
+const V3_VALIDATION = new Set([
+  "verified_engine",
+  "estimated_labeled",
+  "insufficient_data",
+  "unsupported",
+  "synthetic_fixture"
+]);
+const V3_CONTRACTS = new Set([KORTIA_V3_CONTRACT_ID, KORTIA_V3_BRIDGE_CONTRACT_ID]);
+
+function rejectV3(message) {
+  throw new Error(message);
+}
+
+export function healthIndicatesBridgeV3(health) {
+  if (!health || typeof health !== "object") return false;
+  if (V3_CONTRACTS.has(health.contractV3) || V3_CONTRACTS.has(health.contract)) return true;
+  if (Number(health.bridgeVersion) >= 3) return true;
+  const capabilities = health.capabilitiesV3 ?? health.capabilities;
+  if (!Array.isArray(capabilities)) return false;
+  return KORTIA_V3_PATHS.some((routePath) => capabilities.includes(routePath) || capabilities.includes(routePath.replace("/api/kort/", "")));
+}
+
+export function validateProvenancedFigureV3(figure, label = "figure") {
+  if (!figure || typeof figure !== "object" || Array.isArray(figure)) {
+    rejectV3(`${label} debe ser ProvenancedFigureV3`);
+  }
+  if (typeof figure.fieldId !== "string" || !figure.fieldId.trim()) rejectV3(`${label}.fieldId obligatorio`);
+  if (typeof figure.source !== "string" || !figure.source.trim()) rejectV3(`${label}.source obligatorio`);
+  if (!ISO_DATE_RE.test(String(figure.date ?? ""))) rejectV3(`${label}.date debe ser YYYY-MM-DD`);
+  if (!/^[A-Z]{3}$/.test(String(figure.currency ?? ""))) rejectV3(`${label}.currency debe ser ISO-4217`);
+  if (!V3_SCOPES.has(figure.scope)) rejectV3(`${label}.scope inválido`);
+  if (!V3_EVIDENCE.has(figure.evidence)) rejectV3(`${label}.evidence inválido`);
+  if (!V3_VALIDATION.has(figure.validationStatus)) rejectV3(`${label}.validationStatus inválido`);
+  if (typeof figure.formatted !== "string" || !figure.formatted) rejectV3(`${label}.formatted obligatorio`);
+  const unknown =
+    figure.evidence === "UNKNOWN" ||
+    figure.validationStatus === "unsupported" ||
+    figure.validationStatus === "insufficient_data";
+  if (unknown) {
+    if (figure.value !== null) rejectV3(`${label}: UNKNOWN/unsupported exige value null, nunca 0 inventado`);
+    if (figure.formatted !== "—") rejectV3(`${label}: value null debe formatearse como —`);
+  } else if (figure.value !== null) {
+    if (typeof figure.value !== "number" || !Number.isFinite(figure.value)) {
+      rejectV3(`${label}.value debe ser número finito o null`);
+    }
+  } else if (figure.formatted !== "—") {
+    rejectV3(`${label}: value null debe formatearse como —`);
+  }
+  return figure;
+}
+
+function assertV3Envelope(body, operation) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    rejectV3("Respuesta Kortia v3 vacía o no es objeto");
+  }
+  if (!V3_CONTRACTS.has(body.contract)) rejectV3("Contrato Kortia v3 ausente o distinto");
+  if (body.operation !== operation) rejectV3(`Operación Kortia v3 inesperada (${String(body.operation ?? "")})`);
+  if (body.persisted !== null) rejectV3("Kortia v3 no debe persistir en esta ruta");
+  if (body.usesLlm !== false) rejectV3("Kortia v3 debe declarar usesLlm: false");
+  if (!Array.isArray(body.figures) || body.figures.length === 0) rejectV3("Kortia v3 debe devolver figures[]");
+  body.figures.forEach((figure, index) => validateProvenancedFigureV3(figure, `figures[${index}]`));
+  return body;
+}
+
+export function validateRealEstateSummaryPayload(body) {
+  return assertV3Envelope(body, "real_estate_summary");
+}
+
+export function validateRealEstateScenariosPayload(body) {
+  const checked = assertV3Envelope(body, "real_estate_scenarios");
+  if (checked.mutatedRealState !== false) rejectV3("real-estate/scenarios no puede mutar el estado real");
+  return checked;
+}
+
+export function validateRealEstateDossierPayload(body) {
+  return assertV3Envelope(body, "real_estate_dossier");
+}
+
+export function validatePatrimonyEvolutionPayload(body) {
+  return assertV3Envelope(body, "patrimony_evolution");
+}
+
+export function validateLiquidityBreakdownPayload(body) {
+  return assertV3Envelope(body, "liquidity_breakdown");
+}
