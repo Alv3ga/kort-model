@@ -40,6 +40,14 @@ const INTERACTIVE_UI_KEYS = [
   ["silentToggle", "silent-toggle"],
   ["alertChip", "alert-chip"],
   ["bubbleExpand", "bubble-expand"],
+  ["attachDoc", "attach-doc"],
+  ["stopBtn", "stop-kort"],
+  ["expandSpace", "expand-space"],
+  ["closePresence", "close-presence"],
+];
+
+const SILENT_INTERACTIVE_UI_KEYS = [
+  ["avatar", "avatar"],
 ];
 
 /**
@@ -49,12 +57,15 @@ const INTERACTIVE_UI_KEYS = [
 export function computeInteractiveRegions(
   windowSize = DESKTOP_WINDOW_SIZE,
   _bubbleRect,
-  _spec = createPlaceholderVisualSpec(),
+  spec = createPlaceholderVisualSpec(),
   layoutOffset = { x: 0, y: 0 },
 ) {
+  const silent = spec?.presence === "silent" || _bubbleRect?.presence === "silent";
+  const keys = silent ? SILENT_INTERACTIVE_UI_KEYS : INTERACTIVE_UI_KEYS;
+  const rects = silent ? { avatar: WINDOW_UI_RECTS.avatar } : WINDOW_UI_RECTS;
   const regions = [];
-  for (const [key, id] of INTERACTIVE_UI_KEYS) {
-    const base = WINDOW_UI_RECTS[key];
+  for (const [key, id] of keys) {
+    const base = rects[key] ?? WINDOW_UI_RECTS[key];
     if (!base) continue;
     regions.push({ id, ...shiftRegion(base, layoutOffset) });
   }

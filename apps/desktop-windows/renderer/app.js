@@ -1,6 +1,6 @@
 import { registerKortAvatarElement } from "./kort-identity/kort-avatar-element.mjs";
 import { normalizeToCanonical } from "./kort-identity/states.mjs";
-import { MOTIONS, attachKortMotion, motionAssetUrl, motionState } from "./kort-motion.mjs";
+import { MOTIONS, attachKortMotion, motionAssetUrl, motionState, projectMotion } from "./kort-motion.mjs";
 import { createMicSession } from "./mic-session.mjs";
 
 registerKortAvatarElement("kort-avatar");
@@ -81,19 +81,26 @@ let lastMicActive = false;
 let sendInFlight = false;
 let currentPendingMissionId = null;
 let lastSpriteId = "";
+let lastMotionSequence = -1;
 let shellBound = false;
+let dragDistance = 0;
+let attachDocEl = null;
+let stopKortEl = null;
+let expandSpaceEl = null;
+let closePresenceEl = null;
+let hiddenFileEl = null;
 /** @type {ReturnType<typeof attachKortMotion> | null} */
 let kortMotion = null;
 
 export function spritePathFromView(view, spriteId) {
-  const state = view?.state ?? SPRITE_ID_TO_STATE[spriteId] ?? "reposo";
+  const state = view?.runtimeMotion?.state?.state ?? view?.state ?? SPRITE_ID_TO_STATE[spriteId] ?? "reposo";
   const sheet = MOTIONS[motionState(state)]?.file ?? "reposo";
   return motionAssetUrl(sheet);
 }
 
 function applyKortAvatar(view, spriteUrl) {
   if (!kortAvatarEl) return;
-  const canon = normalizeToCanonical(view.state, "windows");
+  const canon = view.runtimeMotion?.state?.state ?? normalizeToCanonical(view.state, "windows");
   if (typeof kortAvatarEl.setState === "function") {
     kortAvatarEl.setState(canon);
   } else {
@@ -105,7 +112,7 @@ function applyKortAvatar(view, spriteUrl) {
     view.visualIdentityStatus ?? view.avatar?.visualIdentityStatus ?? "PENDING_HUMAN_APPROVAL",
   );
   kortAvatarEl.setAttribute("appearance", String(view.appearanceProgress ?? 1));
-  const reduced = Boolean(view.config?.reducedMotion);
+  const reduced = projectMotion(view, Boolean(window.kortDesktop)).reduced;
   kortAvatarEl.setAttribute("reduced-motion", reduced ? "true" : "false");
   if (spriteUrl) {
     kortAvatarEl.setAttribute("sprite-src", spriteUrl);
@@ -149,9 +156,31 @@ function applyAvatarVisual(view) {
 
 export function applyView(view) {
   if (!view || !appEl) return;
-  const label = view.uiStateLabel ?? view.state;
-  if (stateLabel) stateLabel.textContent = label;
-  appEl.className = `app state-${view.state}`;
+  const seq = view.runtimeMotion?.sequence;
+  if (Number.isInteger(seq)) {
+    if (seq < lastMotionSequence) return;
+    lastMotionSequence = seq;
+  }
+  const live = Boolean(window.kortDesktop);
+  const visual = projectMotion(view, live);
+  const lang = (view.config?.language ?? "es").split("-")[0];
+  const names = {
+    es: ["En casa", "Necesito tu atención", "Aquí estoy", "Te escucho", "Estoy pensando", "Hablemos", "Ya lo tengo", "Estoy trabajando", "Vuelvo a casa", "En silencio", "Conectando…", "Sin conexión"],
+    en: ["At home", "Your attention", "Here I am", "Listening", "Thinking", "Let's talk", "Ready", "Working", "Going home", "Silent", "Connecting…", "Offline"],
+    fr: ["À la maison", "Votre attention", "Me voici", "Je vous écoute", "Je réfléchis", "Parlons", "C'est prêt", "Je travaille", "Je rentre", "Silence", "Connexion…", "Hors ligne"],
+    nl: ["Thuis", "Je aandacht", "Hier ben ik", "Ik luister", "Ik denk na", "Laten we praten", "Klaar", "Ik werk", "Naar huis", "Stil", "Verbinden…", "Offline"],
+  };
+  const ids = ["reposo", "atencion", "salida_casa", "escucha", "pensamiento", "conversacion", "revelacion", "ejecucion", "regreso", "silencio"];
+  const labelsForMotion = names[lang] ?? names.es;
+  const label = !live ? (view.uiStateLabel ?? view.state)
+    : visual.connected ? labelsForMotion[ids.indexOf(visual.state)] ?? labelsForMotion[10]
+      : labelsForMotion[view.runtimeMotion?.connection === "disconnected" ? 11 : 10];
+  if (stateLabel && stateLabel.textContent !== label) stateLabel.textContent = label;
+  const presence = !live ? "compact" : (view.presence === "compact" ? "compact" : "silent");
+  appEl.className = `app state-${visual.state ?? "connecting"} presence-${presence}`;
+  appEl.dataset.presence = presence;
+  appEl.classList.toggle("kort-motion-static", visual.reduced || !visual.connected);
+  appEl.classList.toggle("kort-offline", live && !visual.connected);
   appEl.style.setProperty("--appearance", String(view.appearanceProgress ?? 1));
   if (alertChip) alertChip.className = `alert-chip ${view.alertLevel}`;
   const off = view.windowLayout?.layoutOffset ?? { x: 0, y: 0 };
@@ -337,6 +366,11 @@ export function bindDesktopShell() {
   appEl = document.getElementById("app");
   pttEl = document.getElementById("ptt");
   silentEl = document.getElementById("silent-toggle");
+  attachDocEl = document.getElementById("attach-doc");
+  stopKortEl = document.getElementById("stop-kort");
+  expandSpaceEl = document.getElementById("expand-space");
+  closePresenceEl = document.getElementById("close-presence");
+  hiddenFileEl = document.getElementById("attach-file");
   if (!appEl) return false;
   shellBound = true;
 
@@ -367,6 +401,7 @@ export function bindDesktopShell() {
 
   avatarEl.addEventListener("pointerdown", (e) => {
     dragging = true;
+    dragDistance = 0;
     avatarEl.classList.add("is-dragging");
     lastX = e.screenX;
     lastY = e.screenY;
@@ -379,6 +414,7 @@ export function bindDesktopShell() {
     if (!dragging) return;
     const dx = e.screenX - lastX;
     const dy = e.screenY - lastY;
+    dragDistance += Math.hypot(dx, dy);
     lastX = e.screenX;
     lastY = e.screenY;
     window.kortDesktop?.dragDelta(dx, dy);
@@ -389,13 +425,14 @@ export function bindDesktopShell() {
     avatarEl.classList.remove("is-dragging");
     avatarEl.releasePointerCapture(e.pointerId);
     window.kortDesktop?.dragEnd();
+    if (dragDistance < 5) window.kortDesktop?.activatePresence?.();
   });
 
   avatarEl.addEventListener("dblclick", () => {
     window.kortDesktop?.returnHome();
   });
 
-  for (const el of [formEl, inputEl, bubbleEl, bubbleExpandEl, missionApproveEl, missionCancelEl, alertChip, pttEl, silentEl, avatarEl].filter(Boolean)) {
+  for (const el of [formEl, inputEl, bubbleEl, bubbleExpandEl, missionApproveEl, missionCancelEl, alertChip, pttEl, silentEl, avatarEl, attachDocEl, stopKortEl, expandSpaceEl, closePresenceEl].filter(Boolean)) {
     el.addEventListener("pointerenter", markInteractiveSurface);
     el.addEventListener("pointerdown", markInteractiveSurface);
     el.addEventListener("pointermove", markInteractiveSurface);
@@ -478,6 +515,33 @@ export function bindDesktopShell() {
   silentEl?.addEventListener("click", async () => {
     const pressed = silentEl.getAttribute("aria-pressed") === "true";
     await window.kortDesktop?.setSilentMode(!pressed);
+  });
+
+  closePresenceEl?.addEventListener("click", () => {
+    window.kortDesktop?.deactivatePresence?.();
+  });
+
+  expandSpaceEl?.addEventListener("click", () => {
+    window.kortDesktop?.openExpandedSpace?.();
+  });
+
+  stopKortEl?.addEventListener("click", () => {
+    window.kortDesktop?.guideStop?.();
+  });
+
+  attachDocEl?.addEventListener("click", () => {
+    hiddenFileEl?.click();
+  });
+
+  hiddenFileEl?.addEventListener("change", async () => {
+    const file = hiddenFileEl.files?.[0];
+    if (!file) return;
+    await window.kortDesktop?.receiveDocument({
+      name: file.name,
+      sizeBytes: file.size,
+      mime: file.type || "application/octet-stream",
+    });
+    hiddenFileEl.value = "";
   });
 
   pttEl?.addEventListener("pointerdown", (e) => {

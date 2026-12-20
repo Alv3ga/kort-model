@@ -1,0 +1,10 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("kortExpanded", {
+  getSnapshot: () => ipcRenderer.invoke("kort:expandedSnapshot"),
+  searchDocuments: (consulta) => ipcRenderer.invoke("kort:searchDocuments", consulta),
+  sendMessage: (text) => ipcRenderer.invoke("kort:sendMessage", text),
+  setPresenceMode: (mode) => ipcRenderer.invoke("kort:setPresenceMode", mode),
+  setLanguage: (code) => ipcRenderer.invoke("kort:setLanguage", code),
+  close: () => ipcRenderer.invoke("kort:closeExpandedSpace"),
+});

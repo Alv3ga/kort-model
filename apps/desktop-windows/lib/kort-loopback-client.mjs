@@ -92,6 +92,29 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       const { ok, status, body } = await request("/estado-kort", { method: "GET" });
       return { ok, status, body };
     },
+    async exportMemory() {
+      const { ok, status, body } = await request("/memoria", { method: "GET" });
+      return { ok, status, body };
+    },
+    async recentSession() {
+      const { ok, status, body } = await request("/sesion", { method: "GET" });
+      return { ok, status, body };
+    },
+    async searchDocuments(consulta) {
+      const { ok, status, body } = await request("/documentos/buscar", {
+        method: "POST",
+        body: JSON.stringify({ consulta }),
+      });
+      return { ok, status, body };
+    },
+    async directorStatus() {
+      const { ok, status, body } = await request("/director/estado", { method: "GET" });
+      return { ok, status, body };
+    },
+    async listCapabilities() {
+      const { ok, status, body } = await request("/capacidades", { method: "GET" });
+      return { ok, status, body };
+    },
     async cancelMission(missionId = null) {
       const { ok, status, body } = await request("/misiones/cancelar", {
         method: "POST",

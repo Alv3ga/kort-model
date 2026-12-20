@@ -318,10 +318,20 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           const language = resolveLanguage(options.language ?? options.idioma ?? "es");
           const locale = resolveLocale(options.locale, language);
           const finances = await financeTextFor(language);
-          await kortRuntime.runAction("conversar", {
-            sourceEvent: "http_conversar_start",
-            sourceEventDone: "http_conversar_think"
-          });
+          const stoppedNow = () => {
+            const snap = kortRuntime.snapshot();
+            return snap.state === "silencio" && snap.canInterrupt === false;
+          };
+          if (!stoppedNow()) {
+            try {
+              await kortRuntime.runAction("conversar", {
+                sourceEvent: "http_conversar_start",
+                sourceEventDone: "http_conversar_think"
+              });
+            } catch (error) {
+              if (error?.code !== "STOP_ACTIVE") throw error;
+            }
+          }
           const result = await reply({
             text,
             memory,
@@ -339,10 +349,15 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             privacyCoordinator,
             seal
           });
-          if (result.failed) {
-            await kortRuntime.runAction("error", { message: result.text ?? "turno_fallido" });
-          } else {
-            await kortRuntime.runAction("revelacion", { sourceEvent: "http_conversar" });
+          if (stoppedNow()) return result;
+          try {
+            if (result.failed) {
+              await kortRuntime.runAction("error", { message: result.text ?? "turno_fallido" });
+            } else {
+              await kortRuntime.runAction("revelacion", { sourceEvent: "http_conversar" });
+            }
+          } catch (error) {
+            if (error?.code !== "STOP_ACTIVE") throw error;
           }
           return result;
         }

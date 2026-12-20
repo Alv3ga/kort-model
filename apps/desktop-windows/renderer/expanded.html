@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' kort-asset: data:" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kort — espacio ampliado</title>
+    <link rel="stylesheet" href="expanded.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="companion">
+        <img id="companion-art" src="../assets/kort-original/motion/reposo.png" alt="Kort" />
+        <p id="companion-state">Kort</p>
+        <p class="pending">PENDING_HUMAN_APPROVAL</p>
+      </aside>
+      <main>
+        <header>
+          <h1>Espacio de Kort</h1>
+          <button type="button" id="close-expanded">Cerrar</button>
+        </header>
+        <nav id="tabs">
+          <button type="button" data-tab="conversacion" class="active">Conversación</button>
+          <button type="button" data-tab="memoria">Historial / memoria</button>
+          <button type="button" data-tab="documentos">Documentos</button>
+          <button type="button" data-tab="kortia">Kortia</button>
+          <button type="button" data-tab="founder">Founder</button>
+          <button type="button" data-tab="config">Configuración</button>
+        </nav>
+        <section id="panel"></section>
+      </main>
+    </div>
+    <script type="module" src="expanded.js"></script>
+  </body>
+</html>

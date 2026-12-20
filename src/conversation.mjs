@@ -125,7 +125,99 @@ function memoryDir(memory) {
   return memory?.file ? path.dirname(memory.file) : null;
 }
 
+let conversarColdStart = true;
+
+function nowMs() {
+  return Number(process.hrtime.bigint()) / 1e6;
+}
+
+function roundMs(value) {
+  return Math.max(0, Math.round(value * 100) / 100);
+}
+
+function wrapTimed(target, metrics, bucket, names) {
+  if (!target) return target;
+  const wrapped = Object.create(target);
+  for (const name of names) {
+    const original = target[name];
+    if (typeof original !== "function") continue;
+    wrapped[name] = (...args) => {
+      const started = nowMs();
+      const finish = () => {
+        metrics[bucket] += nowMs() - started;
+      };
+      try {
+        const result = original.apply(target, args);
+        if (result && typeof result.then === "function") {
+          return result.then((value) => {
+            finish();
+            return value;
+          }, (error) => {
+            finish();
+            throw error;
+          });
+        }
+        finish();
+        return result;
+      } catch (error) {
+        finish();
+        throw error;
+      }
+    };
+  }
+  return wrapped;
+}
+
 export async function reply(input) {
+  const coldStart = conversarColdStart;
+  conversarColdStart = false;
+  const started = nowMs();
+  const metrics = { memoryMs: 0, contextMs: 0, modelMs: 0 };
+  const timedInput = {
+    ...input,
+    memory: wrapTimed(input.memory, metrics, "memoryMs", [
+      "remember", "list", "exportAll", "forgetRef", "purgeDataRef", "correct",
+      "correctMatching", "relevant", "hiddenByIsolation"
+    ]),
+    session: wrapTimed(input.session, metrics, "contextMs", ["recent", "add"]),
+    loadFounder: typeof input.loadFounder === "function"
+      ? async (...args) => {
+        const t = nowMs();
+        try {
+          return await input.loadFounder(...args);
+        } finally {
+          metrics.contextMs += nowMs() - t;
+        }
+      }
+      : input.loadFounder,
+    dailyCapabilities: input.dailyCapabilities
+      ? wrapTimed(input.dailyCapabilities, metrics, "contextMs", ["searchDocuments"])
+      : input.dailyCapabilities,
+    chat: typeof input.chat === "function"
+      ? async (...args) => {
+        const t = nowMs();
+        try {
+          return await input.chat(...args);
+        } finally {
+          metrics.modelMs += nowMs() - t;
+        }
+      }
+      : input.chat
+  };
+  const result = await replyTurn(timedInput);
+  return {
+    ...result,
+    latency: {
+      coldStart,
+      memoryMs: roundMs(metrics.memoryMs),
+      contextMs: roundMs(metrics.contextMs),
+      modelMs: roundMs(metrics.modelMs),
+      totalMs: roundMs(nowMs() - started)
+    }
+  };
+}
+
+async function replyTurn(input) {
   const intent = interpret(input.text ?? "");
   const session = input.session;
   const lang = input.language ?? "es";

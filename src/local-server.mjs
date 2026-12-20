@@ -14,7 +14,8 @@ export function presentTurn(result) {
     ...(result.gmail ? { gmail: result.gmail } : {}),
     ...(result.calendar ? { calendar: result.calendar } : {}),
     ...(result.rag ? { rag: result.rag } : {}),
-    ...(result.jobs ? { trabajos: result.jobs } : {})
+    ...(result.jobs ? { trabajos: result.jobs } : {}),
+    ...(result.latency ? { latencia: result.latency } : {})
   };
 }
 
@@ -54,15 +55,25 @@ async function readBody(request, limit) {
   }
 }
 
-export function startConversationServer({ host = "127.0.0.1", port = 8794, credential, handle }) {
+export function startConversationServer({
+  host = "127.0.0.1",
+  port = 8794,
+  credential,
+  handle,
+  heartbeatIntervalMs = 15_000
+} = {}) {
   if (host !== "127.0.0.1") throw new Error("El servidor de conversación solo escucha en 127.0.0.1");
   if (!/^[a-f0-9]{64}$/.test(credential ?? "")) throw new Error("Falta la credencial local");
   let chain = Promise.resolve();
+  let conversarCount = 0;
   const exclusive = (work) => {
     const run = chain.then(work, work);
     chain = run.then(() => {}, () => {});
     return run;
   };
+  const heartbeatMs = Number.isFinite(heartbeatIntervalMs) && heartbeatIntervalMs > 0
+    ? heartbeatIntervalMs
+    : 15_000;
   const server = http.createServer(async (request, response) => {
     const send = (status, body) => {
       const data = Buffer.from(JSON.stringify(body));
@@ -101,7 +112,13 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           return send(400, denied("Falta la accion."));
         }
         try {
-          return send(200, await exclusive(() => handle.applyKortAction(payload)));
+          const accion = payload.accion.trim();
+          const run = () => handle.applyKortAction(payload);
+          // STOP/silencio no esperan detrás de /conversar ni de otras acciones en cola.
+          const result = (accion === "stop" || accion === "silencio")
+            ? await run()
+            : await exclusive(run);
+          return send(200, result);
         } catch (error) {
           const status = error.status || 400;
           return send(status, {
@@ -118,16 +135,45 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           connection: "keep-alive",
           "x-content-type-options": "nosniff"
         });
+        let closed = false;
+        let heartbeat = null;
+        let unsubscribe = () => {};
+        const writeRaw = (chunk) => {
+          if (closed || response.writableEnded) return;
+          try {
+            response.write(chunk);
+          } catch {
+            cleanup();
+          }
+        };
         const writeEvent = (event) => {
-          response.write(`event: estado\ndata: ${JSON.stringify(event)}\n\n`);
+          const payload = {
+            ...event,
+            emittedAt: new Date().toISOString()
+          };
+          writeRaw(`event: estado\ndata: ${JSON.stringify(payload)}\n\n`);
+        };
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
+          if (heartbeat) {
+            clearInterval(heartbeat);
+            heartbeat = null;
+          }
+          if (typeof unsubscribe === "function") unsubscribe();
         };
         if (handle.getKortState) {
           writeEvent(await handle.getKortState());
         }
-        const unsubscribe = handle.subscribeKortState(writeEvent);
-        request.on("close", () => {
-          if (typeof unsubscribe === "function") unsubscribe();
-        });
+        unsubscribe = handle.subscribeKortState(writeEvent);
+        heartbeat = setInterval(() => {
+          writeRaw(`: ping ${new Date().toISOString()}\n\n`);
+        }, heartbeatMs);
+        if (typeof heartbeat.unref === "function") heartbeat.unref();
+        request.on("close", cleanup);
+        request.on("error", cleanup);
+        response.on("close", cleanup);
+        response.on("error", cleanup);
         return;
       }
       if (request.method === "GET" && url.pathname === "/memoria") {
@@ -223,7 +269,19 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           locale: payload.locale,
           idioma: payload.idioma
         };
-        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto, turnOptions))));
+        const coldStart = conversarCount === 0;
+        conversarCount += 1;
+        const started = Date.now();
+        const result = await exclusive(() => handle.turn(payload.texto, turnOptions));
+        const totalMs = Date.now() - started;
+        const latency = {
+          coldStart: result?.latency?.coldStart ?? coldStart,
+          memoryMs: Number(result?.latency?.memoryMs ?? 0),
+          contextMs: Number(result?.latency?.contextMs ?? 0),
+          modelMs: Number(result?.latency?.modelMs ?? 0),
+          totalMs: Number(result?.latency?.totalMs ?? totalMs)
+        };
+        return send(200, presentTurn({ ...result, latency }));
       }
       return send(404, denied("Ruta no disponible."));
     } catch (error) {

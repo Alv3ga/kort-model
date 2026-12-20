@@ -120,6 +120,20 @@ export function createKortRuntimeActions(options = {}) {
     }
   }
 
+  function stopIsLatched() {
+    const snap = machine.snapshot();
+    return snap.state === "silencio" && snap.canInterrupt === false;
+  }
+
+  function assertActionAllowedAfterStop(name) {
+    if (!stopIsLatched()) return;
+    if (name === "stop" || name === "silencio" || name === "recuperacion" || name === "voz_ptt") return;
+    const error = new Error("STOP activo: la acción tardía no reanima a Kort");
+    error.status = 409;
+    error.code = "STOP_ACTIVE";
+    throw error;
+  }
+
   async function runAction(accion, payload = {}) {
     const name = String(accion ?? "").trim();
     if (!RUNTIME_STATE_ACTIONS.includes(name)) {
@@ -127,6 +141,7 @@ export function createKortRuntimeActions(options = {}) {
       error.status = 400;
       throw error;
     }
+    assertActionAllowedAfterStop(name);
 
     switch (name) {
       case "salida_casa": {

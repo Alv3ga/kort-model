@@ -195,6 +195,7 @@ function motionPolicy({ reducedMotion = false, noMolestar = false } = {}) {
 
 export function createKortStateMachine(options = {}) {
   const now = options.now ?? (() => new Date().toISOString());
+  let seq = 1;
   let current = {
     state: "reposo",
     sourceEvent: "boot",
@@ -202,7 +203,8 @@ export function createKortStateMachine(options = {}) {
     realSignal: true,
     priority: "reposo",
     reason: "arranque_local",
-    canInterrupt: true
+    canInterrupt: true,
+    seq
   };
   assertIronRule(current);
   const listeners = new Set();
@@ -213,6 +215,7 @@ export function createKortStateMachine(options = {}) {
   function snapshot() {
     return {
       ...current,
+      seq,
       reducedMotion,
       noMolestar,
       motion: motionPolicy({ reducedMotion, noMolestar }),
@@ -268,6 +271,7 @@ export function createKortStateMachine(options = {}) {
       throw new Error("El estado actual no admite interrupción");
     }
 
+    seq += 1;
     const event = {
       state: nextState,
       previous: current.state,
@@ -279,7 +283,8 @@ export function createKortStateMachine(options = {}) {
       canInterrupt: signal.canInterrupt ?? nextPriority !== "STOP",
       reducedMotion,
       noMolestar,
-      motion: motionPolicy({ reducedMotion, noMolestar })
+      motion: motionPolicy({ reducedMotion, noMolestar }),
+      seq
     };
     assertIronRule(event);
     current = event;
