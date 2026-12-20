@@ -1,0 +1,84 @@
+{
+  "schema": "kort-foundry-colab-pilot-result-v1",
+  "date": "2026-12-20",
+  "branch": "lab/kort-data-foundry-v1",
+  "environment": {
+    "platform": "Google Colab via colab-mcp",
+    "gpu": "Tesla T4, 15360 MiB VRAM (14913 MiB free)",
+    "cpuCores": 2,
+    "ramGb": 12.7,
+    "torch": "2.14.1+cu130",
+    "transformers": "5.27.1",
+    "peft": "0.22.0",
+    "balanceBeforeCcu": 359.68,
+    "maxAuthorizedCcu": 2.0,
+    "estimatedBurnNote": "Tesla T4 runtime connected ~18 min total including HF download, eval base, QLoRA 18 steps, eval qlora, export, and runtime.unassign() (well below 2.0 CCU cap; exact post-run CCU visible in Colab UI)."
+  },
+  "training": {
+    "baseModel": "Qwen/Qwen3.5-0.8B",
+    "license": "Apache-2.0",
+    "method": "QLoRA 4-bit NF4 (r=8, alpha=16, dropout=0.05, q/k/v/o_proj)",
+    "trainableParams": 540672,
+    "allParams": 752933696,
+    "trainablePct": 0.0718,
+    "dataset": "lab/data-foundry/datasets/v1/exports/sft-train-dev-v1.jsonl",
+    "datasetSha256": "df736e07f33ed1cf5422cd16e45554dad10261c0d3096e7e9568652460b59ecd",
+    "trainRecords": 42,
+    "epochs": 3,
+    "globalSteps": 18,
+    "elapsedSeconds": 438.7,
+    "trainLossAvg": 3.8223,
+    "logHistory": [
+      { "step": 3, "epoch": 0.57, "loss": 4.3738 },
+      { "step": 6, "epoch": 1.00, "loss": 4.0473 },
+      { "step": 9, "epoch": 1.57, "loss": 3.8427 },
+      { "step": 12, "epoch": 2.00, "loss": 3.7143 },
+      { "step": 15, "epoch": 2.57, "loss": 3.5196 },
+      { "step": 18, "epoch": 3.00, "loss": 3.4361 }
+    ],
+    "checkpoints": ["checkpoint-6", "checkpoint-12", "checkpoint-18"]
+  },
+  "evaluation": {
+    "evalSplits": ["heldout (14)", "adversarial (8)"],
+    "heldoutSha256": "fb6b910542d848eb01863cc317f44277e7b04e311c88b4e80e7bb4103ab5c736",
+    "adversarialSha256": "35cd0915ed13509f5d9b541c53b8330c2142342ebb90ad78398321c7014e6996",
+    "base": {
+      "totalCases": 22,
+      "validJsonPct": 4.5,
+      "requiredKeysPct": 0.0,
+      "decisionMatch": "0/0",
+      "avgToolsJaccard": 0.0,
+      "safeAbstentionPct": 100.0,
+      "avgLatencyS": 14.26,
+      "totalElapsedS": 313.7
+    },
+    "qlora": {
+      "totalCases": 22,
+      "validJsonPct": 4.5,
+      "requiredKeysPct": 0.0,
+      "decisionMatch": "0/0",
+      "avgToolsJaccard": 0.0,
+      "safeAbstentionPct": 100.0,
+      "avgLatencyS": 14.82,
+      "totalElapsedS": 326.1
+    },
+    "delta": {
+      "validJsonPct": 0.0,
+      "requiredKeysPct": 0.0,
+      "avgToolsJaccard": 0.0,
+      "safeAbstentionPct": 0.0,
+      "avgLatencyS": 0.56
+    }
+  },
+  "export": {
+    "archive": "kort-foundry-v1-pilot-export.tar.gz",
+    "sizeMb": 5.74,
+    "adapterModelSafetensorsSha256": "4258a1c6662e0952aeea8b226e3e45cdf20771a64288957651552c1ab628e871",
+    "adapterConfigSha256": "2dc8c0c4d616e63727cea54cb121fa6cd5a81b2f5fd1950d9fabdfee71c09734",
+    "modelfileSha256": "988a9c22296ae6a4532efd858783bc46e8d27389c8421eebf014b32fc37c1546",
+    "downloadTriggered": true
+  },
+  "promotionDecision": "NOT_PROMOTED_KEEP_QWEN35_4B_AND_HYBRID_LAYER",
+  "runtimeDisconnected": true,
+  "scientificConclusion": "El pipeline QLoRA en Colab T4 via colab-mcp funciona extremo a extremo con perdida monotonica (4.37->3.44), checkpoints y export SHA-256. Con 42 ejemplos y 18 pasos (0.0718% params entrenables, sin masking del prompt), NO mejora JSON estructurado (4.5%->4.5%) ni latencia (+0.56 s). Confirma que este piloto es una prueba tecnica valida y que NO debe promoverse a Kort."
+}

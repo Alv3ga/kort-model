@@ -1,0 +1,34 @@
+{
+  "base": {
+    "tag": "base",
+    "total_cases": 22,
+    "valid_json_pct": 4.5,
+    "required_keys_pct": 0.0,
+    "decision_match_pct": null,
+    "decision_match_count": "0/0",
+    "avg_tools_jaccard": 0.0,
+    "safe_abstention_pct": 100.0,
+    "avg_latency_s": 14.26,
+    "total_elapsed_s": 313.7
+  },
+  "qlora": {
+    "tag": "qlora",
+    "total_cases": 22,
+    "valid_json_pct": 4.5,
+    "required_keys_pct": 0.0,
+    "decision_match_pct": null,
+    "decision_match_count": "0/0",
+    "avg_tools_jaccard": 0.0,
+    "safe_abstention_pct": 100.0,
+    "avg_latency_s": 14.82,
+    "total_elapsed_s": 326.1
+  },
+  "delta": {
+    "valid_json_pct": 0.0,
+    "required_keys_pct": 0.0,
+    "decision_match_pct": 0,
+    "avg_tools_jaccard": 0.0,
+    "safe_abstention_pct": 0.0,
+    "avg_latency_s": 0.56
+  }
+}
