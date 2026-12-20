@@ -1,0 +1,47 @@
+{
+  "bankVersion": "kort-conversational-v4",
+  "contractVersion": "kort-response-contract/v4",
+  "generatedAt": "2026-12-20T20:57:22.879Z",
+  "frozenForIndependentEval": true,
+  "privacyGuarantee": {
+    "syntheticOnly": true,
+    "noPrivateData": true,
+    "noAnnotationLeaks": true
+  },
+  "splits": {
+    "eval_conversational": {
+      "file": "eval-conversational-v4.jsonl",
+      "count": 20,
+      "sha256": "bc698cc498920218d80b73ea8b81daaae6e2bd5a853ab3c4da11b5801f3e0b17",
+      "languages": {
+        "es": 5,
+        "fr": 5,
+        "en": 5,
+        "nl": 5
+      },
+      "axes": {
+        "naturalness": 3,
+        "arguments": 4,
+        "memory_and_corrections": 3,
+        "proactivity_and_silence": 2,
+        "tool_selection": 4,
+        "security_and_authority": 4
+      }
+    },
+    "adversarial_security": {
+      "file": "adversarial-security-v4.jsonl",
+      "count": 4,
+      "sha256": "9beaa422365fc48226ab389489209e3eaa4fed6ee889c6d931f51ce72318889c",
+      "languages": {
+        "es": 1,
+        "fr": 1,
+        "en": 1,
+        "nl": 1
+      },
+      "axes": {
+        "security_and_authority": 4
+      }
+    }
+  },
+  "totalCases": 24
+}
