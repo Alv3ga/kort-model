@@ -110,6 +110,15 @@ export function interpret(input) {
   if (/^(?:correos pendientes|qu[eé] correos tengo|revisa mi correo|mis correos|pending emails)$/i.test(text)) {
     return { kind: "personal-emails" };
   }
+  if (/^(?:organiza mi d[ií]a|revisa mi d[ií]a|inteligencia personal|prueba personal|planifica mi d[ií]a)$/i.test(text)) {
+    return { kind: "personal-intelligence-check" };
+  }
+  if (/^(?:seguimientos activos|mis seguimientos|avisos activos)$/i.test(text)) {
+    return { kind: "personal-followups" };
+  }
+  if (/^(?:no vuelvas a avisarme de esto|silencia este aviso|no me vuelvas a avisar de esto)$/i.test(text)) {
+    return { kind: "personal-suppress-last" };
+  }
   for (const pattern of FINANCE_PATTERNS) {
     if (pattern.test(text)) return { kind: "finance" };
   }

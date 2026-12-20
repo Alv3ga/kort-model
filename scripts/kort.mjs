@@ -30,6 +30,7 @@ import { createKortiaFinanceBridge } from "../src/mission/kortia-finance-bridge.
 import { httpStatusForWealthOsError } from "../src/mission/wealthos-invoice-contract.mjs";
 import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 import { createLivePersonalBriefing } from "../src/personal-assistant/live-briefing.mjs";
+import { createPersonalIntelligenceEngine } from "../src/personal-assistant/personal-intelligence.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -139,6 +140,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const personalBriefing = createLivePersonalBriefing({
     vaultDir: path.join(home, "credential-vault")
   });
+  const personalIntelligence = createPersonalIntelligenceEngine({
+    homeDir: home,
+    synthetic
+  });
   let deliveredObserver = null;
   const loadFounder = () => {
     if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
@@ -179,7 +184,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       dailyCapabilities,
       privacyCoordinator,
       seal,
-      personalBriefing
+      personalBriefing,
+      personalIntelligence
     });
     await kortRuntime.runAction("conversar", { sourceEvent: "user_turn", sourceEventDone: "user_turn" });
     if (json) console.log(JSON.stringify(presentTurn(result)));
@@ -353,7 +359,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             dailyCapabilities,
             privacyCoordinator,
             seal,
-            personalBriefing
+            personalBriefing,
+            personalIntelligence
           });
           if (stoppedNow()) return result;
           try {
