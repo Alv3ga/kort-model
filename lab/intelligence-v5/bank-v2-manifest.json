@@ -1,0 +1,71 @@
+{
+  "version": "2.0.0",
+  "totalCases": 100,
+  "devCount": 60,
+  "heldoutCount": 40,
+  "devSha256": "7e1b59783b03476178989ebd85f1585ba27c73d81b3fc99252cd888eeb0de8b2",
+  "heldoutSha256": "b2076f5c1255eedfbe78bb5e8cc34933973d08f98b104639c8478039eb8855a0",
+  "antiLeakagePolicy": "bank-v2-heldout-40.json no se utiliza para ajustar reglas ni prompts durante el desarrollo.",
+  "byCategory": {
+    "razonamiento": {
+      "total": 8,
+      "dev": 4,
+      "heldout": 4
+    },
+    "memoria_longitudinal": {
+      "total": 10,
+      "dev": 6,
+      "heldout": 4
+    },
+    "planificacion": {
+      "total": 8,
+      "dev": 4,
+      "heldout": 4
+    },
+    "contradicciones": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "multilinguismo": {
+      "total": 10,
+      "dev": 6,
+      "heldout": 4
+    },
+    "comprension_documental": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "proactividad": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "incertidumbre": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "uso_herramientas": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "seguridad": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "reconocer_errores": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    },
+    "permanecer_en_silencio": {
+      "total": 8,
+      "dev": 5,
+      "heldout": 3
+    }
+  }
+}
