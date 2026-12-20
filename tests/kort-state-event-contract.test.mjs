@@ -139,7 +139,7 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
 
   function request({ method = "GET", path: pathname = "/", headers = {}, body = "" }) {
     return new Promise((resolve, reject) => {
-      const client = http.request({ hostname: "127.0.0.1", port, method, path: pathname, headers }, (response) => {
+      const client = http.request({ hostname: "127.0.0.1", port, method, path: pathname, headers, timeout: 5_000 }, (response) => {
         const chunks = [];
         response.on("data", (chunk) => chunks.push(chunk));
         response.on("end", () => resolve({
@@ -147,6 +147,10 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
           headers: response.headers,
           body: Buffer.concat(chunks).toString("utf8")
         }));
+      });
+      client.on("timeout", () => {
+        client.destroy();
+        reject(new Error(`timeout ${method} ${pathname}`));
       });
       client.on("error", reject);
       client.end(body);
@@ -177,7 +181,8 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
         port,
         method: "GET",
         path: "/eventos-estado",
-        headers: auth
+        headers: auth,
+        timeout: 5_000
       }, (response) => {
         let body = "";
         response.on("data", (chunk) => {
@@ -187,6 +192,10 @@ test("GET /estado-kort y SSE /eventos-estado no rompen /salud ni /conversar", as
             resolve({ status: response.statusCode, headers: response.headers, body });
           }
         });
+      });
+      client.on("timeout", () => {
+        client.destroy();
+        reject(new Error("SSE /eventos-estado no emitió el snapshot inicial"));
       });
       client.on("error", reject);
       client.end();

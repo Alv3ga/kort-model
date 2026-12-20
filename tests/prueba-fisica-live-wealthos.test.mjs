@@ -25,7 +25,20 @@ test("--require-live-wealthos no cae a stub cuando WealthOs no está vivo", asyn
   child.stdout.on("data", (chunk) => {
     stdout += chunk.toString("utf8");
   });
-  const code = await new Promise((resolve) => child.on("close", resolve));
+  const code = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("prueba física live no terminó"));
+    }, 10_000);
+    child.on("close", (status) => {
+      clearTimeout(timer);
+      resolve(status);
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
   assert.notEqual(code, 0);
   assert.match(`${stderr}\n${stdout}`, /4319|fail-closed|WEALTHOS_LIVE_REQUIRED/);
   assert.doesNotMatch(stdout, /"usedStub": true/);

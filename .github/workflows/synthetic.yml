@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
+      - run: node --test --test-timeout=60000 tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - run: node --test tests/kort-v2-*.test.mjs
       - run: node --test tests/kort-v2-1-*.test.mjs tests/personal-assistant/google-http-readonly.test.mjs
       - run: node --test tests/kort-consolidacion-candidata.test.mjs
@@ -49,7 +49,7 @@ jobs:
           node-version: '20'
       - name: Suite Node en Windows
         shell: bash
-        run: node --test tests/*.test.mjs tests/personal-assistant/*.test.mjs
+        run: node --test --test-timeout=60000 tests/*.test.mjs tests/personal-assistant/*.test.mjs
       - name: Capacidades diarias consolidadas
         shell: bash
         run: node --test tests/kort-consolidacion-candidata.test.mjs

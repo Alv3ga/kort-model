@@ -97,6 +97,7 @@ test("STOP y doble Escape limpian overlay en menos de 100 ms", () => {
   const shortcut = stop.noteShortcut("Ctrl+Alt+Escape");
   assert.equal(shortcut.withinBudget, true);
   assert.equal(overlay.getAnnotation(), null);
+  overlay.destroy();
 });
 
 test("acción UIA autorizada verifica postcondición y recibo; sin permiso deniega", async () => {
