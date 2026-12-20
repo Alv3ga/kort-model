@@ -315,6 +315,31 @@ export async function reply(input) {
       const res = await input.personalBriefing.getEmailBriefing();
       return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
     }
+    case "personal-intelligence-check": {
+      if (!input.personalIntelligence) {
+        return speak(
+          session,
+          input.text,
+          "El motor local de inteligencia personal (Gmail + Calendar + Meteorología + Memoria) no está inicializado en este contexto."
+        );
+      }
+      const res = await input.personalIntelligence.evaluateContext({ memoryStore: input.memory });
+      return speak(session, input.text, res.text, { personalIntelligence: res });
+    }
+    case "personal-followups": {
+      if (!input.personalIntelligence) {
+        return speak(session, input.text, "El registro local de seguimientos personales no está inicializado.");
+      }
+      const res = await input.personalIntelligence.listFollowUps();
+      return speak(session, input.text, res.text, { activeFollowUps: res.activeFollowUps });
+    }
+    case "personal-suppress-last": {
+      if (!input.personalIntelligence) {
+        return speak(session, input.text, "No hay un gestor de avisos personales activo en este contexto.");
+      }
+      const res = await input.personalIntelligence.suppressLastFollowUp();
+      return speak(session, input.text, res.text);
+    }
     case "mission-propose": {
       if (!input.missionRuntime) {
         return speak(

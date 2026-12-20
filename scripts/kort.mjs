@@ -22,6 +22,7 @@ import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
 import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
 import { createLivePersonalBriefing } from "../src/personal-assistant/live-briefing.mjs";
+import { createPersonalIntelligenceEngine } from "../src/personal-assistant/personal-intelligence.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -109,6 +110,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const personalBriefing = createLivePersonalBriefing({
     vaultDir: path.join(home, "credential-vault")
   });
+  const personalIntelligence = createPersonalIntelligenceEngine({
+    homeDir: home,
+    synthetic
+  });
   let deliveredObserver = null;
   const loadFounder = () => {
     if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
@@ -144,7 +149,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
       language,
       locale,
       missionRuntime,
-      personalBriefing
+      personalBriefing,
+      personalIntelligence
     });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
@@ -196,7 +202,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             language,
             locale,
             missionRuntime,
-            personalBriefing
+            personalBriefing,
+            personalIntelligence
           });
         }
       }
