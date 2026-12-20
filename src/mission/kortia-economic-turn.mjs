@@ -4,12 +4,19 @@
  */
 import { createWealthOsFinanceClient } from "./wealthos-finance-client.mjs";
 import {
+  INSUFFICIENT_BRIDGE_CAPABILITY,
+  KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2,
   KORTIA_DOCUMENT_QUARANTINED,
   KORTIA_INSUFFICIENT_DATA,
   KORTIA_NO_GO,
   KORTIA_OPERATION_CANCELLED,
   KORTIA_UNAVAILABLE_FAIL_CLOSED
 } from "./wealthos-invoice-contract.mjs";
+
+export {
+  INSUFFICIENT_BRIDGE_CAPABILITY,
+  KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2
+};
 
 const ROUTES = [
   {
@@ -26,8 +33,7 @@ const ROUTES = [
   },
   {
     id: "position",
-    pattern:
-      /\b(patrimonio|liquidez|dinero.*disponible|posici[oó]n actual|net worth|viviendas?|inmuebles?|rentabilidad.*(vivienda|inmueble|alquiler))\b/i
+    pattern: /\b(patrimonio|liquidez|dinero.*disponible|posici[oó]n actual|net worth)\b/i
   },
   {
     id: "scenario",
@@ -37,12 +43,54 @@ const ROUTES = [
   { id: "tax", pattern: /\b(irpf|iva|reta|impuestos?|declaraci[oó]n de la renta|estimaci[oó]n fiscal|factura)\b/i }
 ];
 
+const UNSUPPORTED_CAPABILITIES = [
+  {
+    id: "real_estate_yield",
+    pattern:
+      /rentabilidad.{0,64}(viviendas?|inmuebles?|alquiler(?:es)?|inmobiliari[oa]s?)|(viviendas?|inmuebles?).{0,64}rentabilidad/i,
+    missing:
+      "No hay endpoint V2 de rentabilidad inmobiliaria, alquiler o hipoteca dedicada. position-current solo expone patrimonio y liquidez.",
+    availableQueries: ["patrimonio", "flujo mensual"]
+  },
+  {
+    id: "multi_month_history",
+    pattern:
+      /compar(?:a|ar|ativa).{0,48}(mes|meses|hist[oó]ric)|(?:últimos|ultimos)\s+\d+\s+meses|evoluci[oó]n.{0,48}(varios meses|multi[- ]?mes|hist[oó]rica)|hist[oó]rico.{0,32}(mensual|meses)/i,
+    missing:
+      "No hay endpoint V2 de comparativa histórica multi-mes. cashflow-monthly solo calcula un periodo YYYY-MM.",
+    availableQueries: ["flujo mensual", "patrimonio"]
+  }
+];
+
+export function detectUnsupportedKortiaCapability(text) {
+  const value = String(text ?? "");
+  for (const capability of UNSUPPORTED_CAPABILITIES) {
+    if (capability.pattern.test(value)) return capability;
+  }
+  return null;
+}
+
 export function classifyKortiaEconomicQuery(text) {
   const value = String(text ?? "");
+  if (detectUnsupportedKortiaCapability(value)) return "capability_gap";
   for (const route of ROUTES) {
     if (route.pattern.test(value)) return route.id;
   }
   return null;
+}
+
+function capabilityGapOutcome(capability) {
+  const available = capability.availableQueries.join(" o ");
+  return {
+    failed: true,
+    code: KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2,
+    limitation: INSUFFICIENT_BRIDGE_CAPABILITY,
+    missingCapability: capability.id,
+    availableQueries: capability.availableQueries,
+    text:
+      `${KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2} / ${INSUFFICIENT_BRIDGE_CAPABILITY}: ${capability.missing} ` +
+      `Hoy sí puedes consultar ${available}. No invento cifras ni rentabilidades.`
+  };
 }
 
 function extractJson(text) {
@@ -121,17 +169,229 @@ function figureLines(route, result) {
   }
 }
 
-function exactFigures(route, result) {
-  return figureLines(route, result)
-    .map((line) => line.split("=")[1])
-    .filter((value) => value && value !== "missing" && value !== "null" && value !== "undefined");
-}
-
 export function formatKortiaStructuredExplanation(route, result) {
   return [
     "Kortia calculó este resultado en el motor determinista. Kort no recalcula las cifras.",
     ...figureLines(route, result)
   ].join("\n");
+}
+
+const LOCALE_FORMATS = {
+  "es-ES": { decimal: ",", group: ".", currencies: ["EUR", "€"] },
+  es: { decimal: ",", group: ".", currencies: ["EUR", "€"] },
+  "en-US": { decimal: ".", group: ",", currencies: ["USD", "$"] },
+  "en-GB": { decimal: ".", group: ",", currencies: ["GBP", "£"] },
+  "fr-FR": { decimal: ",", group: " ", currencies: ["EUR", "€"] },
+  "nl-NL": { decimal: ",", group: ".", currencies: ["EUR", "€"] }
+};
+
+const FIGURE_SEMANTICS = {
+  netWorthEur: ["patrimonio", "net worth", "networth"],
+  availableLiquidityEur: ["liquidez", "disponible", "liquidity"],
+  "income.observed": ["ingreso", "ingresos", "income"],
+  "transfersExcluded.observed": ["transferencia", "transferencias", "transfers"],
+  "monthlyNetCashFlow.observed": ["flujo", "ahorro", "cashflow", "neto"],
+  resultado: ["resultado", "a devolver", "a ingresar"],
+  cuota_liquida_total: ["cuota", "cuota liquida", "cuota líquida"],
+  grossInvoicedEur: ["facturado", "bruto", "gross"],
+  netProfitBeforeTaxEur: ["beneficio", "neto antes", "profit"],
+  cashCollectedEur: ["cobrado", "caja", "collected"],
+  monthlyPayment: ["cuota mensual", "mensualidad", "monthly payment"],
+  extractedGrossAmountEur: ["importe", "total", "factura"]
+};
+
+export function resolveMoneyLocale(options = {}) {
+  if (options.locale && LOCALE_FORMATS[options.locale]) return options.locale;
+  if (options.language === "en") return "en-US";
+  if (options.language === "fr") return "fr-FR";
+  if (options.language === "nl") return "nl-NL";
+  return "es-ES";
+}
+
+function localeFormat(locale) {
+  return LOCALE_FORMATS[locale] ?? LOCALE_FORMATS["es-ES"];
+}
+
+function engineCanonicalDecimal(value) {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return null;
+    return String(value);
+  }
+  const text = String(value ?? "").trim();
+  if (!/^[+-]?\d+(?:\.\d+)?$/.test(text)) return null;
+  return text;
+}
+
+function stripMoneyNoise(raw) {
+  return String(raw ?? "")
+    .replace(/\u00a0|\u202f/g, " ")
+    .replace(/[€$£]/g, "")
+    .replace(/\b(EUR|USD|GBP)\b/gi, "")
+    .replace(/%/g, "")
+    .trim();
+}
+
+function detectTokenCurrency(raw) {
+  const text = String(raw ?? "");
+  if (/€|\bEUR\b/i.test(text)) return "EUR";
+  if (/\$|\bUSD\b/i.test(text)) return "USD";
+  if (/£|\bGBP\b/i.test(text)) return "GBP";
+  return null;
+}
+
+function groupingValid(integerPart, group) {
+  if (!integerPart.includes(group) && group !== " ") return /^\d+$/.test(integerPart.replace(/^[+-]/, ""));
+  const signless = integerPart.replace(/^[+-]/, "");
+  const parts = signless.split(group === " " ? /\s+/ : group);
+  if (parts.length === 1) return /^\d+$/.test(parts[0]);
+  if (!/^\d{1,3}$/.test(parts[0])) return false;
+  return parts.slice(1).every((part) => /^\d{3}$/.test(part));
+}
+
+function toCanonicalDecimal(sign, integerDigits, fractionDigits) {
+  const whole = integerDigits.replace(/^0+(?=\d)/, "") || "0";
+  const fraction = String(fractionDigits ?? "").replace(/0+$/, "");
+  const body = fraction ? `${whole}.${fraction}` : whole;
+  if (body === "0") return "0";
+  return sign < 0 ? `-${body}` : body;
+}
+
+export function parseLocaleAmount(raw, options = {}) {
+  const locale = resolveMoneyLocale(options);
+  const format = localeFormat(locale);
+  const original = String(raw ?? "").trim();
+  if (!original) return { ok: false, reason: "empty" };
+  const currency = detectTokenCurrency(original);
+  const negative = /^\(.*\)$/.test(original) || /^-/.test(stripMoneyNoise(original)) || /^−/.test(original);
+  let text = stripMoneyNoise(original).replace(/^\(|\)$/g, "").replace(/^[-−]/, "").trim();
+  if (!text) return { ok: false, reason: "empty" };
+
+  const hasDot = text.includes(".");
+  const hasComma = text.includes(",");
+  let integerPart = text;
+  let fractionPart = "";
+
+  if (hasDot && hasComma) {
+    const lastDot = text.lastIndexOf(".");
+    const lastComma = text.lastIndexOf(",");
+    const decimalSep = lastDot > lastComma ? "." : ",";
+    const groupSep = decimalSep === "." ? "," : ".";
+    const splitAt = text.lastIndexOf(decimalSep);
+    integerPart = text.slice(0, splitAt);
+    fractionPart = text.slice(splitAt + 1);
+    if (!/^\d+$/.test(fractionPart) || !groupingValid(integerPart, groupSep)) {
+      return { ok: false, reason: "invalid_mixed" };
+    }
+  } else if (hasDot || hasComma) {
+    const sep = hasDot ? "." : ",";
+    const pieces = text.split(sep);
+    if (pieces.some((piece) => piece === "" || !/^\d+$/.test(piece))) {
+      return { ok: false, reason: "invalid_separator" };
+    }
+    const engineCanonical = sep === "." && pieces.length === 2 && pieces[1].length !== 3;
+    const localeDecimal = sep === format.decimal;
+    const localeGroup = sep === format.group || (format.group === " " && false);
+    if (engineCanonical) {
+      integerPart = pieces[0];
+      fractionPart = pieces[1];
+    } else if (localeDecimal && pieces.length === 2) {
+      integerPart = pieces[0];
+      fractionPart = pieces[1];
+    } else if (localeGroup && groupingValid(text, sep)) {
+      integerPart = pieces.join("");
+      fractionPart = "";
+    } else if (sep === format.group && pieces.length === 2 && pieces[1].length !== 3) {
+      return { ok: false, reason: "ambiguous_or_invalid_group", ambiguous: true };
+    } else {
+      return { ok: false, reason: "ambiguous_locale", ambiguous: true };
+    }
+  } else if (!/^\d+$/.test(text)) {
+    return { ok: false, reason: "not_numeric" };
+  }
+
+  const integerDigits = integerPart.replace(/[.,\s]/g, "");
+  if (!/^\d+$/.test(integerDigits) || (fractionPart && !/^\d+$/.test(fractionPart))) {
+    return { ok: false, reason: "not_numeric" };
+  }
+  return {
+    ok: true,
+    canonical: toCanonicalDecimal(negative ? -1 : 1, integerDigits, fractionPart),
+    currency,
+    locale,
+    percent: /%/.test(original)
+  };
+}
+
+function canonicalEquals(left, right) {
+  const a = engineCanonicalDecimal(left);
+  const b = engineCanonicalDecimal(right);
+  if (!a || !b) return false;
+  const normalize = (value) => {
+    const negative = value.startsWith("-");
+    const unsigned = negative ? value.slice(1) : value;
+    const [whole, fraction = ""] = unsigned.split(".");
+    return toCanonicalDecimal(negative ? -1 : 1, whole, fraction);
+  };
+  return normalize(a) === normalize(b);
+}
+
+function extractAmountTokens(text) {
+  const source = String(text ?? "");
+  const pattern =
+    /[€$£]?\s*[+-−]?\d{1,3}(?:[.\s]\d{3})+(?:,\d+)?\s*(?:€|EUR|USD|GBP|%)?|[€$£]?\s*[+-−]?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*(?:€|EUR|USD|GBP|%)?|[€$£]?\s*[+-−]?\d+(?:[.,]\d+)?\s*(?:€|EUR|USD|GBP|%)?/gi;
+  return [...source.matchAll(pattern)].map((match) => ({
+    raw: match[0].trim(),
+    index: match.index ?? 0
+  }));
+}
+
+function figureEntries(route, result) {
+  return figureLines(route, result).map((line) => {
+    const eq = line.indexOf("=");
+    return { key: line.slice(0, eq), value: line.slice(eq + 1) };
+  });
+}
+
+function nearestAmountAfter(text, labelIndex, tokens) {
+  const after = tokens.filter((token) => token.index >= labelIndex);
+  return after[0] ?? null;
+}
+
+export function explanationPreservesKortiaFigures(explained, route, result, options = {}) {
+  const locale = resolveMoneyLocale(options);
+  const expectedCurrency = String(options.currency ?? "EUR").toUpperCase();
+  const text = String(explained ?? "");
+  const entries = figureEntries(route, result);
+  const tokens = extractAmountTokens(text);
+  const parsedTokens = tokens.map((token) => ({
+    ...token,
+    parsed: parseLocaleAmount(token.raw, { locale, currency: expectedCurrency })
+  }));
+
+  for (const entry of entries) {
+    if (!entry.value || entry.value === "missing" || entry.value === "null" || entry.value === "undefined") continue;
+    const canonical = engineCanonicalDecimal(entry.value);
+    if (!canonical) {
+      if (!text.includes(String(entry.value))) return false;
+      continue;
+    }
+    const matching = parsedTokens.filter((token) => token.parsed.ok && canonicalEquals(token.parsed.canonical, canonical));
+    if (matching.length === 0) return false;
+    if (matching.some((token) => token.parsed.currency && token.parsed.currency !== expectedCurrency)) return false;
+
+    const labels = FIGURE_SEMANTICS[entry.key] ?? [];
+    for (const label of labels) {
+      const labelIndex = text.toLowerCase().indexOf(label);
+      if (labelIndex < 0) continue;
+      const nearest = nearestAmountAfter(text, labelIndex, parsedTokens);
+      if (!nearest || !nearest.parsed.ok || !canonicalEquals(nearest.parsed.canonical, canonical)) return false;
+    }
+  }
+
+  for (const token of parsedTokens) {
+    if (!token.parsed.ok && token.parsed.ambiguous) return false;
+  }
+  return true;
 }
 
 function currentPeriod(now = new Date()) {
@@ -212,7 +472,8 @@ function resolveClient(input) {
 }
 
 export async function runKortiaEconomicTurn(input) {
-  const route = input.route ?? classifyKortiaEconomicQuery(input.text);
+  const gap = detectUnsupportedKortiaCapability(input.text);
+  const route = gap ? "capability_gap" : input.route ?? classifyKortiaEconomicQuery(input.text);
   if (!route) return null;
   const client = resolveClient(input);
   const requestOptions = { signal: input.signal ?? null };
@@ -229,6 +490,16 @@ export async function runKortiaEconomicTurn(input) {
       code: KORTIA_OPERATION_CANCELLED,
       text: "He detenido la consulta a Kortia por STOP. No hay cifras nuevas."
     };
+  }
+
+  if (route === "capability_gap") {
+    return capabilityGapOutcome(
+      gap ?? {
+        id: "unsupported",
+        missing: "La consulta pide una capacidad que el puente V2 no expone.",
+        availableQueries: ["patrimonio", "flujo mensual"]
+      }
+    );
   }
 
   try {
@@ -304,7 +575,6 @@ export async function runKortiaEconomicTurn(input) {
   if (input.signal) input.signal.removeEventListener("abort", onAbort);
 
   const structured = formatKortiaStructuredExplanation(route, result);
-  const figures = exactFigures(route, result);
   if (input.kortiaExplain === "structured" || typeof input.chat !== "function") {
     return {
       failed: false,
@@ -346,7 +616,11 @@ export async function runKortiaEconomicTurn(input) {
   }
 
   const explained = String(draft ?? "");
-  const preserved = figures.every((figure) => explained.includes(String(figure)));
+  const preserved = explanationPreservesKortiaFigures(explained, route, result, {
+    locale: input.locale,
+    language: input.language,
+    currency: input.currency
+  });
   return {
     failed: false,
     modelUsed: true,

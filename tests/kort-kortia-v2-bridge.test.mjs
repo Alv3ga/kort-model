@@ -626,7 +626,7 @@ const NATURAL_QUESTIONS = [
   { text: "¿Cuánto he ahorrado este mes?", route: "cashflow", path: KORTIA_CASHFLOW_PATH },
   { text: "¿Cuánto debería reservar para impuestos?", route: "tax", path: KORTIA_TAX_PREVIEW_PATH },
   { text: "¿Cuánto gano realmente como autónomo?", route: "creator", path: KORTIA_CREATOR_PATH },
-  { text: "¿Qué rentabilidad tienen mis viviendas?", route: "position", path: KORTIA_POSITION_PATH },
+  { text: "¿Qué rentabilidad tienen mis viviendas?", route: "capability_gap", path: null },
   { text: "¿Qué pasa si pierdo un ingreso?", route: "scenario", path: KORTIA_SCENARIO_PATH },
   { text: "¿Puedes revisar esta factura?", route: "document", path: KORTIA_DOCUMENT_PATH },
   { text: "¿Qué obligaciones tengo próximas?", route: "events", path: KORTIA_EVENTS_PATH },
@@ -670,6 +670,15 @@ test("las 10 preguntas naturales llaman al puente o fallan cerrado sin inventar"
           : {}),
         ...(item.route === "tax" ? { kortiaPayload: TAX_OK, defaultCountry: "ES", defaultTaxYear: 2025 } : {})
       });
+      if (item.route === "capability_gap") {
+        assert.equal(result.failed, true, item.text);
+        assert.match(result.text, /KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2/);
+        assert.match(result.text, /INSUFFICIENT_BRIDGE_CAPABILITY/);
+        assert.match(result.text, /patrimonio|flujo mensual/);
+        assert.equal(stub.calls.some((call) => call.path === KORTIA_POSITION_PATH), false, item.text);
+        assert.equal(chatCalled, false, item.text);
+        continue;
+      }
       if (needsPayload) {
         assert.equal(result.failed, false, item.text);
       }
