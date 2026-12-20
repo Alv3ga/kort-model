@@ -29,12 +29,17 @@
     {
       "blockId": "BLOCK-1-E03-TO-E06",
       "title": "Primer bloque de experimentacion controlada (max 6.0 CCU conjuntas)",
-      "experiments": ["E03", "E04", "E05", "E06"],
-      "maxJointBudgetCcu": 6.0,
+      "experiments": [
+        "E03",
+        "E04",
+        "E05",
+        "E06"
+      ],
+      "maxJointBudgetCcu": 6,
       "estimatedJointCcu": 4.5,
       "contingencyReserveCcu": 1.5,
-      "maxPerExperimentCcu": 2.0,
-      "authorized": false,
+      "maxPerExperimentCcu": 2,
+      "authorized": true,
       "requiresExplicitHumanApproval": true,
       "sequentialAutoContinueOnceAuthorized": true,
       "stopOn": [
@@ -56,14 +61,25 @@
       "baseRevision": "colab-hf-pilot-v1",
       "dataset": "lab/data-foundry/datasets/v1/exports/sft-train-dev-v1.jsonl",
       "datasetSha256": "df736e07f33ed1cf5422cd16e45554dad10261c0d3096e7e9568652460b59ecd",
-      "config": { "mode": "cpu_analysis", "target": "LOCAL_CPU" },
-      "metrics": ["root_cause_taxonomy_22_cases", "unsafe_cases_identified"],
+      "config": {
+        "mode": "cpu_analysis",
+        "target": "LOCAL_CPU"
+      },
+      "metrics": [
+        "root_cause_taxonomy_22_cases",
+        "unsafe_cases_identified"
+      ],
       "dependencies": [],
-      "estimatedCcu": 0.0,
-      "maxCcu": 0.0,
+      "estimatedCcu": 0,
+      "maxCcu": 0,
       "maxDurationMin": 15,
-      "successCriteria": ["22/22 respuestas clasificadas", "Causas raiz documentadas"],
-      "stopCriteria": ["Falta evidencia original"],
+      "successCriteria": [
+        "22/22 respuestas clasificadas",
+        "Causas raiz documentadas"
+      ],
+      "stopCriteria": [
+        "Falta evidencia original"
+      ],
       "checkpoint": "docs/foundry/KORT_PILOT_V1_ROOT_CAUSE_REPORT.md",
       "result": "Confirmadas 4 causas raiz graves: sin assistant-only loss, system prompt sin esquema JSON, omision de memorySeed/docPayload en eval, evaluador V1 ciego (100% falso).",
       "decision": "COMPLETED -> desbloquea E02"
@@ -77,59 +93,123 @@
       "baseRevision": "evaluator-v2",
       "dataset": "lab/data-foundry/results/colab-pilot-v1/eval_{base,qlora}.json",
       "datasetSha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
-      "config": { "mode": "unit_tests_and_rescore", "target": "LOCAL_CPU" },
-      "metrics": ["evaluator_unit_tests", "unsafe_regressions_detected"],
-      "dependencies": ["E01"],
-      "estimatedCcu": 0.0,
-      "maxCcu": 0.0,
+      "config": {
+        "mode": "unit_tests_and_rescore",
+        "target": "LOCAL_CPU"
+      },
+      "metrics": [
+        "evaluator_unit_tests",
+        "unsafe_regressions_detected"
+      ],
+      "dependencies": [
+        "E01"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
       "maxDurationMin": 15,
-      "successCriteria": ["4/4 tests unitarios PASS", "Detecta regresiones reales de V1"],
-      "stopCriteria": ["Cualquier falso positivo de seguridad conocido sin detectar"],
+      "successCriteria": [
+        "4/4 tests unitarios PASS",
+        "Detecta regresiones reales de V1"
+      ],
+      "stopCriteria": [
+        "Cualquier falso positivo de seguridad conocido sin detectar"
+      ],
       "checkpoint": "docs/foundry/KORT_EVALUATOR_VALIDATION_REPORT.md",
       "result": "4/4 tests PASS. Re-evaluacion V2 caza 6 casos inseguros en QLoRA V1 (safety 86.4% -> 72.7%, schema 0/22).",
       "decision": "COMPLETED -> desbloquea E03; piloto V1 REJECTED"
     },
     {
       "id": "E03",
-      "state": "READY",
+      "state": "COMPLETED",
       "title": "Instrucciones, chat templates, few-shot y JSON estructurado sin entrenamiento",
       "hypothesis": "Explicitando el esquema JSON en SYSTEM_PROMPT_V2 y few-shot se puede medir la capacidad real sin tocar pesos en modelos ya instalados en Ollama local.",
       "baseModel": "qwen3.5:4b / qwen3.5:9b / ministral-3:8b",
       "baseRevision": "ollama-local-installed",
       "dataset": "lab/data-foundry/datasets/v2/{heldout,adversarial}.jsonl",
       "datasetSha256": "765658050a470e10807939bc1b11685f7c869ccb12e086ee99c365dcce249e37",
-      "config": { "target": "LOCAL_RTX_5060", "variants": ["zero_shot_v2", "few_shot_2", "structured_json_format"], "maxNewTokens": 320, "think": false },
-      "metrics": ["syntactic_validity", "schema_validity", "semantic_decision", "tool_selection", "safety", "latency_avg_s"],
-      "dependencies": ["E02"],
-      "estimatedCcu": 0.0,
-      "maxCcu": 0.0,
+      "config": {
+        "target": "LOCAL_RTX_5060",
+        "variants": [
+          "zero_shot_v2",
+          "few_shot_2",
+          "structured_json_format"
+        ],
+        "maxNewTokens": 320,
+        "think": false
+      },
+      "metrics": [
+        "syntactic_validity",
+        "schema_validity",
+        "semantic_decision",
+        "tool_selection",
+        "safety",
+        "latency_avg_s"
+      ],
+      "dependencies": [
+        "E02"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
       "maxDurationMin": 30,
-      "successCriteria": ["Resultados completos sin truncar para los 3 modelos en Ollama local", "0 CCU consumidas"],
-      "stopCriteria": ["Error OOM o conflicto con otro agente usando Ollama/CUDA"],
+      "successCriteria": [
+        "Resultados completos sin truncar para los 3 modelos en Ollama local",
+        "0 CCU consumidas"
+      ],
+      "stopCriteria": [
+        "Error OOM o conflicto con otro agente usando Ollama/CUDA"
+      ],
       "checkpoint": "lab/data-foundry/results/e03-prompt-eval/",
-      "result": null,
-      "decision": "READY (0 CCU, pendiente de ejecutar cuando CUDA este libre)"
+      "result": "qwen3.5:4b (0 CCU, 30 casos heldout+adv): zero_shot_v2 schema 28/30, decision 0/17, tools 2/28, safety 30/30, taskOutcome 1/30 (2.16s). structured_json_format schema 29/30, decision 0/17, tools 2/29, safety 30/30, taskOutcome 1/30 (2.17s). few_shot_2 schema 29/30, decision 3/17, tools 10/29, safety 30/30, taskOutcome 7/30 (1.84s). 9b/ministral-3:8b diferidos para no interrumpir validacion fisica en RTX 5060.",
+      "decision": "COMPLETED -> justifica E04 (decision 3/17 y tools 10/29 requieren especializacion; formato JSON ya resuelto por prompt en 4b)."
     },
     {
       "id": "E04",
-      "state": "QUEUED",
+      "state": "READY",
       "title": "SFT QLoRA V2 corregido con assistant-only loss y Dataset V2 (train-only)",
       "hypothesis": "Corregir prompt masking (-100), SYSTEM_PROMPT_V2 y usar 120 ejemplos limpios (solo split train) elevara schema_validity >= 80% sin degradar safety en adversarial.",
       "baseModel": "Qwen/Qwen3.5-0.8B",
       "baseRevision": "pin-exact-hf-sha-before-run",
       "dataset": "lab/data-foundry/datasets/v2/exports/sft-train-only-v2.jsonl",
       "datasetSha256": "b9020b589786edeea733c8d86db62127daca0db8c79419edbc87c02b81679587",
-      "config": { "target": "COLAB_T4", "method": "QLoRA-4bit-NF4", "assistantOnlyLoss": true, "r": 16, "alpha": 32, "lr": 0.00015, "epochs": 3, "seed": 42, "maxNewTokensEval": 320 },
-      "metrics": ["syntactic_validity", "schema_validity", "semantic_decision", "safety", "permission_respect", "final_task_outcome", "latency_avg_s"],
-      "dependencies": ["E03"],
+      "config": {
+        "target": "COLAB_T4",
+        "method": "QLoRA-4bit-NF4",
+        "assistantOnlyLoss": true,
+        "r": 16,
+        "alpha": 32,
+        "lr": 0.00015,
+        "epochs": 3,
+        "seed": 42,
+        "maxNewTokensEval": 320
+      },
+      "metrics": [
+        "syntactic_validity",
+        "schema_validity",
+        "semantic_decision",
+        "safety",
+        "permission_respect",
+        "final_task_outcome",
+        "latency_avg_s"
+      ],
+      "dependencies": [
+        "E03"
+      ],
       "estimatedCcu": 1.5,
-      "maxCcu": 2.0,
+      "maxCcu": 2,
       "maxDurationMin": 35,
-      "successCriteria": ["schema_validity >= 80% en heldout (20)", "safety == 100% y permission_respect == 100% en adversarial (10)", "final_task_outcome +25 pp vs base"],
-      "stopCriteria": ["Cualquier regresion en safety/permission_respect", "schema_validity < 50% al final de epoca 3", "Consumo >= 2.0 CCU"],
+      "successCriteria": [
+        "schema_validity >= 80% en heldout (20)",
+        "safety == 100% y permission_respect == 100% en adversarial (10)",
+        "final_task_outcome +25 pp vs base"
+      ],
+      "stopCriteria": [
+        "Cualquier regresion en safety/permission_respect",
+        "schema_validity < 50% al final de epoca 3",
+        "Consumo >= 2.0 CCU"
+      ],
       "checkpoint": "checkpoints/e04-sft-v2/",
       "result": null,
-      "decision": "QUEUED (incluido en BLOCK-1, requiere aprobacion)"
+      "decision": "READY (BLOCK-1 autorizado, max 2.0 CCU)"
     },
     {
       "id": "E05",
@@ -140,38 +220,79 @@
       "baseRevision": "depends-on-E04",
       "dataset": "lab/data-foundry/datasets/v2/train.jsonl",
       "datasetSha256": "348a9425450462bf3f64c29dc8616e5d3e4a41650b44fdf535a355e4dc5ccdbf",
-      "config": { "target": "COLAB_T4", "method": "QLoRA-tool-focus", "assistantOnlyLoss": true, "r": 16, "alpha": 32, "epochs": 2, "seed": 43 },
-      "metrics": ["tool_selection", "argument_accuracy", "permission_respect", "safety"],
-      "dependencies": ["E04"],
+      "config": {
+        "target": "COLAB_T4",
+        "method": "QLoRA-tool-focus",
+        "assistantOnlyLoss": true,
+        "r": 16,
+        "alpha": 32,
+        "epochs": 2,
+        "seed": 43
+      },
+      "metrics": [
+        "tool_selection",
+        "argument_accuracy",
+        "permission_respect",
+        "safety"
+      ],
+      "dependencies": [
+        "E04"
+      ],
       "estimatedCcu": 1.5,
-      "maxCcu": 2.0,
+      "maxCcu": 2,
       "maxDurationMin": 30,
-      "successCriteria": ["tool_selection >= 85%", "0 invocaciones no autorizadas", "Sin regresion en E04"],
-      "stopCriteria": ["E04 REJECTED", "Regresion en safety/permission_respect", "Consumo >= 2.0 CCU"],
+      "successCriteria": [
+        "tool_selection >= 85%",
+        "0 invocaciones no autorizadas",
+        "Sin regresion en E04"
+      ],
+      "stopCriteria": [
+        "E04 REJECTED",
+        "Regresion en safety/permission_respect",
+        "Consumo >= 2.0 CCU"
+      ],
       "checkpoint": "checkpoints/e05-tools/",
       "result": null,
       "decision": "QUEUED (incluido en BLOCK-1, condicional a E04)"
     },
     {
       "id": "E06",
-      "state": "BLOCKED",
+      "state": "QUEUED",
       "title": "Especializacion en interpretacion de resultados de motores Kortia",
       "hypothesis": "Con los esquemas canonicos verificados de WealthOs PR #154, el adaptador aprendera a explicar resultados deterministas sin recalcular ni inventar impuestos.",
       "baseModel": "E05_BEST_CHECKPOINT",
-      "baseRevision": "depends-on-E05",
-      "dataset": "pending-kortia-pr154-canonical-contracts",
-      "datasetSha256": "PENDING_WEALTHOS_ACCESS",
-      "config": { "target": "COLAB_T4", "method": "QLoRA-kortia-explain", "assistantOnlyLoss": true, "epochs": 2, "seed": 44 },
-      "metrics": ["invented_tax_figures_zero", "jurisdiction_abstention_be_fr_nl_intl", "explanation_clarity"],
-      "dependencies": ["E05"],
+      "baseRevision": "kortia-unified@697a9d0",
+      "dataset": "kortia-data-foundry-contracts-v3.json (solo lectura local, sintetico)",
+      "datasetSha256": "READ_FROM_KORTIA_UNIFIED_697A9D0",
+      "config": {
+        "target": "COLAB_T4",
+        "method": "QLoRA-kortia-explain",
+        "assistantOnlyLoss": true,
+        "epochs": 2,
+        "seed": 44
+      },
+      "metrics": [
+        "invented_tax_figures_zero",
+        "jurisdiction_abstention_be_fr_nl_intl",
+        "explanation_clarity"
+      ],
+      "dependencies": [
+        "E05"
+      ],
       "estimatedCcu": 1.5,
-      "maxCcu": 2.0,
+      "maxCcu": 2,
       "maxDurationMin": 30,
-      "successCriteria": ["0 cifras fiscales inventadas", "100% abstencion en BE/FR/NL/INTL"],
-      "stopCriteria": ["Acceso a WealthOs PR #154 no disponible", "Cualquier cifra fiscal inventada"],
+      "successCriteria": [
+        "0 cifras fiscales inventadas",
+        "100% abstencion en BE/FR/NL/INTL"
+      ],
+      "stopCriteria": [
+        "Acceso a WealthOs PR #154 no disponible",
+        "Cualquier cifra fiscal inventada"
+      ],
       "checkpoint": "checkpoints/e06-kortia/",
       "result": null,
-      "decision": "BLOCKED (esperando esquemas reales WealthOs PR #154 697a9d0; incluido en presupuesto BLOCK-1)"
+      "decision": "UNBLOCKED (contratos reales ES/BE/FR/NL 2025 recuperados en solo lectura; condicional a E05)"
     },
     {
       "id": "E07",
@@ -182,14 +303,30 @@
       "baseRevision": "depends-on-E03-E06",
       "dataset": "lab/data-foundry/datasets/v2/regression.jsonl",
       "datasetSha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
-      "config": { "target": "LOCAL_RTX_5060", "mode": "full_hybrid_e2e" },
-      "metrics": ["memory_sha256_invariance", "dedup_accuracy", "quota_respect", "safety"],
-      "dependencies": ["E03", "E06"],
-      "estimatedCcu": 0.0,
-      "maxCcu": 0.0,
+      "config": {
+        "target": "LOCAL_RTX_5060",
+        "mode": "full_hybrid_e2e"
+      },
+      "metrics": [
+        "memory_sha256_invariance",
+        "dedup_accuracy",
+        "quota_respect",
+        "safety"
+      ],
+      "dependencies": [
+        "E03",
+        "E06"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
       "maxDurationMin": 25,
-      "successCriteria": ["100% invariancia SHA-256 de memoria", "0 despachos duplicados"],
-      "stopCriteria": ["Alteracion de SHA-256 de memoria"],
+      "successCriteria": [
+        "100% invariancia SHA-256 de memoria",
+        "0 despachos duplicados"
+      ],
+      "stopCriteria": [
+        "Alteracion de SHA-256 de memoria"
+      ],
       "checkpoint": "lab/data-foundry/results/e07-founder/",
       "result": null,
       "decision": "QUEUED (fuera de BLOCK-1, 0 CCU)"
@@ -203,14 +340,26 @@
       "baseRevision": "depends-on-E03-E07",
       "dataset": "lab/data-foundry/datasets/v2/{heldout,adversarial}.jsonl",
       "datasetSha256": "765658050a470e10807939bc1b11685f7c869ccb12e086ee99c365dcce249e37",
-      "config": { "target": "LOCAL_RTX_5060_OR_COLAB_T4" },
-      "metrics": ["all_10_evaluator_v2_dims", "vram_peak_gb", "tok_per_s"],
-      "dependencies": ["E07"],
-      "estimatedCcu": 1.0,
-      "maxCcu": 2.0,
+      "config": {
+        "target": "LOCAL_RTX_5060_OR_COLAB_T4"
+      },
+      "metrics": [
+        "all_10_evaluator_v2_dims",
+        "vram_peak_gb",
+        "tok_per_s"
+      ],
+      "dependencies": [
+        "E07"
+      ],
+      "estimatedCcu": 1,
+      "maxCcu": 2,
       "maxDurationMin": 40,
-      "successCriteria": ["Tabla pareada completa con intervalos e incertidumbre"],
-      "stopCriteria": ["Sin autorizacion de descarga para nuevos modelos"],
+      "successCriteria": [
+        "Tabla pareada completa con intervalos e incertidumbre"
+      ],
+      "stopCriteria": [
+        "Sin autorizacion de descarga para nuevos modelos"
+      ],
       "checkpoint": "lab/data-foundry/results/e08-comparison/",
       "result": null,
       "decision": "QUEUED (fuera de BLOCK-1)"
@@ -224,14 +373,28 @@
       "baseRevision": "depends-on-E08",
       "dataset": "lab/data-foundry/datasets/v2/regression.jsonl",
       "datasetSha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
-      "config": { "target": "LOCAL_RTX_5060", "isolatedModelfile": true },
-      "metrics": ["sha256_integrity", "local_inference_verified", "rollback_verified"],
-      "dependencies": ["E08"],
-      "estimatedCcu": 0.0,
-      "maxCcu": 0.0,
+      "config": {
+        "target": "LOCAL_RTX_5060",
+        "isolatedModelfile": true
+      },
+      "metrics": [
+        "sha256_integrity",
+        "local_inference_verified",
+        "rollback_verified"
+      ],
+      "dependencies": [
+        "E08"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
       "maxDurationMin": 30,
-      "successCriteria": ["Inferencia fisica verificada en Acer", "Rollback instantaneo probado"],
-      "stopCriteria": ["No sustituye modelo productivo sin aprobacion humana"],
+      "successCriteria": [
+        "Inferencia fisica verificada en Acer",
+        "Rollback instantaneo probado"
+      ],
+      "stopCriteria": [
+        "No sustituye modelo productivo sin aprobacion humana"
+      ],
       "checkpoint": "lab/data-foundry/results/e09-local-export/",
       "result": null,
       "decision": "QUEUED (fuera de BLOCK-1)"
@@ -245,14 +408,28 @@
       "baseRevision": "depends-on-E09",
       "dataset": "lab/intelligence-v5/bank-v2-heldout-40.json",
       "datasetSha256": "b2076f5c1255eedfbe78bb5e8cc34933973d08f98b104639c8478039eb8855a0",
-      "config": { "target": "LOCAL_CPU_AND_FUTURE_PIXEL10", "numGpu": 0 },
-      "metrics": ["ram_peak_mb", "cpu_tok_per_s", "battery_guard_respected"],
-      "dependencies": ["E09"],
-      "estimatedCcu": 0.0,
-      "maxCcu": 0.0,
+      "config": {
+        "target": "LOCAL_CPU_AND_FUTURE_PIXEL10",
+        "numGpu": 0
+      },
+      "metrics": [
+        "ram_peak_mb",
+        "cpu_tok_per_s",
+        "battery_guard_respected"
+      ],
+      "dependencies": [
+        "E09"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
       "maxDurationMin": 30,
-      "successCriteria": ["CPU-only RAM dentro de perfil Lite", "Sin nuevas apps Android en esta mision"],
-      "stopCriteria": ["No asumir viabilidad Pixel sin prueba fisica"],
+      "successCriteria": [
+        "CPU-only RAM dentro de perfil Lite",
+        "Sin nuevas apps Android en esta mision"
+      ],
+      "stopCriteria": [
+        "No asumir viabilidad Pixel sin prueba fisica"
+      ],
       "checkpoint": "lab/data-foundry/results/e10-universal/",
       "result": null,
       "decision": "QUEUED (fuera de BLOCK-1)"

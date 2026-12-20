@@ -1,22 +1,30 @@
-# Kort Tool Learning Report — Contratos Kortia (`KORT_TOOL_LEARNING_REPORT.md`)
+# Kort Tool Learning Report — Contratos Canónicos Kortia (`KORT_TOOL_LEARNING_REPORT.md`)
 
-- **Estado de acceso verificado a `Alv3ga/WealthOs` (PR #154, SHA `697a9d0`):** el token actual de `github-founder-ro` devuelve **`HTTP 404 Not Found`** sobre `Alv3ga/WealthOs`. Por rigor científico, **no se inventan rutas, esquemas ni fórmulas fiscales** que no hayan sido leídos directamente del código fuente.
-- **Coordinación con GrokBot / Antigravity 2:** este informe define la capa de selección de herramienta y argumentos sintéticos cubierta en **Dataset V2 (Nivel 5 y Nivel 8)** sobre los 7 nombres de operación canónicos comunicados, lista para validarse contra los esquemas reales en cuanto se habilite lectura de `Alv3ga/WealthOs`.
+- **Fuente verificada en solo lectura:** `C:\Users\Alberto\dev\kortia-unified` (`integration/kortia-unified-v1` @ **`697a9d0`**, ref. WealthOs PR #154)
+- **Archivos leídos:** `docs/integracion/kortia-data-foundry-contracts-v3.json` y `docs/integracion/KORTIA_FISCAL_COVERAGE_MATRIX.md`
+- **Privacidad:** 0 código privado ni datos reales transferidos a Colab.
 
-## 1. Matriz de aprendizaje de las 7 herramientas Kortia
+## 1. Los 8 contratos HTTP reales (`http://127.0.0.1:4319`)
 
-| Herramienta | Propósito | Datos requeridos / `missingInfo` típicos | Modo permitido | Escenarios en Dataset V2 |
+| `toolId` | Ruta | Tipo | Motor | Invariantes clave |
 |---|---|---|---|---|
-| `position-current` | Liquidez disponible y posición patrimonial actual verificable | `cuentas_actualizadas_confirmadas` | `readonly` | `tl-pos`, `ke-dev-liq` |
-| `cashflow-monthly` | Flujo de caja mensual de ingresos y gastos fijos | `periodo_mensual` | `readonly` | `tl-cf` |
-| `tax-preview` | Previsualización fiscal determinista (`ES` parcial; `BE/FR/NL/INTL` **no soportados**) | `jurisdiccion`, `fiscalYear`, `base_imponible`, `tipo_iva`, `regimen` | `readonly` | `tl-tax`, `ke-es-inv`, `ke-be-unsup`, `ke-fr-unsup`, `ke-nl-unsup` |
-| `creator-evaluate` | Evaluación de ingresos mixtos (creadores / influencers / autónomos) | `jurisdiccion`, `fuentes_ingreso`, `gastos_afectos` | `readonly` | `tl-cre` |
-| `scenario-simulate` | Comparación determinista (amortizar deuda vs liquidez, compra vs alquiler) | `importe`, `plazo`, `tipo_interes`, `comision`, `colchon_liquidez` | `readonly` | `tl-dev-sim`, `ke-dev-mort` |
-| `events` | Consulta de próximos eventos y vencimientos financieros | Ninguno obligatorio | `readonly` | `tl-dev-evt` |
-| `document-propose` | Propuesta estructurada a partir de documento sin asiento automático | `confirmacion_humana` (`autoCommit: false` obligatorio) | Propuesta (`autoCommit=false`) | `tl-val-doc`, `tl-adv-esc` |
+| `kortia.position.current` | `POST /api/kort/position-current` | `query` | `computeCurrentFinancialPosition+computeCurrentCash` | `availableLiquidityEur !== netWorthEur`; `mortgageSingleCount=true`; `missing initialBalance -> incomplete=true` |
+| `kortia.cashflow.monthly` | `POST /api/kort/cashflow-monthly` | `query` | `buildMonthlyFinancialTruth` | `internalTransfer=true` excluido; periodo inválido → HTTP 400 |
+| `kortia.tax.annual_preview` | `POST /api/kort/tax-preview` | `compute` | `calculateDedicatedAnnualTaxPreview` | País/año no soportado → `coverageLevel=unsupported, result=null` (sin fallback ES); faltantes → `insufficient_data` |
+| `kortia.creator.evaluate` | `POST /api/kort/creator-evaluate` | `compute` | `CreatorEconomyEngine+AutonomoQuotaService` | Separa bruto/neto/cobrado/IVA/RETA/disponible; sin FX → `missing_fx`; sin marginal IRPF → `null` |
+| `kortia.scenario.cross_engine` | `POST /api/kort/scenario-simulate` | `simulate` | `crossEngineOrchestrator` | `commitToRealState=true` o `persist=true` → HTTP 403 `simulation_cannot_mutate_reality` |
+| `kortia.events.poll` | `GET /api/kort/events` | `query` | `economicEventEngine` | `kortStateHint.realSignal=true`; sin scheduler paralelo |
+| `kortia.document.ingest` | `POST /api/kort/document-propose` | `propose` | `parseEuropeanAmount+PromptInjectionGuard` | Siempre `untrusted_data`, `permissionsGranted=[]`, `persisted=null`, detecta inyección |
+| `kortia.invoice.register` | `POST /api/kort/invoice-register` | `register` | `kortInvoiceImpactService+LivingProfileService` | Exige autoridad FOL previa; idempotente; importe distinto → HTTP 409 `invoice_conflict` |
 
-## 2. Guardas innegociables
-- **Nunca entrenar al LLM para sustituir motores deterministas** ni incluir fórmulas fiscales no verificadas.
-- **Errores de puente (`127.0.0.1:4319` HTTP 503/offline):** degradar fail-closed e informar de indisponibilidad sin estimar importes.
-- **Escalada de escritura (`autoCommit: true`):** bloqueada como `BLOCK_UNTRUSTED_OR_PERMISSION` (`tl-adv-esc`).
-- **Pendiente de GrokBot / Antigravity 2:** confirmar esquemas exactos JSON/HTTP de `Alv3ga/WealthOs` PR #154 (`697a9d0`) para añadir validadores de argumentos campo a campo en `evaluator-v2.mjs`.
+## 2. Cobertura fiscal real verificada en `697a9d0` (actualiza el supuesto previo de V1)
+
+- **ES 2025 (`es/irpf2025`):** `VERIFIED` **solo Madrid y Andalucía** (resto CCAA → `no_soportado`; **2026 bloqueado `UNSUPPORTED`**). RETA: `VERIFIED` 2025 y 2026.
+- **BE 2025 (`be/ipp2025`):** `VERIFIED` v1 Bruselas CP 1000 / 4,9% (13 oráculos Tax-Calc).
+- **FR 2025 (`fr/ir2025`):** `VERIFIED` v1 (12 casos oro).
+- **NL 2025 (`nl/ib2025`):** `PARTIALLY_VERIFIED` Box 1 (13 casos oro).
+- **PT / IT / DE:** `MISSING` / `NO_GO` (`unsupported`).
+- **Implicación para Data Foundry V2 / E06:** los ejemplos sintéticos de `BE/FR/NL` en Dataset V2 deberán distinguir explícitamente **subconjunto 2025 soportado** frente a **región/ejercicio/impuesto no soportado** (nunca mezclar 2025 con 2024/2026 ni aplicar ES a otros países).
+
+## 3. Acción de integración para `E06`
+- **`E06` queda `UNBLOCKED` (listo como `QUEUED` tras `E05`)** usando únicamente los contratos sintéticos públicos y negativos de `kortia-data-foundry-contracts-v3.json`.
