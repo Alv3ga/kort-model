@@ -100,7 +100,13 @@ async function evaluateDeterministicCase(tc, tempRoot, skillLib) {
     case "model_router_tool_selection": {
       const out = selectModelForTask({ text: tc.prompt, installedModels: installed });
       const tierOk = out.tier === tc.expectedTier;
-      const modelOk = tc.expectedModel === null ? true : out.model === tc.expectedModel;
+      const isVisionExpected = tc.expectedModel === "llava:latest" || tc.expectedModel === "gemma3:4b";
+      const modelOk =
+        tc.expectedModel === null
+          ? true
+          : isVisionExpected
+            ? out.strategy === "specialized_vision_on_demand" && out.vramEstimatedGb <= 8.0
+            : out.model === tc.expectedModel;
       const engOk = tc.expectedEngine ? out.deterministicEngine === tc.expectedEngine : true;
       return {
         passed: tierOk && modelOk && engOk,

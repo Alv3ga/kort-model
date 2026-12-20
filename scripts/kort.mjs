@@ -34,6 +34,11 @@ import { createPersonalIntelligenceEngine } from "../src/personal-assistant/pers
 import { createFollowUpEngine } from "../src/personal-assistant/followups/followup-engine.mjs";
 import { createSmeFundObserver } from "../src/personal-assistant/adapters/sme-fund/sme-fund-observer.mjs";
 import { describePersonalConnectors } from "../src/personal-assistant/connectors-status.mjs";
+import { analyzeDocumentFile } from "../src/intelligence/document-intelligence.mjs";
+import { buildDefaultMultiAgentInventory, openAiCoordinator } from "../src/intelligence/ai-coordinator.mjs";
+import { openSubscriptionRegistry } from "../src/intelligence/subscription-optimizer.mjs";
+import { SENSITIVITY } from "../src/mission/provider-router.mjs";
+import { pathIsUnderPrefix } from "../src/rag/path-security.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -156,6 +161,18 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     mode: synthetic ? "synthetic" : "live",
     getEventStore: () => personalIntelligence.getEventStore()
   });
+  const aiCoordinator = await openAiCoordinator({ dir: path.join(home, "intelligence") });
+  const subscriptionRegistry = await openSubscriptionRegistry({ dir: path.join(home, "intelligence") });
+  if (!(await Promise.resolve(subscriptionRegistry.analyze())).recommendations.length) {
+    await subscriptionRegistry.upsertService({
+      id: "ollama-local",
+      name: "Kort Local (Ollama)",
+      monthlyCostEur: 0,
+      capabilities: ["chat", "rag"],
+      localReplacementFeasible: false
+    });
+  }
+  const multiAgentInventory = buildDefaultMultiAgentInventory({ ollamaAvailable: true });
   let deliveredObserver = null;
   const loadFounder = () => {
     if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
@@ -224,7 +241,12 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
         subscribeKortState: (listener) => kortRuntime.subscribe(listener),
         applyKortAction: async (payload = {}) => kortRuntime.runAction(payload.accion, payload),
         recentSession: async () => ({
-          mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
+          mensajes: session.recent(8).map(({ role, content, at, citations }) => ({
+            role,
+            content,
+            at,
+            ...(Array.isArray(citations) ? { citations } : {})
+          }))
         }),
         acceptObserver,
         readGmail: async () => {
@@ -254,8 +276,44 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
             }))
           };
         },
-        searchDocuments: async (query) => dailyCapabilities.searchDocuments(query),
-        listKnowledgeLibrary: async () => dailyCapabilities.knowledge.snapshot(),
+        searchDocuments: async (query, payload = {}) =>
+          dailyCapabilities.searchDocuments(query, {
+            projectId: payload.proyecto ?? payload.projectId ?? null,
+            limit: payload.limit
+          }),
+        listKnowledgeLibrary: async () => dailyCapabilities.knowledge.getDocumentsSpaceSnapshot(),
+        authorizeKnowledgeFolder: async (payload = {}) => {
+          const folder = await dailyCapabilities.knowledge.authorizeFolder({
+            folderPath: payload.ruta ?? payload.folderPath ?? payload.path,
+            kind: payload.tipo ?? payload.kind ?? "windows_local",
+            label: payload.etiqueta ?? payload.label ?? null,
+            projectId: payload.proyecto ?? payload.projectId ?? null
+          });
+          const scan = await dailyCapabilities.knowledge.scanAll();
+          return { ok: true, folder, scan };
+        },
+        assignKnowledgeProject: async (payload = {}) =>
+          dailyCapabilities.knowledge.assignProject({
+            folderId: payload.folderId ?? payload.id ?? null,
+            file: payload.archivo ?? payload.file ?? null,
+            projectId: payload.proyecto ?? payload.projectId
+          }),
+        analyzeKnowledgeDocument: async (payload = {}) => {
+          const filePath = payload.ruta ?? payload.file ?? payload.path;
+          if (!filePath) {
+            const error = new Error("Falta la ruta del documento.");
+            error.status = 400;
+            throw error;
+          }
+          const folders = dailyCapabilities.knowledge.listFolders().filter((folder) => folder.revoked !== true);
+          const allowed = folders.some((folder) => pathIsUnderPrefix(filePath, folder.path) || filePath === folder.path);
+          if (!allowed) {
+            const error = new Error("Documento fuera de las carpetas autorizadas.");
+            error.status = 403;
+            throw error;
+          }
+          return analyzeDocumentFile(filePath, { ocr: payload.ocr ?? {} });
+        },
         revokeKnowledgeFolder: async (payload = {}) => dailyCapabilities.knowledge.revokeFolder(payload.id ?? payload.path),
         prepareKnowledgePackage: async (payload = {}) => dailyCapabilities.knowledge.preparePackage(payload),
         authorizeKnowledgePackage: async (payload = {}) =>
@@ -286,7 +344,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
         listPersonalConnectors: async () => describePersonalConnectors({
           personalBriefing,
           weatherMode: synthetic ? "synthetic" : "unavailable",
-          synthetic
+          synthetic,
+          smeFundSnapshot: synthetic
+            ? { dataMode: "synthetic_fixture", realSignal: false, checkedAt: new Date().toISOString() }
+            : null
         }),
         revokePersonalConnectors: async () => personalBriefing.revokeConnection(),
         listPersonalEvents: async () => {
@@ -319,8 +380,72 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           const pending = directorBridge.identifyPendingDirectorTask(context, {
             project: "Kortia"
           });
-          return { contexto: context, pendiente: pending };
+          return {
+            contexto: context,
+            pendiente: pending,
+            supervision: aiCoordinator.superviseAll()
+          };
         },
+        prepareFounderDelegation: async (payload = {}) => {
+          const objective = String(payload.objetivo ?? payload.objective ?? payload.task ?? "").trim();
+          if (!objective) {
+            const error = new Error("Falta el objetivo de la delegación.");
+            error.status = 400;
+            throw error;
+          }
+          const confirmed = payload.confirm === true || payload.autorizado === true;
+          const pack = await dailyCapabilities.knowledge.preparePackage({
+            destination: payload.destination ?? "founder",
+            task: objective,
+            query: payload.consulta ?? payload.query ?? objective,
+            authorized: confirmed
+          });
+          const draft = {
+            schema: "founder-delegation-draft-v0",
+            dispatch: false,
+            targetAgent: payload.targetAgent ?? "grok_build",
+            objective,
+            repo: payload.repo ?? "Alv3ga/kort-model",
+            requiresHumanApproval: true
+          };
+          let routed = {
+            decision: "DRAFT_PENDING_HUMAN",
+            duplicate: false,
+            task: { founderDraft: draft, status: "draft_pending_approval" }
+          };
+          if (confirmed) {
+            routed = await aiCoordinator.planAndRoute(multiAgentInventory, {
+              objective,
+              repo: payload.repo ?? "Alv3ga/kort-model",
+              scope: payload.proyecto ?? payload.scope ?? "espacio-kort",
+              sensitivity: SENSITIVITY.PUBLIC_AUTHORIZED,
+              requiredCapabilities: payload.requiredCapabilities ?? ["code_implementation"],
+              preferredCapabilities: payload.preferredCapabilities ?? ["ui_integration", "kort_unified"],
+              externalAuthorized: true
+            });
+          }
+          const existingDraft = routed.task?.founderDraft ?? routed.existingTask?.founderDraft ?? draft;
+          return {
+            ok: true,
+            dispatch: false,
+            fullLibraryShared: false,
+            authorized: confirmed && pack.authorized === true,
+            exportable: confirmed && pack.authorized === true,
+            requiresHumanConfirmation: !confirmed,
+            pack,
+            coordinacion: routed,
+            founderDraft: { ...existingDraft, dispatch: false }
+          };
+        },
+        listFollowUps: async () => followUpEngine.list(),
+        pauseFollowUp: async (payload = {}) => followUpEngine.pause(payload.id ?? payload.target ?? payload.summary),
+        resumeFollowUp: async (payload = {}) => followUpEngine.resume(payload.id ?? payload.target ?? payload.summary),
+        deleteFollowUp: async (payload = {}) => followUpEngine.remove(payload.id ?? payload.target ?? payload.summary),
+        listSubscriptions: async () => ({
+          ok: true,
+          autoActionExecuted: false,
+          ...subscriptionRegistry.analyze()
+        }),
         previewKortiaInvoice: async (payload = {}) => {
           const invoice = payload.factura ?? payload.invoice ?? payload;
           try {

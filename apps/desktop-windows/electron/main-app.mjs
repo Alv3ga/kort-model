@@ -8,7 +8,7 @@ import {
   ensureKortServeSupervised,
   stopKortServeSupervisor,
 } from "../lib/kort-serve-supervisor.mjs";
-import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net, globalShortcut, powerMonitor } from "electron";
+import { app, BrowserWindow, ipcMain, screen, Tray, Menu, nativeImage, protocol, net, globalShortcut, powerMonitor, dialog } from "electron";
 import { kortAssetRequestToFileUrl } from "../lib/kort-asset-protocol.mjs";
 import { TRAY_ICON_DATA_URL } from "./tray-icon.mjs";
 import { createCompanionController } from "../lib/companion-controller.mjs";
@@ -489,6 +489,8 @@ async function buildExpandedSnapshot() {
   const connectors = kortLoopback ? await kortLoopback.listPersonalConnectors().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const personalEvents = kortLoopback ? await kortLoopback.listPersonalEvents().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const knowledge = kortLoopback ? await kortLoopback.listKnowledgeLibrary().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const followUps = kortLoopback ? await kortLoopback.listFollowUps().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
+  const subscriptions = kortLoopback ? await kortLoopback.listSubscriptions().catch(() => ({ ok: false, body: {} })) : { ok: false, body: {} };
   const memories = Array.isArray(memory.body?.memories) ? memory.body.memories : [];
   return {
     simulated: config.dataMode === "synthetic",
@@ -505,6 +507,8 @@ async function buildExpandedSnapshot() {
     connectors: connectors.body ?? { conectores: [] },
     personalEvents: personalEvents.body ?? { events: [] },
     knowledge: knowledge.body ?? { folders: [] },
+    followUps: followUps.body ?? { followUps: [] },
+    subscriptions: subscriptions.body ?? { recommendations: [] },
     presence: { ...presenceSettings },
     language: uiLanguage,
   };
@@ -873,10 +877,50 @@ function registerIpc() {
     assertTrustedIpcSender(event);
     return buildExpandedSnapshot();
   });
-  ipcMain.handle("kort:searchDocuments", async (event, consulta) => {
+  ipcMain.handle("kort:searchDocuments", async (event, consulta, extra) => {
     assertTrustedIpcSender(event);
     if (!kortLoopback) return { ok: false, citas: [], motivo: "runtime_no_disponible" };
-    return kortLoopback.searchDocuments(String(consulta ?? ""));
+    return kortLoopback.searchDocuments(String(consulta ?? ""), extra ?? {});
+  });
+  ipcMain.handle("kort:authorizeLocalFolder", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    const picked = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    if (picked.canceled || !picked.filePaths?.[0]) return { ok: false, motivo: "cancelado" };
+    return kortLoopback.authorizeKnowledgeFolder({
+      ...(payload ?? {}),
+      ruta: picked.filePaths[0]
+    });
+  });
+  ipcMain.handle("kort:assignKnowledgeProject", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.assignKnowledgeProject(payload ?? {});
+  });
+  ipcMain.handle("kort:analyzeKnowledgeDocument", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.analyzeKnowledgeDocument(payload ?? {});
+  });
+  ipcMain.handle("kort:prepareFounderDelegation", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.prepareFounderDelegation(payload ?? {});
+  });
+  ipcMain.handle("kort:pauseFollowUp", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.pauseFollowUp(payload ?? {});
+  });
+  ipcMain.handle("kort:resumeFollowUp", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.resumeFollowUp(payload ?? {});
+  });
+  ipcMain.handle("kort:deleteFollowUp", async (event, payload) => {
+    assertTrustedIpcSender(event);
+    if (!kortLoopback) return { ok: false, motivo: "runtime_no_disponible" };
+    return kortLoopback.deleteFollowUp(payload ?? {});
   });
   ipcMain.handle("kort:listKnowledgeLibrary", async (event) => {
     assertTrustedIpcSender(event);

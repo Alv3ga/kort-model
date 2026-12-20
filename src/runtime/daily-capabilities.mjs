@@ -104,8 +104,8 @@ export async function openDailyCapabilities({
       const scan = await knowledge.scanAll();
       return { filesIngested: scan.added + scan.modified, scan };
     },
-    async searchDocuments(query) {
-      return knowledge.search(query);
+    async searchDocuments(query, searchOpts = {}) {
+      return knowledge.search(query, searchOpts);
     },
     async readGmail() {
       const snap = await gmail.readSnapshot();

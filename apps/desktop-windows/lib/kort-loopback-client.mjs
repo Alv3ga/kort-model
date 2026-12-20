@@ -100,10 +100,31 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       const { ok, status, body } = await request("/sesion", { method: "GET" });
       return { ok, status, body };
     },
-    async searchDocuments(consulta) {
+    async searchDocuments(consulta, extra = {}) {
       const { ok, status, body } = await request("/documentos/buscar", {
         method: "POST",
-        body: JSON.stringify({ consulta }),
+        body: JSON.stringify({ consulta, ...extra }),
+      });
+      return { ok, status, body };
+    },
+    async authorizeKnowledgeFolder(payload) {
+      const { ok, status, body } = await request("/documentos/autorizar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async assignKnowledgeProject(payload) {
+      const { ok, status, body } = await request("/documentos/proyecto", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async analyzeKnowledgeDocument(payload) {
+      const { ok, status, body } = await request("/documentos/analizar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
       });
       return { ok, status, body };
     },
@@ -134,6 +155,42 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
     },
     async directorStatus() {
       const { ok, status, body } = await request("/director/estado", { method: "GET" });
+      return { ok, status, body };
+    },
+    async prepareFounderDelegation(payload) {
+      const { ok, status, body } = await request("/founder/delegacion/preparar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async listFollowUps() {
+      const { ok, status, body } = await request("/seguimientos", { method: "GET" });
+      return { ok, status, body };
+    },
+    async pauseFollowUp(payload) {
+      const { ok, status, body } = await request("/seguimientos/pausar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async resumeFollowUp(payload) {
+      const { ok, status, body } = await request("/seguimientos/reanudar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async deleteFollowUp(payload) {
+      const { ok, status, body } = await request("/seguimientos/borrar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async listSubscriptions() {
+      const { ok, status, body } = await request("/suscripciones", { method: "GET" });
       return { ok, status, body };
     },
     async listCapabilities() {

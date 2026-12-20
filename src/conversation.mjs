@@ -122,9 +122,19 @@ export function guardDraft(draft, lang = "es") {
   return draft + "\n\n" + t("guardrail.disclaimer", lang);
 }
 
+function structuredCitations(citations = []) {
+  return citations.map((cite) => ({
+    archivo: pathBasename(cite.file),
+    ruta: cite.file ?? null,
+    fecha: cite.modifiedAt ?? null,
+    proyecto: cite.project ?? null,
+    extracto: cite.excerpt ? sanitizeForDisplay(cite.excerpt) : ""
+  }));
+}
+
 async function speak(session, user, text, extra) {
   await session.add("user", user);
-  await session.add("assistant", text);
+  await session.add("assistant", text, extra?.citations ? { citations: extra.citations } : {});
   return { text, receipt: null, modelUsed: false, failed: false, ...extra };
 }
 
@@ -789,11 +799,12 @@ async function replyTurn(input) {
           const fecha = cite.modifiedAt ? ` · ${cite.modifiedAt}` : "";
           return `${i + 1}. ${cite.file ?? pathBasename(cite.file)} · p.${cite.page ?? "?"}${fecha} · ${excerpt}`;
         });
+        const citations = structuredCitations(result.citations);
         return speak(
           session,
           input.text,
           `Citas locales (${result.mode}):\n${lines.join("\n")}`,
-          { rag: { mode: result.mode, hits: result.citations.length } }
+          { rag: { mode: result.mode, hits: result.citations.length }, citations }
         );
       } catch (error) {
         return speak(session, input.text, `No he podido buscar en documentos. ${error.message}`, { failed: true });
@@ -826,15 +837,18 @@ async function replyTurn(input) {
       const rulesText = input.proceduralRules?.rulesForPrompt?.(scope.namespace, lang) ?? "";
       let ragCitationsText = "";
       let untrustedContext = "";
+      let turnCitations = [];
       if (input.dailyCapabilities?.searchDocuments) {
         try {
           const ragHits = await input.dailyCapabilities.searchDocuments(intent.text);
           const parts = (ragHits.citations ?? []).map(citationExcerptParts);
           ragCitationsText = parts.map((part) => part.display).filter(Boolean).join("\n");
           untrustedContext = parts.map((part) => part.raw).filter(Boolean).join("\n");
+          turnCitations = structuredCitations(ragHits.citations ?? []);
         } catch {
           ragCitationsText = "";
           untrustedContext = "";
+          turnCitations = [];
         }
       }
       const hybrid = evaluateHybridTurn({
@@ -846,7 +860,8 @@ async function replyTurn(input) {
       if (hybrid.handledDeterministically) {
         return speak(session, input.text, hybrid.text, {
           hybrid,
-          failed: hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION"
+          failed: hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION",
+          ...(turnCitations.length ? { citations: turnCitations } : {})
         });
       }
       const resolvedMemories = (hybrid.memoriesUsed ?? []).map((item) => ({
@@ -878,7 +893,10 @@ async function replyTurn(input) {
         draft = await chat(messages);
       } catch (error) {
         const detail = sanitizeProviderError(error?.message);
-        return speak(session, input.text, "No he podido consultar el modelo local. " + detail, { failed: true });
+        return speak(session, input.text, "No he podido consultar el modelo local. " + detail, {
+          failed: true,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
       }
       const guarded = guardModelOutput({
         userText: intent.text,
@@ -889,10 +907,15 @@ async function replyTurn(input) {
         return speak(session, input.text, guarded.text, {
           modelUsed: true,
           failed: true,
-          guardian: guarded
+          guardian: guarded,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
         });
       }
-      return speak(session, input.text, guardDraft(guarded.text, lang), { modelUsed: true, guardian: guarded });
+      return speak(session, input.text, guardDraft(guarded.text, lang), {
+        modelUsed: true,
+        guardian: guarded,
+        ...(turnCitations.length ? { citations: turnCitations } : {})
+      });
     }
     default: {
       const unexpected = intent.kind;

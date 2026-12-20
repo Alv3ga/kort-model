@@ -8,6 +8,7 @@ Identidad visual: `PENDING_HUMAN_APPROVAL`. Los 19 PNG/ICO originales no se modi
 Evidencia V5 (`6ae2941`): **(1) CI/VM** · **(2) Simulado** · **(3) Físico Acer 574/574 PASS**.
 Evidencia Ola 1 / V5.1: **(1) CI/VM** · **(2) Simulado** · **(3) Físico en Acer pendiente**.
 Evidencia Ola 2 / Kort Knowledge: **(1) CI/VM** · **(2) Simulado** · **(3) Físico en Acer pendiente**.
+Evidencia Ola 3 / Intelligence Lab Fase 3 + 8 flujos: **(1) CI/VM** · **(2) Simulado** · **(3) Físico en Acer pendiente**.
 
 ## Matriz
 
@@ -32,6 +33,9 @@ Evidencia Ola 2 / Kort Knowledge: **(1) CI/VM** · **(2) Simulado** · **(3) Fí
 | Observador SME Fund 2027 | `src/personal-assistant/adapters/sme-fund/sme-fund-observer.mjs` | V5.1 | `tests/kort-unified-v5-1.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
 | Limpieza UX de etiquetas humanas | `apps/desktop-windows/renderer/expanded.js`, `app.js` | V5.1 | `tests/kort-unified-v5-1.test.mjs`, `apps/desktop-windows/renderer/kort-motion.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
 | Kort Knowledge: biblioteca, FTS5, cifrado, revocación y paquetes | `src/rag/knowledge-library.mjs`, `src/rag/local-rag.mjs`, `expanded.js` | Ola 2 | `tests/kort-knowledge-ola2.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
+| Intelligence Lab V5 Fase 3: documental, coordinador, skills 40/40, `gemma3:4b` OCR | `src/intelligence/document-intelligence.mjs`, `ai-coordinator.mjs`, `skill-library.mjs`, `model-registry.mjs`, `subscription-optimizer.mjs` | `35ff4cad` | `tests/kort-fase3-applied-and-knowledge.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
+| Espacio de Kort: 8 flujos (autorizar, citas, proyecto, Founder, delegación, seguimientos, revocar) | `src/local-server.mjs`, `apps/desktop-windows/**` | Ola 3 | `tests/kort-fase3-espacio-flujos.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
+| Conectores: `implementationStatus` + `liveVerificationStatus` | `src/personal-assistant/connectors-status.mjs`, `expanded.js` | Ola 3 | `tests/kort-fase3-espacio-flujos.test.mjs`, `tests/kort-v5-connectors-events.test.mjs` | CI/VM + Simulado; físico Acer pendiente |
 
 ## Qué cancela STOP (Sección 13)
 

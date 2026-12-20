@@ -161,6 +161,11 @@ export async function createHybridFtsIndex(options = {}) {
         vectorRows = vectorRows.filter((row) => indexPathKey(row.filePath) !== indexPathKey(filePath));
         return removed;
       },
+      async deleteByFilePath(filePath) {
+        const removed = this.removeByFile(filePath);
+        if (vectorsJsonPath) await saveVectorsJson(vectorsJsonPath, vectorRows);
+        return removed;
+      },
       removeByPrefix(prefix) {
         const removed = memory.removeByPrefix(prefix);
         vectorRows = vectorRows.filter((row) => !pathIsUnderPrefix(row.filePath, prefix));
@@ -275,6 +280,9 @@ export async function createHybridFtsIndex(options = {}) {
       }
       memory.removeByFile(filePath);
       return ids.length;
+    },
+    async deleteByFilePath(filePath) {
+      return this.removeByFile(filePath);
     },
     removeByPrefix(prefix) {
       const rows = db.prepare("SELECT id, file_path AS filePath FROM rag_chunks").all();

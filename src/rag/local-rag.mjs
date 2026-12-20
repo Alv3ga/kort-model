@@ -45,6 +45,74 @@ export async function createLocalHybridRag(options = {}) {
     vectors.set(row.chunkId, row.vector);
   }
 
+  async function ingestExtractedText(absolutePath, text, namespace, ingestOpts = {}) {
+    assertDomainId(namespace);
+    if (shouldExcludeFromIndex(absolutePath, text)) {
+      return { ingested: 0, skipped: true, reason: "secreto_excluido", file: absolutePath };
+    }
+    await index.deleteByFilePath?.(absolutePath);
+    index.removeByFile?.(absolutePath);
+    for (const [chunkId, meta] of [...chunkMeta.entries()]) {
+      if (indexPathKey(meta.filePath) === indexPathKey(absolutePath)) {
+        chunkMeta.delete(chunkId);
+        vectors.delete(chunkId);
+      }
+    }
+    const lang = ingestOpts.lang ?? detectDocumentLang(text);
+    const pages = ingestOpts.pages ?? [{ page: 1, section: ingestOpts.section ?? "doc" }];
+    let modifiedAt = ingestOpts.modifiedAt ?? null;
+    if (!modifiedAt) {
+      try {
+        modifiedAt = (await stat(absolutePath)).mtime.toISOString();
+      } catch {
+        modifiedAt = new Date().toISOString();
+      }
+    }
+    const parts = chunkText(text);
+    const ingested = [];
+    for (let i = 0; i < parts.length; i++) {
+      const id = randomUUID();
+      const page = pages[0]?.page ?? 1;
+      const section = pages[0]?.section ?? `chunk-${i}`;
+      const meta = {
+        namespace,
+        filePath: absolutePath,
+        lang,
+        page,
+        section,
+        body: parts[i],
+        modifiedAt,
+        degraded: ingestOpts.degraded === true,
+        ocr: ingestOpts.ocr ?? null
+      };
+      await index.ingestChunk({
+        id,
+        namespace,
+        filePath: absolutePath,
+        lang,
+        page,
+        section,
+        body: parts[i]
+      });
+      chunkMeta.set(id, meta);
+      const vec = await embedder.embed(parts[i]);
+      if (vec) {
+        vectors.set(id, vec);
+        await index.persistVector(id, meta, vec);
+      }
+      ingested.push({ id, lang, file: absolutePath, page, section });
+    }
+    const receiptPayload = { action: "rag.ingest", file: absolutePath, namespace, chunks: ingested.length };
+    const sha256 = createHash("sha256").update(JSON.stringify(receiptPayload)).digest("hex");
+    return {
+      ingested: ingested.length,
+      modifiedAt,
+      degraded: ingestOpts.degraded === true,
+      ocr: ingestOpts.ocr ?? null,
+      receipt: { ...receiptPayload, sha256 }
+    };
+  }
+
   async function ingestFile(userPath, namespace, ingestOpts = {}) {
     assertDomainId(namespace);
     const { absolute } = await resolveAllowlistedPath(userPath, authorizedRoots);
@@ -60,57 +128,12 @@ export async function createLocalHybridRag(options = {}) {
       }
     }
     const extracted = await extractDocumentText(absolute, ingestOpts);
-    const text = extracted.text;
-    const pages = extracted.pages;
-    if (shouldExcludeFromIndex(absolute, text)) {
-      return { ingested: 0, skipped: true, reason: "secreto_excluido", file: absolute };
-    }
-    const lang = ingestOpts.lang ?? detectDocumentLang(text);
-    const fileStat = await stat(absolute);
-    const modifiedAt = fileStat.mtime.toISOString();
-    const parts = chunkText(text);
-    const ingested = [];
-    for (let i = 0; i < parts.length; i++) {
-      const id = randomUUID();
-      const page = pages[0]?.page ?? 1;
-      const section = pages[0]?.section ?? `chunk-${i}`;
-      const meta = {
-        namespace,
-        filePath: absolute,
-        lang,
-        page,
-        section,
-        body: parts[i],
-        modifiedAt,
-        degraded: extracted.degraded === true,
-        ocr: extracted.ocr ?? null
-      };
-      await index.ingestChunk({
-        id,
-        namespace,
-        filePath: absolute,
-        lang,
-        page,
-        section,
-        body: parts[i]
-      });
-      chunkMeta.set(id, meta);
-      const vec = await embedder.embed(parts[i]);
-      if (vec) {
-        vectors.set(id, vec);
-        await index.persistVector(id, meta, vec);
-      }
-      ingested.push({ id, lang, file: absolute, page, section });
-    }
-    const receiptPayload = { action: "rag.ingest", file: absolute, namespace, chunks: ingested.length };
-    const sha256 = createHash("sha256").update(JSON.stringify(receiptPayload)).digest("hex");
-    return {
-      ingested: ingested.length,
-      modifiedAt,
+    return ingestExtractedText(absolute, extracted.text, namespace, {
+      ...ingestOpts,
+      pages: extracted.pages,
       degraded: extracted.degraded === true,
-      ocr: extracted.ocr ?? null,
-      receipt: { ...receiptPayload, sha256 }
-    };
+      ocr: extracted.ocr ?? null
+    });
   }
 
   async function ingestAllowlistedDirectory(dirPath, namespace) {
@@ -195,6 +218,11 @@ export async function createLocalHybridRag(options = {}) {
     return { removed };
   }
 
+  async function removeDocument(filePath) {
+    await index.deleteByFilePath?.(filePath);
+    return removeFile(filePath);
+  }
+
   function removePrefix(prefix) {
     const removed = index.removeByPrefix?.(prefix) ?? 0;
     for (const [chunkId, meta] of [...chunkMeta.entries()]) {
@@ -210,9 +238,11 @@ export async function createLocalHybridRag(options = {}) {
     backend: index.backend,
     authorizedRoots,
     ingestFile,
+    ingestExtractedText,
     ingestAllowlistedDirectory,
     search,
     removeFile,
+    removeDocument,
     removePrefix,
     exportChunks() {
       return (index.exportChunks?.() ?? []).map((chunk) => ({

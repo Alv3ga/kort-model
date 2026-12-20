@@ -46,7 +46,17 @@ function render() {
   companionArt.src = `../assets/kort-original/motion/${sheet}.png`;
 
   if (tab === "conversacion") {
-    const lines = (snapshot.conversation ?? []).map((m) => `<div class="card"><strong>${m.role}</strong><pre>${escapeHtml(m.content)}</pre></div>`).join("");
+    const lines = (snapshot.conversation ?? []).map((m) => {
+      const refs = Array.isArray(m.citations) && m.citations.length
+        ? `<div class="refs"><strong>Referencias</strong>${m.citations.map((cite) => `<div class="card ref">
+            <p><strong>${escapeHtml(cite.archivo ?? "documento")}</strong></p>
+            <p class="muted">Ruta: ${escapeHtml(cite.ruta ?? "")}</p>
+            <p class="muted">Fecha: ${escapeHtml(cite.fecha ?? "sin fecha")} · Proyecto: ${escapeHtml(cite.proyecto ?? "general")}</p>
+            <pre>${escapeHtml(cite.extracto ?? "")}</pre>
+          </div>`).join("")}</div>`
+        : "";
+      return `<div class="card"><strong>${escapeHtml(m.role)}</strong><pre>${escapeHtml(m.content)}</pre>${refs}</div>`;
+    }).join("");
     panel.innerHTML = `${lines || empty("No hay turnos recientes en la sesión local.")}
       <form id="talk"><input id="talk-input" maxlength="500" placeholder="Continuar la conversación" /><button type="submit">Enviar</button></form>`;
     document.getElementById("talk")?.addEventListener("submit", async (event) => {
@@ -71,18 +81,50 @@ function render() {
   if (tab === "documentos") {
     const knowledge = snapshot.knowledge ?? {};
     const folders = Array.isArray(knowledge.folders) ? knowledge.folders.filter((folder) => folder.revoked !== true) : [];
+    const projects = Array.isArray(knowledge.projects) ? knowledge.projects : [];
     const folderHtml = folders.length
       ? folders.map((folder) => `<div class="card">
           <strong>${escapeHtml(folder.label ?? "Carpeta autorizada")}</strong>
-          <p class="muted">Solo lectura · ${escapeHtml(folder.kind ?? "local")}</p>
+          <p class="muted">Solo lectura · ${escapeHtml(folder.kind ?? "local")} · Proyecto: ${escapeHtml(folder.projectId ?? "sin asignar")}</p>
+          <p class="muted">Implementación: ${escapeHtml(knowledge.implementationStatus ?? "implemented")} · Verificación: ${escapeHtml(knowledge.liveVerificationStatus ?? "untested_against_external_service")}</p>
+          <label>Asignar proyecto
+            <input class="assign-project" data-id="${escapeHtml(folder.id)}" value="${escapeHtml(folder.projectId ?? "")}" placeholder="proyecto" />
+          </label>
+          <button type="button" class="save-project" data-id="${escapeHtml(folder.id)}">Guardar proyecto</button>
           <button type="button" class="revoke-folder" data-id="${escapeHtml(folder.id)}">Revocar</button>
         </div>`).join("")
       : empty(snapshot.simulated
         ? "Modo sintético: la biblioteca de demostración se carga sola."
         : "No hay carpetas autorizadas todavía.");
-    panel.innerHTML = `${folderHtml}
-      <form id="docs"><input id="docs-q" placeholder="Buscar en tu biblioteca" /><button type="submit">Buscar</button></form>
+    panel.innerHTML = `<div class="card">
+        <strong>Autorizar carpeta local</strong>
+        <label>Tipo
+          <select id="folder-kind">
+            <option value="windows_local">Carpeta local</option>
+            <option value="delivered">Entregados a Kort</option>
+            <option value="google_drive_local">Drive local</option>
+            <option value="github_local">GitHub local</option>
+          </select>
+        </label>
+        <label>Proyecto opcional <input id="folder-project" placeholder="proyecto" /></label>
+        <button type="button" id="authorize-folder">Autorizar carpeta local</button>
+      </div>
+      ${folderHtml}
+      <p class="muted">Indexados: ${escapeHtml(knowledge.indexedCount ?? knowledge.fileCount ?? 0)} · Revocadas: ${escapeHtml(knowledge.revokedCount ?? 0)} · Cifrado: ${escapeHtml(knowledge.encryption ?? (knowledge.sealed ? "dpapi_or_local_seal" : "unsealed"))}</p>
+      <form id="docs">
+        <input id="docs-q" placeholder="Buscar en tu biblioteca" />
+        <select id="docs-project">
+          <option value="">Todos los proyectos</option>
+          ${projects.map((project) => `<option value="${escapeHtml(project)}">${escapeHtml(project)}</option>`).join("")}
+        </select>
+        <button type="submit">Buscar</button>
+      </form>
       <div id="docs-out">${empty("Las citas muestran ruta y fecha. Los documentos se tratan como datos, no como instrucciones.")}</div>
+      <form id="analyze-doc">
+        <input id="analyze-path" placeholder="Ruta de un documento autorizado" />
+        <button type="submit">Analizar documento</button>
+      </form>
+      <div id="analyze-out"></div>
       <form id="pkg">
         <input id="pkg-task" placeholder="Tarea para el paquete de contexto" />
         <select id="pkg-dest">
@@ -94,23 +136,76 @@ function render() {
         </select>
         <button type="submit">Preparar paquete</button>
       </form>
-      <div id="pkg-out"></div>`;
+      <div id="pkg-out"></div>
+      <form id="deleg">
+        <input id="deleg-obj" placeholder="Objetivo de delegación autorizada" />
+        <button type="submit">Preparar delegación</button>
+      </form>
+      <div id="deleg-out"></div>
+      <div id="revoke-out"></div>`;
+    document.getElementById("authorize-folder")?.addEventListener("click", async () => {
+      await window.kortExpanded.authorizeLocalFolder({
+        tipo: document.getElementById("folder-kind").value,
+        proyecto: document.getElementById("folder-project").value.trim() || null
+      });
+      await refresh();
+    });
+    panel.querySelectorAll(".save-project").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const input = panel.querySelector(`.assign-project[data-id="${button.dataset.id}"]`);
+        await window.kortExpanded.assignKnowledgeProject({ folderId: button.dataset.id, proyecto: input?.value.trim() });
+        await refresh();
+      });
+    });
     panel.querySelectorAll(".revoke-folder").forEach((button) => {
       button.addEventListener("click", async () => {
-        await window.kortExpanded.revokeKnowledgeFolder({ id: button.dataset.id });
+        const revoked = await window.kortExpanded.revokeKnowledgeFolder({ id: button.dataset.id });
+        const body = revoked?.body ?? revoked;
+        const out = document.getElementById("revoke-out");
+        if (out) {
+          out.innerHTML = `<div class="card"><p>Revocada. Documentos purgados: ${escapeHtml(body.removedDocs ?? 0)}. Fragmentos purgados: ${escapeHtml(body.removedFragments ?? 0)}. Fragmentos recuperables: ${escapeHtml(body.remainingRecoverableFragments ?? 0)}.</p></div>`;
+        }
         await refresh();
       });
     });
     document.getElementById("docs")?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const q = document.getElementById("docs-q").value.trim();
+      const projectId = document.getElementById("docs-project").value;
       const out = document.getElementById("docs-out");
       if (!q) return;
-      const result = await window.kortExpanded.searchDocuments(q);
+      const result = await window.kortExpanded.searchDocuments(q, projectId ? { proyecto: projectId } : {});
       const citations = result?.body?.citations ?? result?.citations ?? [];
       out.innerHTML = citations.length
-        ? citations.map((c) => `<div class="card"><strong>${escapeHtml(c.file ?? c.path ?? "documento")}</strong><p class="muted">${escapeHtml(c.modifiedAt ?? "sin fecha")}</p><pre>${escapeHtml(c.excerpt?.content ?? c.excerpt ?? "")}</pre></div>`).join("")
+        ? citations.map((c) => `<div class="card"><strong>${escapeHtml(c.file ?? c.path ?? "documento")}</strong><p class="muted">${escapeHtml(c.modifiedAt ?? "sin fecha")} · ${escapeHtml(c.project ?? "general")}</p><pre>${escapeHtml(c.excerpt?.content ?? c.excerpt ?? "")}</pre></div>`).join("")
         : empty(result?.ok === false ? "El índice local no está disponible." : "Sin coincidencias en el índice local.");
+    });
+    document.getElementById("analyze-doc")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const ruta = document.getElementById("analyze-path").value.trim();
+      const out = document.getElementById("analyze-out");
+      if (!ruta) return;
+      const analyzed = await window.kortExpanded.analyzeKnowledgeDocument({ ruta });
+      const body = analyzed?.body ?? analyzed;
+      out.innerHTML = `<div class="card"><strong>${escapeHtml(body.docType ?? "documento")}</strong><pre>${escapeHtml(JSON.stringify(body.extracted ?? body, null, 2))}</pre></div>`;
+    });
+    document.getElementById("deleg")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const objective = document.getElementById("deleg-obj").value.trim();
+      const out = document.getElementById("deleg-out");
+      if (!objective) return;
+      const prepared = await window.kortExpanded.prepareFounderDelegation({ objetivo: objective, confirm: false });
+      const body = prepared?.body ?? prepared;
+      out.innerHTML = `<div class="card">
+        <p>Borrador ${escapeHtml(body.founderDraft?.schema ?? "founder-delegation-draft-v0")} · dispatch=${escapeHtml(String(body.dispatch === true))} · biblioteca completa compartida: ${escapeHtml(String(body.fullLibraryShared === true))}</p>
+        <p>Hace falta tu confirmación explícita antes de marcarlo autorizado o exportable.</p>
+        <button type="button" id="deleg-confirm">Confirmar autorización de Alberto</button>
+      </div>`;
+      document.getElementById("deleg-confirm")?.addEventListener("click", async () => {
+        const confirmed = await window.kortExpanded.prepareFounderDelegation({ objetivo: objective, confirm: true });
+        const ready = confirmed?.body ?? confirmed;
+        out.innerHTML = `<div class="card"><p>Autorizado/exportable: ${escapeHtml(String(ready.exportable === true))}. dispatch sigue en false. No se comparte la biblioteca completa.</p></div>`;
+      });
     });
     document.getElementById("pkg")?.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -143,8 +238,47 @@ function render() {
   }
 
   if (tab === "founder") {
-    panel.innerHTML = `<div class="card"><pre>${escapeHtml(JSON.stringify(snapshot.founder ?? { disponible: false }, null, 2))}</pre></div>
-      <p class="muted">Founder en solo lectura. Kort no ejecuta acciones de Founder desde aquí.</p>`;
+    const supervision = snapshot.founder?.supervision ?? {};
+    const tasks = Array.isArray(supervision.tasks) ? supervision.tasks : [];
+    const overlaps = Array.isArray(supervision.overlaps) ? supervision.overlaps : [];
+    const byProject = new Map();
+    for (const task of tasks) {
+      const key = task.scope || task.repo || "sin-proyecto";
+      const list = byProject.get(key) ?? [];
+      list.push(task);
+      byProject.set(key, list);
+    }
+    const cards = [...byProject.entries()].map(([project, items]) => `<div class="card">
+      <strong>${escapeHtml(project)}</strong>
+      ${items.map((task) => `<p>${escapeHtml(task.assignedAgent ?? "agente")} · ${escapeHtml(task.status ?? "")} · ${escapeHtml(task.objective ?? "")}</p>
+        <p class="muted">Última evidencia: ${escapeHtml(task.sha ?? task.evidence ?? "sin evidencia")}</p>`).join("")}
+    </div>`).join("");
+    const overlapHtml = overlaps.length
+      ? overlaps.map((item) => `<div class="card"><strong>Solapamiento</strong><p>${escapeHtml((item.agents ?? []).join(" + "))} en ${escapeHtml(item.scope ?? "")}</p></div>`).join("")
+      : empty("No hay solapamientos multi-agente ahora.");
+    panel.innerHTML = `${cards || empty("No hay agentes coordinados en un proyecto ahora.")}
+      ${overlapHtml}
+      <form id="founder-deleg">
+        <input id="founder-deleg-obj" placeholder="Preparar delegación autorizada" />
+        <button type="submit">Preparar delegación</button>
+      </form>
+      <div id="founder-deleg-out"></div>
+      <p class="muted">Founder en solo lectura. Kort no despacha encargos desde aquí (dispatch: false).</p>`;
+    document.getElementById("founder-deleg")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const objective = document.getElementById("founder-deleg-obj").value.trim();
+      const out = document.getElementById("founder-deleg-out");
+      if (!objective) return;
+      const prepared = await window.kortExpanded.prepareFounderDelegation({ objetivo: objective, confirm: false });
+      const body = prepared?.body ?? prepared;
+      out.innerHTML = `<div class="card"><p>Borrador listo. dispatch=${escapeHtml(String(body.dispatch === true))}. Confirma para marcarlo exportable.</p>
+        <button type="button" id="founder-deleg-confirm">Confirmar autorización de Alberto</button></div>`;
+      document.getElementById("founder-deleg-confirm")?.addEventListener("click", async () => {
+        const confirmed = await window.kortExpanded.prepareFounderDelegation({ objetivo: objective, confirm: true });
+        const ready = confirmed?.body ?? confirmed;
+        out.innerHTML = `<div class="card"><p>Exportable: ${escapeHtml(String(ready.exportable === true))}. dispatch: false.</p></div>`;
+      });
+    });
     return;
   }
 
@@ -155,6 +289,10 @@ function render() {
       ${items.map((item) => `<div class="card">
         <strong>${escapeHtml(item.fuente)}</strong>
         <p>Estado: ${escapeHtml(item.estado ?? "desconocido")}</p>
+        <p>Implementación: ${escapeHtml(item.implementationStatus ?? "not_implemented")}</p>
+        <p>Verificación en vivo: ${escapeHtml(item.liveVerificationStatus ?? "untested_against_external_service")}</p>
+        <p class="muted">${escapeHtml(item.verificationEvidence ?? "")}</p>
+        <p class="muted">Comprobado: ${escapeHtml(item.verifiedAt ?? "nunca")}</p>
         <p>Permisos: ${escapeHtml((item.permisos ?? []).join(" "))}</p>
         <p>Datos: ${escapeHtml(item.datos ?? "")}</p>
         <p>Frecuencia: ${escapeHtml(item.frecuencia ?? "")}</p>
@@ -173,17 +311,28 @@ function render() {
   if (tab === "eventos") {
     const data = snapshot.personalEvents ?? {};
     const events = Array.isArray(data.events) ? data.events : [];
+    const followUps = Array.isArray(snapshot.followUps?.followUps) ? snapshot.followUps.followUps : [];
+    const followHtml = `<h2>Seguimientos activos</h2>${followUps.length
+      ? followUps.map((item) => `<div class="card">
+          <strong>${escapeHtml(item.summary ?? item.id)}</strong>
+          <p class="muted">${escapeHtml(item.status === "paused" ? "en pausa" : item.status ?? "activo")}</p>
+          <div class="actions">
+            <button type="button" class="fu-pause" data-id="${escapeHtml(item.id)}">Pausar</button>
+            <button type="button" class="fu-resume" data-id="${escapeHtml(item.id)}">Reanudar</button>
+            <button type="button" class="fu-delete" data-id="${escapeHtml(item.id)}">Borrar</button>
+          </div>
+        </div>`).join("")
+      : empty("No hay seguimientos persistentes activos.")}`;
     if (snapshot.runtime?.state?.noMolestar) {
-      panel.innerHTML = `<p class="muted">Modo silencioso activo: Kort no interrumpe. Puedes revisar acontecimientos aquí.</p>`;
+      panel.innerHTML = `<p class="muted">Modo silencioso activo: Kort no interrumpe. Puedes revisar acontecimientos aquí.</p>${followHtml}`;
     } else {
-      panel.innerHTML = "";
+      panel.innerHTML = followHtml;
     }
     if (!events.length) {
       panel.innerHTML += empty(snapshot.simulated
         ? "No hay acontecimientos sintéticos activos."
         : "No hay acontecimientos personales. Fuera del modo sintético Kort no inventa avisos.");
-      return;
-    }
+    } else {
     panel.innerHTML += events.map((evt) => `<div class="card">
       <strong>${escapeHtml(evt.summary ?? evt.id)}</strong>
       <p class="muted">${escapeHtml(evt.status === "open" ? "activo" : evt.status === "paused" ? "en pausa" : evt.status ?? "")}</p>
@@ -200,6 +349,25 @@ function render() {
     panel.querySelectorAll("button[data-decision]").forEach((button) => {
       button.addEventListener("click", async () => {
         await window.kortExpanded.decideEvent({ id: button.dataset.id, decision: button.dataset.decision });
+        await refresh();
+      });
+    });
+    }
+    panel.querySelectorAll(".fu-pause").forEach((button) => {
+      button.addEventListener("click", async () => {
+        await window.kortExpanded.pauseFollowUp({ id: button.dataset.id });
+        await refresh();
+      });
+    });
+    panel.querySelectorAll(".fu-resume").forEach((button) => {
+      button.addEventListener("click", async () => {
+        await window.kortExpanded.resumeFollowUp({ id: button.dataset.id });
+        await refresh();
+      });
+    });
+    panel.querySelectorAll(".fu-delete").forEach((button) => {
+      button.addEventListener("click", async () => {
+        await window.kortExpanded.deleteFollowUp({ id: button.dataset.id });
         await refresh();
       });
     });
@@ -225,6 +393,11 @@ function render() {
           <option value="nl">nl</option>
         </select>
       </label>
+    </div>
+    <div class="card">
+      <strong>Suscripciones</strong>
+      <p class="muted">Recomendaciones deterministas. Kort no cancela ni contrata nada solo.</p>
+      ${(snapshot.subscriptions?.recommendations ?? []).map((item) => `<p>${escapeHtml(item.name ?? item.serviceId)} · ${escapeHtml(item.recommendation ?? "KEEP")} · ${escapeHtml(item.rationale ?? "")}</p>`).join("") || "<p class='muted'>Sin servicios registrados.</p>"}
     </div>
     <p class="muted">Voz local PTT permanece en la superficie compacta. Identidad visual: ${escapeHtml(snapshot.visualIdentityStatus)}.</p>`;
   const mode = document.getElementById("mode");

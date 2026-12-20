@@ -14,7 +14,7 @@ import { openMemory } from "../src/memory-store.mjs";
 import { prepareSyntheticProfile } from "../src/profile-seal.mjs";
 
 test("[V5 §4/§5] selectModelForTask extiende model-router sin duplicarlo y respeta VRAM 8 GB y prudencia financiera", () => {
-  const installed = ["qwen3.5:4b", "qwen3:8b", "llava:latest"];
+  const installed = ["qwen3.5:4b", "qwen3:8b", "gemma3:4b", "llava:latest"];
 
   const fin = selectModelForTask({
     text: "¿Cuánto IRPF me ahorro si amortizo 10.000 euros de hipoteca?",
@@ -27,9 +27,17 @@ test("[V5 §4/§5] selectModelForTask extiende model-router sin duplicarlo y res
     text: "Analiza esta imagen de la factura con OCR",
     installedModels: installed
   });
-  assert.equal(vis.model, "llava:latest");
+  assert.equal(vis.model, "gemma3:4b");
+  assert.equal(vis.strategy, "specialized_vision_on_demand");
   assert.equal(vis.requireUnloadPrevious, true);
   assert.ok(vis.vramEstimatedGb <= 8.0);
+
+  const visLlavaOnly = selectModelForTask({
+    text: "Analiza esta imagen de la factura con OCR",
+    installedModels: ["qwen3.5:4b", "llava:latest"]
+  });
+  assert.equal(visLlavaOnly.model, null);
+  assert.equal(visLlavaOnly.strategy, "fail_closed_no_vision_model");
 
   const longit = selectModelForTask({
     text: "Compara la evolución y contradicciones de este proyecto en varias sesiones",

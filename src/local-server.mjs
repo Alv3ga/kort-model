@@ -14,6 +14,7 @@ export function presentTurn(result) {
     ...(result.gmail ? { gmail: result.gmail } : {}),
     ...(result.calendar ? { calendar: result.calendar } : {}),
     ...(result.rag ? { rag: result.rag } : {}),
+    ...(Array.isArray(result.citations) && result.citations.length ? { citations: result.citations } : {}),
     ...(result.jobs ? { trabajos: result.jobs } : {}),
     ...(result.latency ? { latencia: result.latency } : {})
   };
@@ -212,7 +213,25 @@ export function startConversationServer({
         if (!payload || typeof payload.consulta !== "string" || !payload.consulta.trim()) {
           return send(400, denied("Falta la consulta."));
         }
-        return send(200, await exclusive(() => handle.searchDocuments(payload.consulta)));
+        return send(200, await exclusive(() => handle.searchDocuments(payload.consulta, payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/autorizar") {
+        if (!handle.authorizeKnowledgeFolder) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.authorizeKnowledgeFolder(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/proyecto") {
+        if (!handle.assignKnowledgeProject) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.assignKnowledgeProject(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/analizar") {
+        if (!handle.analyzeKnowledgeDocument) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 65536);
+        return send(200, await exclusive(() => handle.analyzeKnowledgeDocument(payload)));
       }
       if (request.method === "GET" && url.pathname === "/documentos/biblioteca") {
         if (!handle.listKnowledgeLibrary) return send(404, denied("Ruta no disponible."));
@@ -275,6 +294,38 @@ export function startConversationServer({
       if (request.method === "GET" && url.pathname === "/director/estado") {
         if (!handle.directorStatus) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.directorStatus()));
+      }
+      if (request.method === "POST" && url.pathname === "/founder/delegacion/preparar") {
+        if (!handle.prepareFounderDelegation) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.prepareFounderDelegation(payload)));
+      }
+      if (request.method === "GET" && url.pathname === "/seguimientos") {
+        if (!handle.listFollowUps) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listFollowUps()));
+      }
+      if (request.method === "POST" && url.pathname === "/seguimientos/pausar") {
+        if (!handle.pauseFollowUp) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.pauseFollowUp(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/seguimientos/reanudar") {
+        if (!handle.resumeFollowUp) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.resumeFollowUp(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/seguimientos/borrar") {
+        if (!handle.deleteFollowUp) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.deleteFollowUp(payload)));
+      }
+      if (request.method === "GET" && url.pathname === "/suscripciones") {
+        if (!handle.listSubscriptions) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listSubscriptions()));
       }
       if (request.method === "POST" && url.pathname === "/kortia/factura/preview") {
         if (!handle.previewKortiaInvoice) return send(404, denied("Ruta no disponible."));

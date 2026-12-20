@@ -31,8 +31,10 @@ export function memorySession() {
     recent(limit = 8) {
       return messages.slice(-limit);
     },
-    async add(role, content) {
-      messages.push({ role, content, at: new Date().toISOString() });
+    async add(role, content, extra = {}) {
+      const turn = { role, content, at: new Date().toISOString() };
+      if (Array.isArray(extra.citations) && extra.citations.length) turn.citations = extra.citations;
+      messages.push(turn);
     },
     async purgeTurnsForMemory(memoryId, sensitiveText) {
       const needles = Array.isArray(sensitiveText) ? sensitiveText : [sensitiveText];
@@ -95,9 +97,11 @@ export async function openSession(dir, options = {}) {
     recent(limit = 8) {
       return messages.slice(-limit);
     },
-    add(role, content) {
+    add(role, content, extra = {}) {
       return claim.exclusive(async () => {
-        const next = messages.concat([{ role, content, at: now() }]).slice(-LIMIT);
+        const turn = { role, content, at: now() };
+        if (Array.isArray(extra.citations) && extra.citations.length) turn.citations = extra.citations;
+        const next = messages.concat([turn]).slice(-LIMIT);
         await persistMessages(next);
       });
     },

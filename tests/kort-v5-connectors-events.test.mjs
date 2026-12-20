@@ -25,7 +25,12 @@ test("[V5] conectores personales se describen sin credenciales y solo lectura", 
   const json = JSON.stringify(described);
   assert.equal(json.includes("refresh_token"), false);
   assert.equal(json.includes("access_token"), false);
-  assert.equal(described.conectores.length, 3);
+  assert.equal(described.conectores.length, 4);
+  assert.equal(described.conectores[0].implementationStatus, "implemented");
+  assert.equal(described.conectores[0].liveVerificationStatus, "tested_synthetic_only");
+  assert.ok(described.conectores[0].verifiedAt);
+  assert.ok(described.conectores[0].verificationEvidence);
+  assert.notEqual(described.conectores[0].liveVerificationStatus, "verified_live_readonly");
   assert.match(described.conectores[0].fuente, /Gmail solo lectura/);
   assert.match(described.conectores[1].fuente, /Calendar solo lectura/);
   assert.deepEqual(GOOGLE_OAUTH_SCOPES_MINIMAL, [
