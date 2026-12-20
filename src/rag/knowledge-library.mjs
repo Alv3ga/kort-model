@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { canonicalExistingPath } from "./path-security.mjs";
 import { writeAtomic } from "../durable-file.mjs";
 import { isSealed, openText, sealText } from "../seal.mjs";
 import { detectUntrustedInjection } from "../personal-assistant/live-briefing.mjs";
@@ -108,7 +109,7 @@ export async function openKnowledgeLibrary(options = {}) {
   }
 
   async function authorizeFolder({ folderPath, kind = "windows_local", label = null } = {}) {
-    const absolute = path.resolve(folderPath);
+    const absolute = await canonicalExistingPath(folderPath);
     const existing = catalog.folders.find((folder) => folder.path === absolute);
     if (existing) {
       existing.revoked = false;
@@ -191,13 +192,14 @@ export async function openKnowledgeLibrary(options = {}) {
   }
 
   async function revokeFolder(folderIdOrPath) {
+    const canonical = await canonicalExistingPath(folderIdOrPath);
     const folder = catalog.folders.find(
-      (item) => item.id === folderIdOrPath || item.path === path.resolve(String(folderIdOrPath ?? ""))
+      (item) => item.id === folderIdOrPath || item.path === canonical || item.path === path.resolve(String(folderIdOrPath ?? ""))
     );
     if (!folder) return { ok: false, reason: "carpeta_no_encontrada" };
     folder.revoked = true;
     folder.revokedAt = new Date().toISOString();
-    rag.removePrefix(folder.path);
+    rag.removePrefix(await canonicalExistingPath(folder.path));
     for (const file of Object.keys(catalog.files)) {
       if (catalog.files[file].folderId === folder.id) delete catalog.files[file];
     }

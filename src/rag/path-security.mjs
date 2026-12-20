@@ -1,6 +1,26 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 
+export function indexPathKey(filePath) {
+  const normalized = path.resolve(String(filePath ?? "")).replace(/\\/g, "/");
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
+export function pathIsUnderPrefix(filePath, prefix) {
+  const file = indexPathKey(filePath);
+  const root = indexPathKey(prefix);
+  return file === root || file.startsWith(root.endsWith("/") ? root : `${root}/`);
+}
+
+export async function canonicalExistingPath(filePath) {
+  const resolved = path.resolve(String(filePath ?? ""));
+  try {
+    return await realpath(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
 /**
  * Resuelve rutas autorizadas (allowlist explícita del usuario).
  * Fail-closed ante path traversal y symlinks que escapan de las raíces.

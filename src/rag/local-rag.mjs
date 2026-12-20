@@ -5,7 +5,7 @@ import { assertDomainId } from "../domains/skill-packs.mjs";
 import { wrapUntrustedData } from "../personal-assistant/security/untrusted-data.mjs";
 import { createOllamaEmbeddingClient, cosineSimilarity, reciprocalRankFusion } from "./embeddings-ollama.mjs";
 import { createHybridFtsIndex } from "./fts-index.mjs";
-import { assertSafeExtension, resolveAllowlistedPath } from "./path-security.mjs";
+import { assertSafeExtension, indexPathKey, pathIsUnderPrefix, resolveAllowlistedPath } from "./path-security.mjs";
 import { shouldExcludeFromIndex } from "./secret-exclusion.mjs";
 import { detectDocumentLang, extractDocumentText, isOcrImagePath } from "./text-extract.mjs";
 
@@ -54,7 +54,7 @@ export async function createLocalHybridRag(options = {}) {
     }
     index.removeByFile?.(absolute);
     for (const [chunkId, meta] of [...chunkMeta.entries()]) {
-      if (meta.filePath === absolute) {
+      if (indexPathKey(meta.filePath) === indexPathKey(absolute)) {
         chunkMeta.delete(chunkId);
         vectors.delete(chunkId);
       }
@@ -187,7 +187,7 @@ export async function createLocalHybridRag(options = {}) {
   function removeFile(filePath) {
     const removed = index.removeByFile?.(filePath) ?? 0;
     for (const [chunkId, meta] of [...chunkMeta.entries()]) {
-      if (meta.filePath === filePath) {
+      if (indexPathKey(meta.filePath) === indexPathKey(filePath)) {
         chunkMeta.delete(chunkId);
         vectors.delete(chunkId);
       }
@@ -198,7 +198,7 @@ export async function createLocalHybridRag(options = {}) {
   function removePrefix(prefix) {
     const removed = index.removeByPrefix?.(prefix) ?? 0;
     for (const [chunkId, meta] of [...chunkMeta.entries()]) {
-      if (meta.filePath === prefix || meta.filePath.startsWith(`${prefix}/`) || meta.filePath.startsWith(`${prefix}\\`)) {
+      if (pathIsUnderPrefix(meta.filePath, prefix)) {
         chunkMeta.delete(chunkId);
         vectors.delete(chunkId);
       }
@@ -255,8 +255,8 @@ export async function walkAllowlistedFiles(rootDir, authorizedRoots) {
         try {
           if (!isOcrImagePath(p)) assertSafeExtension(p);
           if (shouldExcludeFromIndex(p)) continue;
-          await resolveAllowlistedPath(p, authorizedRoots);
-          out.push(p);
+          const resolved = await resolveAllowlistedPath(p, authorizedRoots);
+          out.push(resolved.absolute);
         } catch {
           /* skip */
         }

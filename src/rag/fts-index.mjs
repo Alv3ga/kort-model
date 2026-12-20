@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadNodeSqlite } from "../storage/sqlite-backend.mjs";
 import { createMemoryBm25Index } from "./bm25-memory.mjs";
+import { indexPathKey, pathIsUnderPrefix } from "./path-security.mjs";
 
 const FTS_DDL = `
 CREATE TABLE IF NOT EXISTS rag_chunks (
@@ -157,12 +158,12 @@ export async function createHybridFtsIndex(options = {}) {
       },
       removeByFile(filePath) {
         const removed = memory.removeByFile(filePath);
-        vectorRows = vectorRows.filter((row) => row.filePath !== filePath);
+        vectorRows = vectorRows.filter((row) => indexPathKey(row.filePath) !== indexPathKey(filePath));
         return removed;
       },
       removeByPrefix(prefix) {
         const removed = memory.removeByPrefix(prefix);
-        vectorRows = vectorRows.filter((row) => !(row.filePath === prefix || row.filePath.startsWith(`${prefix}/`) || row.filePath.startsWith(`${prefix}\\`)));
+        vectorRows = vectorRows.filter((row) => !pathIsUnderPrefix(row.filePath, prefix));
         return removed;
       },
       close() {}
@@ -261,7 +262,12 @@ export async function createHybridFtsIndex(options = {}) {
       return db.prepare("SELECT id, namespace, file_path AS filePath, lang, page, section, body FROM rag_chunks").all();
     },
     removeByFile(filePath) {
-      const ids = db.prepare("SELECT id FROM rag_chunks WHERE file_path = ?").all(filePath).map((row) => row.id);
+      const key = indexPathKey(filePath);
+      const ids = db
+        .prepare("SELECT id, file_path AS filePath FROM rag_chunks")
+        .all()
+        .filter((row) => indexPathKey(row.filePath) === key)
+        .map((row) => row.id);
       for (const id of ids) {
         db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(id);
         db.prepare("DELETE FROM rag_chunks WHERE id = ?").run(id);
@@ -274,7 +280,7 @@ export async function createHybridFtsIndex(options = {}) {
       const rows = db.prepare("SELECT id, file_path AS filePath FROM rag_chunks").all();
       let removed = 0;
       for (const row of rows) {
-        if (row.filePath === prefix || row.filePath.startsWith(`${prefix}/`) || row.filePath.startsWith(`${prefix}\\`)) {
+        if (pathIsUnderPrefix(row.filePath, prefix)) {
           db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(row.id);
           db.prepare("DELETE FROM rag_chunks WHERE id = ?").run(row.id);
           db.prepare("DELETE FROM rag_vectors WHERE chunk_id = ?").run(row.id);

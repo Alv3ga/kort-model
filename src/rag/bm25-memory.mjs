@@ -1,3 +1,5 @@
+import { indexPathKey, pathIsUnderPrefix } from "./path-security.mjs";
+
 /**
  * Índice BM25 en memoria (0-model) cuando FTS5 / node:sqlite no está disponible.
  */
@@ -75,11 +77,11 @@ export function createMemoryBm25Index() {
     size: () => docs.size,
     listDocs: () => [...docs.values()],
     removeByFile(filePath) {
-      return removeWhere((doc) => doc.file === filePath);
+      const key = indexPathKey(filePath);
+      return removeWhere((doc) => indexPathKey(doc.file) === key);
     },
     removeByPrefix(prefix) {
-      const root = String(prefix ?? "");
-      return removeWhere((doc) => doc.file === root || doc.file.startsWith(root.endsWith("/") || root.endsWith("\\") ? root : `${root}/`) || doc.file.startsWith(`${root}\\`));
+      return removeWhere((doc) => pathIsUnderPrefix(doc.file, prefix));
     },
     clear: () => { docs.clear(); df.clear(); totalLen = 0; }
   };

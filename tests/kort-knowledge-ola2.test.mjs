@@ -117,7 +117,7 @@ test("[Knowledge] revocar carpeta borra el índice al momento y el índice queda
     assert.equal(revoked.ok, true);
     assert.equal(revoked.removedImmediately, true);
     const after = await ctx.dailyCapabilities.searchDocuments("PEC1 búsqueda informada UOC");
-    assert.equal(after.citations.some((cite) => String(cite.file).includes(`${path.sep}uoc${path.sep}`)), false);
+    assert.equal(after.citations.some((cite) => /[/\\]uoc[/\\]/i.test(String(cite.file))), false);
 
     const sealedIndex = await readFile(ctx.dailyCapabilities.knowledge.indexPath);
     assert.equal(isSealed(sealedIndex), true);
