@@ -48,16 +48,16 @@ export const DEFAULT_MODEL_REGISTRY = Object.freeze([
     quantization: "Q4_K_M",
     license: "Gemma-Terms",
     provenance: "ollama-local",
-    capabilities: Object.freeze(["chat", "classification", "multilingual"]),
+    capabilities: Object.freeze(["vision", "ocr", "document_understanding", "chat", "classification", "multilingual"]),
     languages: Object.freeze(["es", "en", "fr", "nl"]),
     contextWindow: 4096,
     vramGb: 3.3,
     ramGb: 4.5,
     toolSupport: false,
-    vision: false,
+    vision: true,
     tier: 1,
-    status: "candidate",
-    notes: "Alternativa ligera de respaldo en Tier 1."
+    status: "approved",
+    notes: "Verificado físicamente en RTX 5060 para OCR local exacto (70.8 tok/s, 3.3 GB VRAM, factura 100% exacta). Descartado como modelo principal de razonamiento frente a qwen3.5:4b."
   }),
   Object.freeze({
     id: "llava:latest",
@@ -74,8 +74,8 @@ export const DEFAULT_MODEL_REGISTRY = Object.freeze([
     toolSupport: false,
     vision: true,
     tier: 2,
-    status: "candidate",
-    notes: "Modelo multimodal ligero compatible con 8 GB VRAM (bajo demanda, descarga modelo de texto antes)."
+    status: "deprecated_refuses_es_ocr",
+    notes: "Prueba física RTX 5060: rechaza transcripción OCR en español. Preferir gemma3:4b para OCR."
   }),
   Object.freeze({
     id: "llama3.2-vision:latest",
@@ -92,8 +92,46 @@ export const DEFAULT_MODEL_REGISTRY = Object.freeze([
     toolSupport: false,
     vision: true,
     tier: 2,
-    status: "experimental",
-    notes: "Al límite de 8 GB VRAM (7.8 GB): solo bajo demanda tras descargar cualquier otro modelo."
+    status: "incompatible_8gb_http500",
+    notes: "Prueba física RTX 5060 8 GB: falla con Ollama HTTP 500 por límite de VRAM."
+  }),
+  Object.freeze({
+    id: "qwen3.5:9b",
+    family: "qwen3.5",
+    version: "3.5-9b",
+    quantization: "Q4_K_M",
+    license: "Apache-2.0",
+    provenance: "ollama-library",
+    capabilities: Object.freeze(["chat", "reasoning", "longitudinal", "planning", "tools", "multilingual"]),
+    languages: Object.freeze(["es", "en", "fr", "nl"]),
+    contextWindow: 4096,
+    vramGb: 5.8,
+    ramGb: 8.0,
+    toolSupport: true,
+    vision: false,
+    tier: 2,
+    status: "pending_download_approval",
+    downloadSizeGb: 5.8,
+    notes: "Candidato Fase 3 Tier 2 para comparar contra qwen3.5:4b y qwen3:8b. Requiere autorización humana antes de `ollama pull qwen3.5:9b`."
+  }),
+  Object.freeze({
+    id: "ministral-3:8b",
+    family: "ministral-3",
+    version: "3-8b",
+    quantization: "Q4_K_M",
+    license: "Apache-2.0",
+    provenance: "ollama-library",
+    capabilities: Object.freeze(["chat", "reasoning", "extraction", "tools", "multilingual"]),
+    languages: Object.freeze(["es", "en", "fr", "nl"]),
+    contextWindow: 4096,
+    vramGb: 5.2,
+    ramGb: 7.5,
+    toolSupport: true,
+    vision: false,
+    tier: 2,
+    status: "pending_download_approval",
+    downloadSizeGb: 5.2,
+    notes: "Candidato europeo (Mistral) Fase 3 con fuerte soporte ES/FR/EN/NL. Requiere autorización humana antes de `ollama pull ministral-3:8b`."
   })
 ]);
 
@@ -107,6 +145,20 @@ const LONGITUDINAL_HINT_RE =
 
 export function getModelSpec(modelId, registry = DEFAULT_MODEL_REGISTRY) {
   return registry.find((m) => m.id === modelId) ?? null;
+}
+
+export function listPendingDownloadModels(installedModels = [], registry = DEFAULT_MODEL_REGISTRY) {
+  const installed = new Set(installedModels);
+  return registry
+    .filter((m) => m.status === "pending_download_approval" && !installed.has(m.id))
+    .map((m) => ({
+      id: m.id,
+      license: m.license,
+      vramGb: m.vramGb,
+      downloadSizeGb: m.downloadSizeGb ?? m.vramGb,
+      pullCommand: `ollama pull ${m.id}`,
+      notes: m.notes
+    }));
 }
 
 /**
@@ -199,7 +251,7 @@ export function selectModelForTask({
   }
 
   const t1 =
-    registry.find((m) => m.tier === 1 && m.status === "approved" && fitsHardware(m)) ??
+    registry.find((m) => m.tier === 1 && !m.vision && m.status === "approved" && fitsHardware(m)) ??
     registry.find((m) => !m.vision && fitsHardware(m)) ??
     null;
 

@@ -144,6 +144,11 @@ export async function createHybridFtsIndex(options = {}) {
           vector: row.vector
         }));
       },
+      async deleteByFilePath(filePath) {
+        vectorRows = vectorRows.filter((row) => row.filePath !== filePath);
+        if (vectorsJsonPath) await saveVectorsJson(vectorsJsonPath, vectorRows);
+        if (typeof memory.deleteByFilePath === "function") memory.deleteByFilePath(filePath);
+      },
       close() {}
     };
   }
@@ -205,6 +210,11 @@ export async function createHybridFtsIndex(options = {}) {
         if (orQuery) rows = runMatch(orQuery);
       }
       return rows.map((r) => ({ ...r, bm25Score: Number(r.bm25Score) }));
+    },
+    async deleteByFilePath(filePath) {
+      db.prepare("DELETE FROM rag_fts WHERE file_path = ?").run(filePath);
+      db.prepare("DELETE FROM rag_chunks WHERE file_path = ?").run(filePath);
+      db.prepare("DELETE FROM rag_vectors WHERE file_path = ?").run(filePath);
     },
     async persistVector(chunkId, meta, vector) {
       db.prepare(

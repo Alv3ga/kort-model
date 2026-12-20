@@ -19,6 +19,10 @@
 | `src/intelligence/universal-runtime-profile.mjs` | Perfiles locales sin nube para Windows CPU 8 GB / iGPU 16 GB / dGPU 32 GB y Android Pixel 10 (guarda batería/térmica) | `UNIVERSAL_HARDWARE_PROFILES`, `selectUniversalProfile` |
 | `src/rag/fts-index.mjs` *(bugfix crítico)* | Fallback `OR` de términos de contenido en SQLite FTS5 cuando la consulta natural en español/inglés devuelve 0 resultados por `AND` implícito | `searchBm25`, `sanitizeFtsQuery` |
 | `lab/intelligence-v5/bank-v2-{dev-60,heldout-40,manifest}.json` + `eval-bank-100.mjs` | Banco de 100 escenarios (60 dev + 40 held-out bloqueado por SHA-256), verificadores deterministas + benchmark físico CPU-only vs GPU + hoja de revisión humana | `verifyBankIntegrity`, `runBank100Deterministic`, `runUniversalHeldoutLive` |
+| `src/intelligence/document-intelligence.mjs` | Análisis estructurado de los 7 tipos documentales (UOC, rúbricas, facturas con aritmética, correos, docs técnicos, repos, contratos/convocatorias EU), tablas Markdown y OCR local verificado con `gemma3:4b` | `analyzeDocumentContent`, `analyzeDocumentFile`, `parseStructuredTables`, `runLocalImageOcr` |
+| `src/intelligence/ai-coordinator.mjs` | Coordinador multi-IA construido sobre `provider-router.mjs` (Misión 01) y Founder/FOL: local-first, deduplicación por fingerprint, detección de solapamientos y consolidación de conclusiones | `openAiCoordinator`, `buildDefaultMultiAgentInventory` |
+| `src/intelligence/subscription-optimizer.mjs` | Registro y análisis de suscripciones (coste/tarea, sustituibilidad local, recomendaciones `KEEP / OPTIMIZE_TIER / CANDIDATE_TO_CANCEL` sin acciones automáticas) | `openSubscriptionRegistry` |
+| `src/knowledge/kort-knowledge-library.mjs` | **Kort Knowledge (Espacio Documentos)** sobre el RAG SQLite FTS5 existente: carpetas con permisos independientes, catálogo cifrado AES-256-GCM (`KORT1`), exclusión de secretos, PDF/DOCX/XLSX/MD/código, indexación incremental, contradicciones, revocación inmediata y paquetes acotados por agente | `openKortKnowledgeLibrary`, `isSensitiveExcludedPath`, `extractKnowledgeDocumentText` |
 
 ## 2. Contrato de conexión con Grok Build (Kort Unified V5)
 
@@ -30,10 +34,15 @@
 3. **Contrato con Antigravity 02 (Kortia / WealthOs):**
    - Cuando `evaluateHybridTurn` devuelve `decision: "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE"`, incluye `scenarioId`, `kortiaEngine` y `missingData[]`.
    - Kortia recibe únicamente los parámetros confirmados por el usuario y devuelve cálculo determinista (`127.0.0.1:4319`), que Kort explica sin re-calcular en el LLM.
+4. **Contrato del apartado «Documentos» en el Espacio de Kort (Grok Build):**
+   - Llamar a `library.getDocumentsSpaceSnapshot()` para pintar carpetas autorizadas (`readonly`), proyectos detectados, total indexado/revocado, estado de cifrado y contradicciones de versiones sin crear otro motor RAG.
+   - Para compartir contexto con ChatGPT/Cursor/Antigravity/Grok/Founder, usar siempre `library.buildAgentContextPack({ query, targetAgent, externalTransferAuthorized })`: bloquea fail-closed cualquier carpeta privada si falta autorización humana.
+5. **Política de visión/OCR local verificada físicamente en RTX 5060 (8 GB):**
+   - Usar **`gemma3:4b`** (3,3 GB VRAM, `70,8 tok/s`, factura 100 % exacta) bajo demanda descargando antes el modelo de texto (`keep_alive: 0`). No usar `llava:latest` (rechaza OCR en español) ni `llama3.2-vision:latest` (HTTP 500 en 8 GB).
 
 ## 3. Procedimiento de importación segura desde bundle Git
 
 ```powershell
-git bundle verify C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5-fase2.bundle
-git fetch C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5-fase2.bundle lab/kort-intelligence-v5:refs/heads/lab/kort-intelligence-v5
+git bundle verify C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5-fase3.bundle
+git fetch C:\Users\Alberto\.gemini\antigravity\scratch\backups\kort-intelligence-lab-v5-fase3.bundle lab/kort-intelligence-v5:refs/heads/lab/kort-intelligence-v5
 ```
