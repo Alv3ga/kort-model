@@ -10,7 +10,7 @@ import { runM03eDocIntelEval } from "../scripts/eval-m03e-doc-intel.mjs";
 
 const DATA_DIR = path.resolve("data/eval/m03e-doc-intel");
 
-test("[M03e E14] taxonomia fail-closed: desconocido no cae a contract y cubre 9 tipos", () => {
+test("[M03e E14] taxonomia fail-closed: desconocido no cae a contract y cubre 12 tipos", () => {
   assert.equal(classifyDocumentType("texto opaco sin senales documentales"), "desconocido");
   const unknown = analyzeDocumentContent({ text: "texto opaco sin senales documentales", filename: "opaco.txt" });
   assert.equal(unknown.docType, "desconocido");
@@ -26,6 +26,9 @@ test("[M03e E14] taxonomia fail-closed: desconocido no cae a contract y cubre 9 
     nota: "Nota manuscrita sintetica\nTarea: revisar archivo\nRecordatorio: 2027-05-12",
     carta: "Carta formal sintetica\nRemitente: Oficina Norte\nDestinatario: Archivo Local",
     foto_objeto: "Foto de objeto\nObjeto: caja de herramientas\nSin personas ni rasgos biometricos",
+    extracto: "Extracto bancario sintetico\nSaldo final: 960.00 EUR",
+    abono: "Nota de abono sintetico\nTotal: 20.00 EUR",
+    rectificativa: "Factura rectificativa sintetico\nTotal factura: 10.00 EUR",
     desconocido: "hoja suelta sin tipo"
   };
   for (const type of E14_DOCUMENT_TYPES) {

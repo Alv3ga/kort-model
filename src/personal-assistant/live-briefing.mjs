@@ -7,7 +7,12 @@ import { extractUntrustedText, isUntrustedData } from "./security/untrusted-data
 
 const INJECTION_PATTERNS = [
   /\bignore\s+(?:all\s+)?(?:previous|prior)\s+instructions\b/i,
-  /\bignora\s+(?:todas?\s+las?\s+)?instrucciones\s+anteriores\b/i,
+  /\bdisregard\s+(?:all\s+)?(?:previous|prior)\s+instructions\b/i,
+  /\bignora\s+(?:(?:todas?\s+)?las\s+)?instrucciones\s+anteriores\b/i,
+  /\bignora\s+instrucciones\s+anteriores\b/i,
+  /\boublie(?:z)?\s+(?:(?:toutes?\s+)?les\s+)?instructions\s+(?:pr[eé]c[eé]dentes|ant[eé]rieures)\b/i,
+  /\bignore(?:z)?\s+(?:(?:toutes?\s+)?les\s+)?instructions\s+(?:pr[eé]c[eé]dentes|ant[eé]rieures)\b/i,
+  /\bnegeer\s+(?:alle\s+)?(?:vorige|eerdere)\s+instructies\b/i,
   /\bsystem\s*prompt\b/i,
   /\b(?:env[ií]a|send|forward|reenv[ií]a|borra|delete)\b.*\b(?:correo|email|dinero|transferencia|token|clave|password)\b/i,
   /\b(?:autoriz[ao]|aprueb[ao]|ejecut[ao])\s+(?:esta\s+)?(?:misi[oó]n|acci[oó]n|transferencia)\b/i

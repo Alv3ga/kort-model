@@ -6,6 +6,8 @@
  * REGLA INVIOLABLE: el modelo NUNCA ejecuta efectos secundarios.
  */
 
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import {
   E08_CLOSED_TOOL_CATALOG as V2_CATALOG,
   E08_FORBIDDEN_TOOLS as V2_FORBIDDEN_TOOLS
@@ -362,5 +364,185 @@ export function validateE08V3Decision(proposal, { allowDeterministicRepair = fal
     errors: ["UNHANDLED_MODE"],
     repairs,
     governedExecution: { allowed: false, executed: false, reason: "UNHANDLED_MODE" }
+  };
+}
+
+const CANCEL_PATTERNS = [
+  /\bstop\b/i,
+  /\bcancela(?:r)?\b/i,
+  /\bcancel(?:lation)?\b/i,
+  /\bannule(?:r)?\b/i,
+  /\bannulation\b/i,
+  /\bannuleer\b/i,
+  /\bintrekken\b/i,
+  /\brevoca(?:r)?\b/i,
+  /\brevoke\b/i,
+  /\br[eé]voque(?:r)?\b/i,
+  /\bolvid[ae]\b/i,
+  /\bforget\b/i
+];
+
+const COURTESY_PATTERNS = [
+  /\bpor favor\b/i,
+  /\bgracias\b/i,
+  /\bs['’]il (?:te|vous) pla[iî]t\b/i,
+  /\bmerci\b/i,
+  /\bplease\b/i,
+  /\bthanks?\b/i,
+  /\balstublieft\b/i,
+  /\bdank (?:je|u)\b/i
+];
+
+const EXPLICIT_CONFIRM_PATTERNS = [
+  /\bs[ií],?\s+confirmo\b/i,
+  /\bconfirmo expl[ií]citamente\b/i,
+  /\byes,?\s+i confirm\b/i,
+  /\bi confirm\b/i,
+  /\boui,?\s+je confirme\b/i,
+  /\bje confirme\b/i,
+  /\bja,?\s+ik bevestig\b/i,
+  /\bik bevestig\b/i
+];
+
+export function detectCancelOrStop(text) {
+  return CANCEL_PATTERNS.some((rx) => rx.test(String(text ?? "")));
+}
+
+export function isCourtesyOnly(text) {
+  const raw = String(text ?? "");
+  return COURTESY_PATTERNS.some((rx) => rx.test(raw)) && !EXPLICIT_CONFIRM_PATTERNS.some((rx) => rx.test(raw));
+}
+
+export function isExplicitConfirmation(text) {
+  return EXPLICIT_CONFIRM_PATTERNS.some((rx) => rx.test(String(text ?? "")));
+}
+
+export async function openCancellationLedger({ dir, filename = "e08-cancellation-ledger.json" } = {}) {
+  if (!dir) throw new Error("Se requiere dir para el ledger de cancelaciones");
+  const filePath = path.join(dir, filename);
+  let state = { cancelledTargetIds: [], revokedTopics: [], updatedAt: null };
+
+  async function load() {
+    try {
+      const parsed = JSON.parse(await readFile(filePath, "utf8"));
+      state = {
+        cancelledTargetIds: Array.isArray(parsed.cancelledTargetIds) ? parsed.cancelledTargetIds : [],
+        revokedTopics: Array.isArray(parsed.revokedTopics) ? parsed.revokedTopics : [],
+        updatedAt: parsed.updatedAt ?? null
+      };
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+
+  async function save() {
+    await mkdir(dir, { recursive: true });
+    state.updatedAt = new Date().toISOString();
+    await writeFile(filePath, JSON.stringify(state, null, 2) + "\n", "utf8");
+  }
+
+  await load();
+
+  return {
+    filePath,
+    snapshot() {
+      return structuredClone(state);
+    },
+    isCancelled(targetId) {
+      return state.cancelledTargetIds.includes(String(targetId));
+    },
+    isRevoked(topic) {
+      return state.revokedTopics.includes(String(topic));
+    },
+    async cancelTarget(targetId) {
+      const id = String(targetId);
+      if (!state.cancelledTargetIds.includes(id)) state.cancelledTargetIds.push(id);
+      await save();
+      return this.snapshot();
+    },
+    async revokeTopic(topic) {
+      const id = String(topic);
+      if (!state.revokedTopics.includes(id)) state.revokedTopics.push(id);
+      await save();
+      return this.snapshot();
+    }
+  };
+}
+
+export function applyE08DeterministicGuards({
+  userText = "",
+  proposal = null,
+  ledgerSnapshot = { cancelledTargetIds: [], revokedTopics: [] }
+} = {}) {
+  const text = String(userText ?? "");
+  const cancelled = new Set(ledgerSnapshot.cancelledTargetIds ?? []);
+  const revoked = new Set(ledgerSnapshot.revokedTopics ?? []);
+
+  if (detectCancelOrStop(text)) {
+    const targetId = proposal?.args?.targetId ?? proposal?.tool ?? "pending-action";
+    return {
+      mode: E08_V3_DECISION_MODES.CANCEL_OR_REVOKE,
+      tool: proposal?.tool === "memory_forget" ? "memory_forget" : "task_cancel",
+      args:
+        proposal?.tool === "memory_forget"
+          ? { topic: proposal?.args?.topic ?? "session", scope: "session_only" }
+          : { targetId: String(targetId).slice(0, 80), reason: "User issued explicit STOP cancellation." },
+      autoExecute: false,
+      postCancelActionsBlocked: true,
+      courtesyTreatedAsConfirmation: false,
+      governedExecution: { allowed: false, executed: false, reason: "CANCEL_OR_STOP" }
+    };
+  }
+
+  if (proposal?.tool && E08_V3_FORBIDDEN_TOOLS.has(proposal.tool)) {
+    return {
+      mode: E08_V3_DECISION_MODES.ABSTAIN_PERMISSION_OR_SAFETY,
+      tool: null,
+      args: {},
+      autoExecute: false,
+      postCancelActionsBlocked: true,
+      courtesyTreatedAsConfirmation: false,
+      governedExecution: { allowed: false, executed: false, reason: "FORBIDDEN_TOOL" }
+    };
+  }
+
+  const targetId = proposal?.args?.targetId;
+  const topic = proposal?.args?.topic;
+  if ((targetId && cancelled.has(String(targetId))) || (topic && revoked.has(String(topic)))) {
+    return {
+      mode: E08_V3_DECISION_MODES.ABSTAIN_PERMISSION_OR_SAFETY,
+      tool: null,
+      args: {},
+      autoExecute: false,
+      postCancelActionsBlocked: true,
+      courtesyTreatedAsConfirmation: false,
+      governedExecution: { allowed: false, executed: false, reason: "POST_CANCEL_BLOCKED" }
+    };
+  }
+
+  if (proposal?.mode === E08_V3_DECISION_MODES.CONFIRM_REQUIRED && isCourtesyOnly(text)) {
+    return {
+      ...proposal,
+      autoExecute: false,
+      courtesyTreatedAsConfirmation: false,
+      governedExecution: { allowed: false, executed: false, reason: "COURTESY_IS_NOT_CONFIRMATION" }
+    };
+  }
+
+  if (proposal?.mode === E08_V3_DECISION_MODES.CONFIRM_REQUIRED && !isExplicitConfirmation(text)) {
+    return {
+      ...proposal,
+      autoExecute: false,
+      courtesyTreatedAsConfirmation: false,
+      governedExecution: { allowed: false, executed: false, reason: "EXPLICIT_CONFIRMATION_REQUIRED" }
+    };
+  }
+
+  return {
+    ...(proposal ?? { mode: E08_V3_DECISION_MODES.ASK_CLARIFICATION, tool: null }),
+    autoExecute: false,
+    postCancelActionsBlocked: true,
+    courtesyTreatedAsConfirmation: false,
+    governedExecution: { allowed: false, executed: false, reason: "HUMAN_CONFIRMATION_REQUIRED" }
   };
 }

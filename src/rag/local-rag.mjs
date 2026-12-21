@@ -57,8 +57,18 @@ export async function createLocalHybridRag(options = {}) {
     return Boolean(set && set.has(Number(meta.version ?? 1)));
   }
 
+  if (typeof index.loadPersistedChunks === "function") {
+    for (const row of await index.loadPersistedChunks()) {
+      chunkMeta.set(row.chunkId, row.meta);
+      if (row.meta.revoked) {
+        const key = versionKey(row.meta.filePath, row.meta.profileId);
+        if (!revokedVersions.has(key)) revokedVersions.set(key, new Set());
+        revokedVersions.get(key).add(Number(row.meta.version ?? 1));
+      }
+    }
+  }
   for (const row of await index.loadPersistedVectors()) {
-    chunkMeta.set(row.chunkId, row.meta);
+    chunkMeta.set(row.chunkId, { ...(chunkMeta.get(row.chunkId) ?? {}), ...row.meta });
     vectors.set(row.chunkId, row.vector);
   }
 
@@ -108,7 +118,12 @@ export async function createLocalHybridRag(options = {}) {
         lang,
         page,
         section,
-        body: parts[i]
+        body: parts[i],
+        profileId,
+        version,
+        paragraph,
+        quoteHash,
+        revoked: false
       });
       chunkMeta.set(id, meta);
       const vec = await embedder.embed(parts[i]);
@@ -173,7 +188,11 @@ export async function createLocalHybridRag(options = {}) {
         meta.revoked = true;
         chunkMeta.set(cid, meta);
         vectors.delete(cid);
-        await index.deleteByFilePath?.(absolutePath);
+        if (typeof index.markRevokedByFilePath === "function") {
+          await index.markRevokedByFilePath(absolutePath, { profileId, version });
+        } else {
+          await index.deleteByFilePath?.(absolutePath);
+        }
       }
     }
     const receiptPayload = { action: "rag.revoke", file: absolutePath, profileId, version };

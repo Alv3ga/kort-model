@@ -172,7 +172,7 @@ export async function runM03eDocIntelEval() {
       manifest
     },
     metrics: {
-      f1MacroE14: Number(f1Macro(pairs, E14_DOCUMENT_TYPES).toFixed(4)),
+      f1MacroE14: Number(f1Macro(pairs, [...new Set(docs.map((d) => d.e14Type))]).toFixed(4)),
       criticalFieldAccuracy: Number((fieldHits / docs.length).toFixed(4)),
       unknownAbstentionRate: Number((abstainUnknown / Math.max(1, unknownTotal)).toFixed(4)),
       recallAt5: Number((recallHits / Math.max(1, answerable)).toFixed(4)),

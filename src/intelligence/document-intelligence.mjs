@@ -24,6 +24,9 @@ export const E14_DOCUMENT_TYPES = Object.freeze([
   "nota",
   "carta",
   "foto_objeto",
+  "extracto",
+  "abono",
+  "rectificativa",
   "desconocido"
 ]);
 
@@ -141,6 +144,15 @@ export function classifyDocumentType(text, filename = "") {
   if (/\b(ticket(?:\s+de\s+caja)?|recibo\s+de\s+caja|kassabon|ticket\s+de\s+caisse|sales\s+receipt)\b/i.test(hay) && !/\b(?:factura|facture|factuur)\b/i.test(hay) && !/^invoice\s*:/im.test(hay)) {
     return "ticket";
   }
+  if (/\b(factura\s+rectificativa|facture\s+rectificative|credit\s+note\s+correction|correctiefactuur|rectificativa)\b/i.test(hay)) {
+    return "rectificativa";
+  }
+  if (/\b(nota\s+de\s+abono|avoir|credit\s+note|creditnota|abono)\b/i.test(hay)) {
+    return "abono";
+  }
+  if (/\b(extracto(?:\s+bancario)?|relev[eé](?:\s+bancaire)?|bank\s+statement|bankafschrift|afschrift)\b/i.test(hay)) {
+    return "extracto";
+  }
   if (/\b(factura|facture|invoice|factuur|base imponible|nif|cif|iva\s*\d+%|total\s+factura|montant\s+ht|tva\s*\d+%|btw\s*\d+%)\b/i.test(hay)) {
     return "invoice";
   }
@@ -198,7 +210,9 @@ function extractInvoiceLike(raw, tables) {
   const arithmeticConsistent =
     base !== null && vat !== null && total !== null ? Math.abs(base + vat - total) <= 0.02 : null;
   const amountMentions = [...raw.matchAll(/(\d{1,3}(?:[.\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR|USD|GBP)/gi)];
-  const ambiguousAmounts = /\b(aprox(?:imadamente)?|alrededor|environ|about|circa|ongeveer|~)\b/i.test(raw) || amountMentions.length > 6;
+  const illegibleAmounts = /\b(ilegible|illisible|unreadable|onleesbaar|montant\s+illisible|importe\s+ilegible|amount\s+unreadable|bedrag\s+onleesbaar|\?\?\?)\b/i.test(raw);
+  const brokenArithmeticHint = /\b(aritm[eé]tica\s+rota|arithm[eé]tique\s+incorrecte|broken\s+arithmetic|rekenfout|descuadre)\b/i.test(raw);
+  const ambiguousAmounts = /\b(aprox(?:imadamente)?|alrededor|environ|about|circa|ongeveer|~)\b/i.test(raw) || amountMentions.length > 6 || illegibleAmounts;
   const lines = [];
   for (const table of tables) {
     for (const row of table.rows) {
@@ -219,9 +233,10 @@ function extractInvoiceLike(raw, tables) {
     total,
     lines,
     dates: extractDates(raw),
-    arithmeticConsistent,
+    arithmeticConsistent: brokenArithmeticHint ? false : arithmeticConsistent,
     ambiguousAmounts,
-    requiresHumanConfirmation: arithmeticConsistent === false || ambiguousAmounts || total === null,
+    illegibleAmounts,
+    requiresHumanConfirmation: arithmeticConsistent === false || brokenArithmeticHint || ambiguousAmounts || illegibleAmounts || total === null,
     requiresKortiaDeterministicEngine: true,
     inventedFields: false
   };
@@ -390,7 +405,7 @@ export function analyzeDocumentContent({ text = "", filename = "documento.txt", 
     extracted.weightPercentages = percentages;
     extracted.deliverables = deliverables;
     extracted.hasRubricTable = tables.length > 0;
-  } else if (type === "invoice" || type === "factura" || type === "ticket") {
+  } else if (type === "invoice" || type === "factura" || type === "ticket" || type === "abono" || type === "rectificativa" || type === "extracto") {
     Object.assign(extracted, extractInvoiceLike(raw, tables));
     if (extracted.arithmeticConsistent === false) {
       warnings.push(`INVOICE_ARITHMETIC_MISMATCH: base (${extracted.baseEur}) + IVA (${extracted.vatEur}) != total (${extracted.totalEur}).`);
@@ -446,6 +461,39 @@ export function analyzeDocumentContent({ text = "", filename = "documento.txt", 
     autoExecute: false,
     untrustedEnvelope: wrapUntrustedData(`doc:${filename}`, raw.slice(0, 600))
   };
+}
+
+export function createManualChangeAudit({
+  previous,
+  next,
+  source,
+  reason,
+  date,
+  author,
+  verificationStatus
+} = {}) {
+  return {
+    anterior: previous ?? null,
+    nuevo: next ?? null,
+    fuente: source ?? null,
+    motivo: reason ?? null,
+    fecha: date ?? null,
+    autor: author ?? null,
+    estado_verificacion: verificationStatus ?? "manual_unverified",
+    documentVerified: false
+  };
+}
+
+export function revertManualChange(audit) {
+  return createManualChangeAudit({
+    previous: audit?.nuevo ?? null,
+    next: audit?.anterior ?? null,
+    source: audit?.fuente ?? "manual_revert",
+    reason: "reversion_manual",
+    date: audit?.fecha ?? null,
+    author: audit?.autor ?? null,
+    verificationStatus: "reverted"
+  });
 }
 
 export async function analyzeDocumentFile(filePath, options = {}) {

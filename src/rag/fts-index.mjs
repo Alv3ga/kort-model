@@ -11,7 +11,12 @@ CREATE TABLE IF NOT EXISTS rag_chunks (
   lang TEXT NOT NULL,
   page INTEGER NOT NULL DEFAULT 1,
   section TEXT NOT NULL DEFAULT '',
-  body TEXT NOT NULL
+  body TEXT NOT NULL,
+  profile_id TEXT NOT NULL DEFAULT '',
+  version INTEGER NOT NULL DEFAULT 1,
+  paragraph INTEGER NOT NULL DEFAULT 1,
+  quote_hash TEXT NOT NULL DEFAULT '',
+  revoked INTEGER NOT NULL DEFAULT 0
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS rag_fts USING fts5(
   body,
@@ -158,15 +163,38 @@ export async function createHybridFtsIndex(options = {}) {
   }
   const db = new sqlite.DatabaseSync(dbPath);
   db.exec(FTS_DDL);
+  const chunkCols = db.prepare("PRAGMA table_info(rag_chunks)").all().map((c) => c.name);
+  for (const [name, ddl] of [
+    ["profile_id", "ALTER TABLE rag_chunks ADD COLUMN profile_id TEXT NOT NULL DEFAULT ''"],
+    ["version", "ALTER TABLE rag_chunks ADD COLUMN version INTEGER NOT NULL DEFAULT 1"],
+    ["paragraph", "ALTER TABLE rag_chunks ADD COLUMN paragraph INTEGER NOT NULL DEFAULT 1"],
+    ["quote_hash", "ALTER TABLE rag_chunks ADD COLUMN quote_hash TEXT NOT NULL DEFAULT ''"],
+    ["revoked", "ALTER TABLE rag_chunks ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0"]
+  ]) {
+    if (!chunkCols.includes(name)) db.exec(ddl);
+  }
 
   return {
     backend: "sqlite-fts5",
     db,
     async ingestChunk(chunk) {
       const insert = db.prepare(
-        "INSERT OR REPLACE INTO rag_chunks(id, namespace, file_path, lang, page, section, body) VALUES (?, ?, ?, ?, ?, ?, ?)"
+        "INSERT OR REPLACE INTO rag_chunks(id, namespace, file_path, lang, page, section, body, profile_id, version, paragraph, quote_hash, revoked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       );
-      insert.run(chunk.id, chunk.namespace, chunk.filePath, chunk.lang, chunk.page ?? 1, chunk.section ?? "", chunk.body);
+      insert.run(
+        chunk.id,
+        chunk.namespace,
+        chunk.filePath,
+        chunk.lang,
+        chunk.page ?? 1,
+        chunk.section ?? "",
+        chunk.body,
+        chunk.profileId ?? chunk.namespace ?? "",
+        chunk.version ?? 1,
+        chunk.paragraph ?? 1,
+        chunk.quoteHash ?? "",
+        chunk.revoked ? 1 : 0
+      );
       db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(chunk.id);
       db.prepare(
         "INSERT INTO rag_fts(body, namespace, file_path, lang, chunk_id, page, section) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -215,6 +243,36 @@ export async function createHybridFtsIndex(options = {}) {
       db.prepare("DELETE FROM rag_fts WHERE file_path = ?").run(filePath);
       db.prepare("DELETE FROM rag_chunks WHERE file_path = ?").run(filePath);
       db.prepare("DELETE FROM rag_vectors WHERE file_path = ?").run(filePath);
+    },
+    async markRevokedByFilePath(filePath, { profileId = null, version = null } = {}) {
+      if (profileId && version != null) {
+        db.prepare("UPDATE rag_chunks SET revoked = 1 WHERE file_path = ? AND profile_id = ? AND version = ?").run(filePath, profileId, version);
+      } else {
+        db.prepare("UPDATE rag_chunks SET revoked = 1 WHERE file_path = ?").run(filePath);
+      }
+      db.prepare("DELETE FROM rag_fts WHERE file_path = ?").run(filePath);
+    },
+    async loadPersistedChunks() {
+      return db.prepare(
+        `SELECT id AS chunkId, namespace, file_path AS filePath, lang, page, section, body,
+                profile_id AS profileId, version, paragraph, quote_hash AS quoteHash, revoked
+         FROM rag_chunks`
+      ).all().map((row) => ({
+        chunkId: row.chunkId,
+        meta: {
+          namespace: row.namespace,
+          filePath: row.filePath,
+          lang: row.lang,
+          page: row.page,
+          section: row.section,
+          body: row.body,
+          profileId: row.profileId || row.namespace,
+          version: row.version ?? 1,
+          paragraph: row.paragraph ?? 1,
+          quoteHash: row.quoteHash ?? "",
+          revoked: Boolean(row.revoked)
+        }
+      }));
     },
     async persistVector(chunkId, meta, vector) {
       db.prepare(

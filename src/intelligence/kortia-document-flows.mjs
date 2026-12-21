@@ -15,7 +15,10 @@ const FLOW_BY_E14 = Object.freeze({
   contract: "contrato",
   nota: "nota",
   foto_objeto: "foto",
-  foto: "foto"
+  foto: "foto",
+  extracto: "factura",
+  abono: "factura",
+  rectificativa: "factura"
 });
 
 function literalCitation(text, needle) {
@@ -88,10 +91,10 @@ export function proposeKortiaDocumentFlow({
     return abstain(flow, analysis, originalText, "INSUFFICIENT_OCR_CONFIDENCE");
   }
   if (
-    (e14 === "factura" || e14 === "ticket") &&
-    analysis.extracted.arithmeticConsistent === false
+    (e14 === "factura" || e14 === "ticket" || e14 === "abono" || e14 === "rectificativa" || e14 === "extracto" || analysis.docType === "invoice") &&
+    (analysis.extracted.arithmeticConsistent === false || analysis.extracted.illegibleAmounts === true)
   ) {
-    return abstain(flow, analysis, originalText, "BROKEN_ARITHMETIC");
+    return abstain(flow, analysis, originalText, analysis.extracted.illegibleAmounts ? "ILLEGIBLE_AMOUNTS" : "BROKEN_ARITHMETIC");
   }
   if (!flow) {
     return abstain(null, analysis, originalText, "NO_KORTIA_FLOW_FOR_TYPE");

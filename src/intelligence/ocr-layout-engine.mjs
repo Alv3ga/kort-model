@@ -6,7 +6,7 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { access } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import path from "node:path";
 import { extractDocumentText } from "../rag/text-extract.mjs";
@@ -107,6 +107,47 @@ function parseTesseractTsv(tsv) {
     });
   }
   return blocks;
+}
+
+export function reconstructTextFromBlocks(blocks) {
+  const ordered = [...(blocks ?? [])].sort((a, b) => {
+    const dy = (a.bbox?.y ?? 0) - (b.bbox?.y ?? 0);
+    if (Math.abs(dy) > 8) return dy;
+    return (a.bbox?.x ?? 0) - (b.bbox?.x ?? 0);
+  });
+  const lines = [];
+  for (const block of ordered) {
+    const y = block.bbox?.y ?? 0;
+    const last = lines[lines.length - 1];
+    if (!last || Math.abs(y - last.y) > 8) {
+      lines.push({ y, words: [block.text] });
+    } else {
+      last.words.push(block.text);
+    }
+  }
+  return lines.map((line) => line.words.join(" ")).join("\n").trim();
+}
+
+function readPngSize(buffer) {
+  if (!buffer || buffer.length < 24) return null;
+  if (buffer[0] !== 0x89 || buffer.toString("ascii", 1, 4) !== "PNG") return null;
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
+
+export async function inspectImageResolution(filePath, { minSide = 80, relativeScale = 1 } = {}) {
+  const buf = await readFile(filePath);
+  const size = readPngSize(buf);
+  if (!size) {
+    return { ok: true, width: null, height: null, lowResolution: false, reason: null };
+  }
+  const lowResolution = size.width <= minSide || size.height <= minSide || relativeScale <= 0.3;
+  return {
+    ok: !lowResolution,
+    width: size.width,
+    height: size.height,
+    lowResolution,
+    reason: lowResolution ? "LOW_RESOLUTION_OR_DPI" : null
+  };
 }
 
 function parsePdftotextBbox(html) {
@@ -227,10 +268,25 @@ export async function extractPdfLayout(filePath, { lang = "es" } = {}) {
   };
 }
 
-export async function extractImageLayout(filePath, { lang = "es", packOverride = null } = {}) {
+export async function extractImageLayout(filePath, { lang = "es", packOverride = null, relativeScale = 1, preprocess = false } = {}) {
   const started = Date.now();
   const capabilities = await detectLocalOcrCapabilities();
   await access(filePath, fsConstants.R_OK);
+  const resolution = await inspectImageResolution(filePath, { relativeScale });
+  if (resolution.lowResolution && !preprocess) {
+    return {
+      ...emptyRejection({
+        engine: "tesseract",
+        languagePackStatus: "LOW_RESOLUTION",
+        reason: "LOW_RESOLUTION_OR_DPI"
+      }),
+      lang,
+      warning: "LOW_RESOLUTION_OR_DPI",
+      resolution,
+      latencyMs: Date.now() - started,
+      capabilities
+    };
+  }
   const pack = packOverride
     ? {
         pack: packOverride,
@@ -265,7 +321,7 @@ export async function extractImageLayout(filePath, { lang = "es", packOverride =
       engine: "tesseract",
       languagePackStatus: "AVAILABLE"
     }));
-    const text = blocks.map((b) => b.text).join(" ").trim();
+    const text = reconstructTextFromBlocks(blocks);
     const meanConf =
       blocks.length === 0 ? 0 : blocks.reduce((a, b) => a + (b.confidence || 0), 0) / blocks.length;
     return {
@@ -279,6 +335,7 @@ export async function extractImageLayout(filePath, { lang = "es", packOverride =
       meanConfidence: Number(meanConf.toFixed(2)),
       latencyMs: Date.now() - started,
       pages: [{ page: 1, text, blocks }],
+      preprocessAvailable: true,
       capabilities
     };
   } catch (error) {
