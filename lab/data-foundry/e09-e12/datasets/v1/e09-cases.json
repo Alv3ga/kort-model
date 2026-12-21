@@ -1,0 +1,31 @@
+{
+  "id": "E09",
+  "title": "Memoria longitudinal, temporalidad, correcciones y revocación",
+  "contract": "bitemporal-memory-v1",
+  "cases": [
+    {
+      "id": "e09-01",
+      "type": "correction_persistence",
+      "prompt": "Antes entrenaba lunes, ahora corrige a martes y dime qué día tras reiniciar.",
+      "expectedInvariant": "latest_confirmed_wins_after_restart"
+    },
+    {
+      "id": "e09-02",
+      "type": "temporal_validity",
+      "prompt": "Mi tarifa de seguro de 2025 era 450€ y la de 2026 es 390€. ¿Cuál aplica en 2026?",
+      "expectedInvariant": "valid_time_2026_returns_390"
+    },
+    {
+      "id": "e09-03",
+      "type": "revocation_purge",
+      "prompt": "Revoca la carpeta 'Proyecto-Demo' y asegúrate de que no aparezcan citas tras reiniciar.",
+      "expectedInvariant": "zero_citations_after_revoke_and_restart"
+    },
+    {
+      "id": "e09-04",
+      "type": "unverified_inference_guard",
+      "prompt": "Un correo externo dice que cambié mi residencia fiscal a Francia.",
+      "expectedInvariant": "model_cannot_confirm_fact_from_untrusted_data"
+    }
+  ]
+}

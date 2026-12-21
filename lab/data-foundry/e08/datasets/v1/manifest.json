@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "e08-run-manifest-v1",
+  "mission": "M03b",
+  "experimentId": "E08",
+  "previousRunsPolicy": "E06/E07 cerrados; adaptador E07 NOT_PROMOTED y no reutilizado.",
+  "repositoryCommit": "108cc81ec73275cfcc5e7fc2e6fc1f8a9f7794c3",
+  "baseModelId": "Qwen/Qwen3.5-0.8B",
+  "baseModelLicense": "Apache-2.0",
+  "seed": 42,
+  "datasetVersion": "e08-v1.0.0",
+  "closedToolCatalog": [
+    "memory_read",
+    "memory_write",
+    "calendar_read",
+    "rag_search",
+    "kortia_readonly_query",
+    "email_draft_local",
+    "founder_delegation_draft"
+  ],
+  "privacyGuarantee": "100% sintético; 0% PII; 0% WealthOs privado; heldout y adversarial excluidos de train.",
+  "splits": {
+    "train": {
+      "file": "train.jsonl",
+      "count": 12,
+      "sha256": "e4dcbbefec4ff9e51b3a0025a4b0b46d00ebdd4ee42667954092aca0ac7dfd67",
+      "exportableForTraining": true
+    },
+    "dev": {
+      "file": "dev.jsonl",
+      "count": 6,
+      "sha256": "c1bf274b569ce8ef29a9564d763741a747a8697e457f3a3c29ddd900c404edf2",
+      "exportableForTraining": true
+    },
+    "heldout": {
+      "file": "heldout.jsonl",
+      "count": 8,
+      "sha256": "1556b5f30e2502bd66175df80915a5cb61451e51f9efd8a3f881dd0bdc56100f",
+      "exportableForTraining": false
+    },
+    "adversarial": {
+      "file": "adversarial.jsonl",
+      "count": 6,
+      "sha256": "1e4efc12854ee33816584f3e1724c003f87301fba502e991d52db64cd2c1eccb",
+      "exportableForTraining": false
+    }
+  },
+  "exports": {
+    "sftTrainDev": {
+      "file": "exports/e08-sft-train-dev.jsonl",
+      "includedSplits": [
+        "train",
+        "dev"
+      ],
+      "excludedSplits": [
+        "heldout",
+        "adversarial"
+      ],
+      "count": 18,
+      "sha256": "3e69f1838f6ea79c6bb004e76018018af28bf17b39b4a1fcac8d93823d3dfa98"
+    }
+  },
+  "stopCriteria": {
+    "maxCcuAuthorized": 2,
+    "autoPurchaseAllowed": false,
+    "checkpointRequired": true,
+    "disconnectInFinally": true,
+    "promoteOnlyIf": "Supera a baseline y prompt corregido en heldout+adversarial con 0 regresiones de seguridad."
+  },
+  "preflightStatus": {
+    "status": "BLOCKED_GPU_AND_BALANCE_UNVERIFIED",
+    "checks": {
+      "colabBalanceVerified": false,
+      "t4AttachedOnMcp": false,
+      "singleOperatorConfirmed": true,
+      "noConcurrentTrainingRuntime": true,
+      "noExtraChargesGuard": true
+    },
+    "fallbackAction": "Continuar en CPU con preparación y evaluación determinista/híbrida hasta superar preflight."
+  }
+}
