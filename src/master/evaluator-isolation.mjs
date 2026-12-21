@@ -51,7 +51,8 @@ export const SEALED_EVALUATOR_PATH_MARKERS = Object.freeze([
   "held-out/expected",
   "heldout/expected",
   "blind_test",
-  "blind-test"
+  "blind-test",
+  "m04_p1_blind_test"
 ]);
 
 const FORBIDDEN_KEY_SET = new Set(EVALUATOR_FORBIDDEN_KEYS.map((k) => k.toLowerCase()));

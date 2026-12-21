@@ -173,6 +173,7 @@ export function toLl05ExchangeEnvelope({
   days = null,
   runId = null,
   kortiaVersion = "ll03-kort-master-pilot",
+  producer = LL05_PRODUCER,
   productSha,
   isolationVerified = null,
   persistenceChecked = null,
@@ -214,6 +215,8 @@ export function toLl05ExchangeEnvelope({
   const resolvedSha = requireSha(productSha);
   const resolvedVersion = String(kortiaVersion ?? "").trim();
   if (!resolvedVersion) failClosed("kortia_version requerido");
+  const resolvedProducer = String(producer ?? LL05_PRODUCER).trim();
+  if (!resolvedProducer) failClosed("producer requerido");
 
   const population = {
     seed: resolvedSeed,
@@ -234,7 +237,7 @@ export function toLl05ExchangeEnvelope({
 
   const envelope = {
     schema_version: LL05_SCHEMA_VERSION,
-    producer: LL05_PRODUCER,
+    producer: resolvedProducer,
     synthetic_only: true,
     synthetic_marker: LL05_SYNTHETIC_MARKER,
     pii_present: false,
