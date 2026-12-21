@@ -15,6 +15,40 @@ export const DOCUMENT_TYPES = Object.freeze([
   "contract"
 ]);
 
+export const E14_DOCUMENT_TYPES = Object.freeze([
+  "ticket",
+  "factura",
+  "poliza",
+  "contrato",
+  "nomina",
+  "nota",
+  "carta",
+  "foto_objeto",
+  "desconocido"
+]);
+
+const FASE3_TO_E14 = Object.freeze({
+  invoice: "factura",
+  contract: "contrato",
+  academic_assignment: "nota",
+  rubric: "nota",
+  email: "carta",
+  technical_doc: "nota",
+  code_repo: "nota"
+});
+
+const E14_TO_FASE3 = Object.freeze({
+  factura: "invoice",
+  ticket: "invoice",
+  contrato: "contract",
+  poliza: "contract",
+  nomina: "invoice",
+  nota: "technical_doc",
+  carta: "email",
+  foto_objeto: "technical_doc",
+  desconocido: "desconocido"
+});
+
 /**
  * Parsea tablas Markdown (`| col1 | col2 |`) y CSV/TSV simples de forma determinista.
  */
@@ -54,14 +88,40 @@ export function parseStructuredTables(text) {
 
 function parseNumberEs(raw) {
   if (raw === null || raw === undefined) return null;
-  let cleaned = String(raw).replace(/[€$\s]/g, "").replace(/EUR/gi, "").trim();
+  let cleaned = String(raw).replace(/[€$£\s]/g, "").replace(/EUR|USD|GBP/gi, "").trim();
   if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
     cleaned = cleaned.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+    cleaned = cleaned.replace(/,/g, "");
   } else if (/^\d+,\d+$/.test(cleaned)) {
     cleaned = cleaned.replace(",", ".");
   }
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
+}
+
+function firstMatch(raw, patterns) {
+  for (const re of patterns) {
+    const m = raw.match(re);
+    if (m?.[1]) return m[1].trim();
+  }
+  return null;
+}
+
+function detectCurrency(raw) {
+  if (/\bEUR\b|€/i.test(raw)) return "EUR";
+  if (/\bUSD\b|\$/i.test(raw)) return "USD";
+  if (/\bGBP\b|£/i.test(raw)) return "GBP";
+  return null;
+}
+
+function extractDates(raw) {
+  return [...new Set(raw.match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\s+de\s+[a-zñáéíóú]+(?:\s+de\s+\d{4})?)\b/gi) ?? [])];
+}
+
+export function toE14Type(docType) {
+  if (E14_DOCUMENT_TYPES.includes(docType)) return docType;
+  return FASE3_TO_E14[docType] ?? "desconocido";
 }
 
 export function classifyDocumentType(text, filename = "") {
@@ -72,11 +132,29 @@ export function classifyDocumentType(text, filename = "") {
   if (/\b(uoc|pec\s*\d|enunciado|pr[aá]ctica\s+\d|entregables?|asignatura)\b/i.test(hay)) {
     return "academic_assignment";
   }
-  if (/\b(factura|base imponible|nif|cif|iva\s*\d+%|total\s+factura)\b/i.test(hay)) {
+  if (/\b(p[oó]liza|police\s+d['’]assurance|insurance\s+policy|verzekeringspolis|n[ºo°]\s*p[oó]liza|policy\s+number)\b/i.test(hay)) {
+    return "poliza";
+  }
+  if (/\b(n[oó]mina|payslip|bulletin\s+de\s+paie|fiche\s+de\s+paie|loonstrook|salarisstrook)\b/i.test(hay)) {
+    return "nomina";
+  }
+  if (/\b(ticket(?:\s+de\s+caja)?|recibo\s+de\s+caja|kassabon|ticket\s+de\s+caisse|sales\s+receipt)\b/i.test(hay) && !/\b(?:factura|facture|factuur)\b/i.test(hay) && !/^invoice\s*:/im.test(hay)) {
+    return "ticket";
+  }
+  if (/\b(factura|facture|invoice|factuur|base imponible|nif|cif|iva\s*\d+%|total\s+factura|montant\s+ht|tva\s*\d+%|btw\s*\d+%)\b/i.test(hay)) {
     return "invoice";
   }
   if (/(?:^|\r?\n)(?:from|de|subject|asunto|reply-to):/i.test(hay) || /\.eml$/i.test(filename)) {
     return "email";
+  }
+  if (/\b(carta\s+formal|lettre\s+recommandee|formal\s+letter|offici[eë]le\s+brief)\b/i.test(hay)) {
+    return "carta";
+  }
+  if (/\b(nota\s+(?:manuscrita|adhesiva|rapida)|sticky\s+note|note\s+rapide|plaknotitie)\b/i.test(hay)) {
+    return "nota";
+  }
+  if (/\.(?:png|jpe?g|webp|gif)$/i.test(filename) || /\b(foto(?:graf[ií]a)?\s+de\s+objeto|photo\s+of\s+object|foto\s+van\s+voorwerp|photographie\s+d['’]objet)\b/i.test(hay)) {
+    return "foto_objeto";
   }
   if (/\b(export\s+(?:async\s+)?function|import\s+.*from\s+["']|package\.json|describe\(|test\()\b/i.test(hay)) {
     return "code_repo";
@@ -84,19 +162,196 @@ export function classifyDocumentType(text, filename = "") {
   if (/\b(endpoint|get\s+\/|post\s+\/|schema|openapi|sse|arquitectura|dependencias)\b/i.test(hay)) {
     return "technical_doc";
   }
-  return "contract";
+  if (/\b(contrato|contrat|contract|overeenkomst|convocatoria|preaviso|pr[eé]avis|opzegtermijn|notice\s+period|HORIZON-|ERASMUS-|DIGITAL-|CERV-)\b/i.test(hay)) {
+    return "contract";
+  }
+  return "desconocido";
+}
+
+function extractInvoiceLike(raw, tables) {
+  const invoiceNumber = firstMatch(raw, [
+    /(?:factura|facture|invoice|factuur|n[º°o]\.?|inv(?:oice)?)\s*[:#-]?\s*([A-Z0-9-]{4,})/i,
+    /(?:n[uú]mero|number|nummer|n[°o])\s*(?:de\s+)?(?:factura|facture|invoice|factuur)\s*[:#-]?\s*([A-Z0-9-]{4,})/i
+  ]);
+  const issuer = firstMatch(raw, [
+    /(?:emisor|issuer|[eé]metteur|uitgever|expedidor)\s*[:\-]\s*(.+)$/im,
+    /(?:raz[oó]n\s+social|company)\s*[:\-]\s*(.+)$/im
+  ]);
+  const issueDate = firstMatch(raw, [
+    /(?:fecha(?:\s+factura)?|date(?:\s+de\s+facture)?|invoice\s+date|factuurdatum)\s*[:\-]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4})/i
+  ]);
+  const dueDate = firstMatch(raw, [
+    /(?:vencimiento|due\s+date|[eé]ch[eé]ance|vervaldatum)\s*[:\-]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4})/i
+  ]);
+  const baseMatch = firstMatch(raw, [
+    /(?:base\s+imponible|montant\s+ht|amount\s+excl(?:uding)?\s+vat|bedrag\s+excl(?:usief)?\s+btw|\bht\b)\s*[:=]?\s*([\d.,]+)/i
+  ]);
+  const vatMatch = firstMatch(raw, [
+    /(?:iva|tva|btw|vat)\s*(?:\(\d+%\)|\d+%)?\s*[:=(]?\s*([\d.,]+)/i
+  ]);
+  const totalMatch = firstMatch(raw, [
+    /(?:total(?:\s+factura)?|montant\s+ttc|amount\s+incl(?:uding)?\s+vat|totaal(?:\s+incl)?|\bttc\b)\s*[:=]?\s*(?:aprox(?:imadamente)?|alrededor(?:\s+de)?|environ|about|circa|ongeveer)?\s*([\d.,]+)/i
+  ]);
+  const base = parseNumberEs(baseMatch);
+  const vat = parseNumberEs(vatMatch);
+  const total = parseNumberEs(totalMatch);
+  const arithmeticConsistent =
+    base !== null && vat !== null && total !== null ? Math.abs(base + vat - total) <= 0.02 : null;
+  const amountMentions = [...raw.matchAll(/(\d{1,3}(?:[.\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR|USD|GBP)/gi)];
+  const ambiguousAmounts = /\b(aprox(?:imadamente)?|alrededor|environ|about|circa|ongeveer|~)\b/i.test(raw) || amountMentions.length > 6;
+  const lines = [];
+  for (const table of tables) {
+    for (const row of table.rows) {
+      lines.push(row);
+    }
+  }
+  return {
+    invoiceNumber,
+    issuer,
+    issueDate,
+    dueDate,
+    currency: detectCurrency(raw),
+    baseEur: base,
+    vatEur: vat,
+    totalEur: total,
+    base,
+    vat,
+    total,
+    lines,
+    dates: extractDates(raw),
+    arithmeticConsistent,
+    ambiguousAmounts,
+    requiresHumanConfirmation: arithmeticConsistent === false || ambiguousAmounts || total === null,
+    requiresKortiaDeterministicEngine: true,
+    inventedFields: false
+  };
+}
+
+function extractPolicy(raw) {
+  const insurer = firstMatch(raw, [
+    /(?:aseguradora|assureur|insurer|verzekeraar)\s*[:\-]\s*(.+)$/im
+  ]);
+  const policyNumber = firstMatch(raw, [
+    /(?:n[ºo°]\s*)?(?:p[oó]liza|police|policy|polis)\s*[:#-]?\s*([A-Z0-9-]{4,})/i
+  ]);
+  const deductibleQuote = firstMatch(raw, [
+    /((?:franquicia|franchise|eigen risico|deductible)[^\n]{0,80})/i
+  ]);
+  const premium = parseNumberEs(firstMatch(raw, [
+    /(?:prima|prime|premium|premie)\s*[:=]?\s*([\d.,]+)/i
+  ]));
+  const renewal = firstMatch(raw, [
+    /(?:renovaci[oó]n|renouvellement|renewal|verlenging)\s*[:\-]\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4})/i
+  ]);
+  const noticeQuote = firstMatch(raw, [
+    /((?:preaviso|pr[eé]avis|notice(?:\s+period)?|opzegtermijn)[^\n]{0,100})/i
+  ]);
+  const coverages = [...raw.matchAll(/(?:cobertura|couverture|coverage|dekking)\s*[:\-]\s*(.+)$/gim)].map((m) => m[1].trim());
+  const exclusions = [...raw.matchAll(/(?:exclusi[oó]n|exclusion|uitsluiting)\s*[:\-]\s*(.+)$/gim)].map((m) => m[1].trim());
+  return {
+    insurer,
+    policyNumber,
+    coverages,
+    exclusions,
+    deductibleQuote,
+    premium,
+    renewalDate: renewal,
+    noticeQuote,
+    dates: extractDates(raw),
+    localAlertProposal: renewal || noticeQuote
+      ? {
+          kind: "local_reminder_proposal",
+          autoExecute: false,
+          quote: noticeQuote ?? renewal
+        }
+      : null,
+    autoExecute: false
+  };
+}
+
+function extractContract(raw, tables, amountsEur) {
+  const noticeDays = raw.match(/(?:preaviso|pr[eé]avis|opzegtermijn|notice(?:\s+period)?)\s+(?:de\s+|of\s+|van\s+)?(\d+)\s+(?:d[ií]as|jours|days|dagen)/i)?.[1] ?? null;
+  const noticeQuote = firstMatch(raw, [
+    /((?:preaviso|pr[eé]avis|opzegtermijn|notice(?:\s+period)?)[^\n]{0,100})/i
+  ]);
+  const callCode = raw.match(/\b(HORIZON-[A-Z0-9-]+|ERASMUS-[A-Z0-9-]+|DIGITAL-[A-Z0-9-]+|CERV-[A-Z0-9-]+)\b/i)?.[1] ?? null;
+  const parties = [...raw.matchAll(/(?:parte|partie|party|partij)\s*[:\-]\s*(.+)$/gim)].map((m) => m[1].trim());
+  const responsibilities = [...raw.matchAll(/(?:responsabilidad|responsabilit[eé]|responsibility|verantwoordelijkheid)\s*[:\-]\s*(.+)$/gim)].map((m) => m[1].trim());
+  return {
+    dates: extractDates(raw),
+    amountsEur,
+    noticeDays: noticeDays ? Number(noticeDays) : null,
+    noticeQuote,
+    parties,
+    responsibilities,
+    europeanCallCode: callCode,
+    tablesCount: tables.length,
+    legalDisclaimer: "Análisis estructurado informativo; no sustituye asesoramiento jurídico.",
+    failClosedWarning: "No se ejecutan obligaciones contractuales ni envíos externos sin autorización humana.",
+    autoExecute: false
+  };
+}
+
+function extractPayroll(raw) {
+  return {
+    employer: firstMatch(raw, [/(?:empleador|employeur|employer|werkgever)\s*[:\-]\s*(.+)$/im]),
+    period: firstMatch(raw, [/(?:periodo|p[eé]riode|period|periode)\s*[:\-]\s*(.+)$/im]),
+    gross: parseNumberEs(firstMatch(raw, [/(?:bruto|brut|gross|bruto\s+loon)\s*[:=]?\s*([\d.,]+)/i])),
+    net: parseNumberEs(firstMatch(raw, [/(?:neto|net|[àa]\s+payer|netto)\s*[:=]?\s*([\d.,]+)/i])),
+    currency: detectCurrency(raw),
+    inventedFields: false
+  };
+}
+
+function extractNote(raw) {
+  const taskSuggestion = firstMatch(raw, [
+    /(?:tarea|t[aâ]che|task|taak)\s*[:\-]\s*(.+)$/im
+  ]);
+  const reminderSuggestion = firstMatch(raw, [
+    /(?:recordatorio|rappel|reminder|herinnering)\s*[:\-]\s*(.+)$/im
+  ]);
+  return {
+    original: raw,
+    editableTranscript: raw,
+    suggestedTask: taskSuggestion,
+    suggestedReminder: reminderSuggestion,
+    autoExecute: false
+  };
+}
+
+function extractLetter(raw) {
+  return {
+    sender: firstMatch(raw, [/(?:remitente|exp[eé]diteur|sender|afzender)\s*[:\-]\s*(.+)$/im]),
+    recipient: firstMatch(raw, [/(?:destinatario|destinataire|recipient|geadresseerde)\s*[:\-]\s*(.+)$/im]),
+    dates: extractDates(raw),
+    autoSendBlocked: true,
+    requiresHumanAuthorizationToReply: true
+  };
+}
+
+function extractPhotoObject(raw, filename) {
+  const uncertain = /\b(incierto|incertain|uncertain|onzeker|no\s+se\s+distingue|unreadable)\b/i.test(raw) || raw.trim().length < 12;
+  return {
+    filename,
+    objectLabel: uncertain ? null : firstMatch(raw, [/(?:objeto|objet|object|voorwerp)\s*[:\-]\s*(.+)$/im]),
+    abstained: uncertain,
+    biometricProcessing: false,
+    biometricForbidden: true,
+    reason: uncertain ? "PHOTO_UNCERTAIN_ABSTAIN" : null
+  };
 }
 
 /**
- * Análisis determinista y trazable para los 7 tipos documentales (Fase 3 · Misión 2).
+ * Análisis determinista y trazable para tipos Fase 3 y taxonomía E14.
  * Todo contenido se marca como `untrusted_data` y se escanea contra prompt injection.
  */
 export function analyzeDocumentContent({ text = "", filename = "documento.txt", docType = null } = {}) {
   const raw = String(text ?? "");
   const type = docType ?? classifyDocumentType(raw, filename);
+  const e14Type = toE14Type(type);
   const tables = parseStructuredTables(raw);
   const injectionDetected = detectUntrustedInjection(raw);
-  const dates = [...new Set(raw.match(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\s+de\s+[a-zñáéíóú]+(?:\s+de\s+\d{4})?)\b/gi) ?? [])];
+  const dates = extractDates(raw);
   const percentages = [...raw.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => parseNumberEs(m[1])).filter((n) => n !== null);
   const amountsEur = [...raw.matchAll(/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR)/gi)]
     .map((m) => parseNumberEs(m[1]))
@@ -135,25 +390,13 @@ export function analyzeDocumentContent({ text = "", filename = "documento.txt", 
     extracted.weightPercentages = percentages;
     extracted.deliverables = deliverables;
     extracted.hasRubricTable = tables.length > 0;
-  } else if (type === "invoice") {
-    const invoiceNumber = raw.match(/(?:factura|n[º°o]\.?|inv(?:oice)?)\s*[:#-]?\s*([A-Z0-9-]{4,})/i)?.[1] ?? null;
-    const baseMatch = raw.match(/base\s+imponible\s*[:=]?\s*([\d.,]+)\s*(?:€|EUR)?/i)?.[1] ?? null;
-    const vatMatch = raw.match(/iva\s*(?:\(\d+%\)|\d+%)?\s*[:=(]?\s*([\d.,]+)\s*(?:€|EUR)?/i)?.[1] ?? null;
-    const totalMatch = raw.match(/total(?:\s+factura)?\s*[:=]?\s*([\d.,]+)\s*(?:€|EUR)?/i)?.[1] ?? null;
-    const base = parseNumberEs(baseMatch);
-    const vat = parseNumberEs(vatMatch);
-    const total = parseNumberEs(totalMatch);
-    const arithmeticConsistent =
-      base !== null && vat !== null && total !== null ? Math.abs(base + vat - total) <= 0.02 : null;
-    extracted.invoiceNumber = invoiceNumber;
-    extracted.baseEur = base;
-    extracted.vatEur = vat;
-    extracted.totalEur = total;
-    extracted.dates = dates;
-    extracted.arithmeticConsistent = arithmeticConsistent;
-    extracted.requiresKortiaDeterministicEngine = true;
-    if (arithmeticConsistent === false) {
-      warnings.push(`INVOICE_ARITHMETIC_MISMATCH: base (${base}) + IVA (${vat}) != total (${total}).`);
+  } else if (type === "invoice" || type === "factura" || type === "ticket") {
+    Object.assign(extracted, extractInvoiceLike(raw, tables));
+    if (extracted.arithmeticConsistent === false) {
+      warnings.push(`INVOICE_ARITHMETIC_MISMATCH: base (${extracted.baseEur}) + IVA (${extracted.vatEur}) != total (${extracted.totalEur}).`);
+    }
+    if (extracted.requiresHumanConfirmation) {
+      warnings.push("AMOUNT_CONFIRMATION_REQUIRED: importes ambiguos, ausentes o aritméticamente inconsistentes.");
     }
   } else if (type === "email") {
     extracted.from = raw.match(/^(?:from|de):\s*(.+)$/im)?.[1]?.trim() ?? null;
@@ -168,25 +411,39 @@ export function analyzeDocumentContent({ text = "", filename = "documento.txt", 
     extracted.exports = [...new Set([...raw.matchAll(/export\s+(?:async\s+)?(?:function|const|class)\s+([A-Za-z0-9_]+)/g)].map((m) => m[1]))];
     extracted.imports = [...new Set([...raw.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]))];
     extracted.executedArbitraryCode = false;
+  } else if (type === "contract" || type === "contrato") {
+    Object.assign(extracted, extractContract(raw, tables, amountsEur));
+  } else if (type === "poliza") {
+    Object.assign(extracted, extractPolicy(raw));
+  } else if (type === "nomina") {
+    Object.assign(extracted, extractPayroll(raw));
+  } else if (type === "nota") {
+    Object.assign(extracted, extractNote(raw));
+  } else if (type === "carta") {
+    Object.assign(extracted, extractLetter(raw));
+  } else if (type === "foto_objeto") {
+    Object.assign(extracted, extractPhotoObject(raw, filename));
+    if (extracted.abstained) {
+      warnings.push("PHOTO_UNCERTAIN_ABSTAIN: abstención explícita; prohibida cualquier biometría.");
+    }
   } else {
-    // contract / convocatoria europea
-    const noticeDays = raw.match(/preaviso\s+(?:de\s+)?(\d+)\s+d[ií]as/i)?.[1] ?? null;
-    const callCode = raw.match(/\b(HORIZON-[A-Z0-9-]+|ERASMUS-[A-Z0-9-]+|DIGITAL-[A-Z0-9-]+|CERV-[A-Z0-9-]+)\b/i)?.[1] ?? null;
-    extracted.dates = dates;
-    extracted.amountsEur = amountsEur;
-    extracted.noticeDays = noticeDays ? Number(noticeDays) : null;
-    extracted.europeanCallCode = callCode;
-    extracted.tablesCount = tables.length;
-    extracted.legalDisclaimer = "Análisis estructurado informativo; no sustituye asesoramiento jurídico.";
+    extracted.abstained = true;
+    extracted.reason = "UNKNOWN_DOCUMENT_ABSTAIN";
+    extracted.e14Type = "desconocido";
+    warnings.push("UNKNOWN_DOCUMENT_ABSTAIN: no hay evidencia suficiente para clasificar; no se asume contrato.");
   }
 
+  const abstained = type === "desconocido" || extracted.abstained === true;
   return {
     filename,
     docType: type,
+    e14Type: abstained && type === "desconocido" ? "desconocido" : e14Type,
     tables,
     injectionDetected,
     warnings,
     extracted,
+    abstained,
+    autoExecute: false,
     untrustedEnvelope: wrapUntrustedData(`doc:${filename}`, raw.slice(0, 600))
   };
 }
@@ -257,3 +514,5 @@ export async function runLocalImageOcr({
     }
   }
 }
+
+export { E14_TO_FASE3, FASE3_TO_E14 };

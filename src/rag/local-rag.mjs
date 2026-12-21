@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { assertDomainId } from "../domains/skill-packs.mjs";
+import { detectUntrustedInjection } from "../personal-assistant/live-briefing.mjs";
 import { wrapUntrustedData } from "../personal-assistant/security/untrusted-data.mjs";
 import { createOllamaEmbeddingClient, cosineSimilarity, reciprocalRankFusion } from "./embeddings-ollama.mjs";
 import { createHybridFtsIndex } from "./fts-index.mjs";
@@ -36,8 +37,25 @@ export async function createLocalHybridRag(options = {}) {
   const embedder = createOllamaEmbeddingClient(options.ollama ?? {});
   /** @type {Map<string, number[]>} */
   const vectors = new Map();
-  /** @type {Map<string, { namespace: string, filePath: string, lang: string, page: number, section: string, body: string }>} */
+  /** @type {Map<string, { namespace: string, filePath: string, lang: string, page: number, section: string, body: string, profileId?: string, version?: number, paragraph?: number, quoteHash?: string, revoked?: boolean }>} */
   const chunkMeta = new Map();
+  /** @type {Map<string, Set<number>>} */
+  const revokedVersions = new Map();
+
+  function quoteHashOf(text) {
+    return createHash("sha256").update(String(text ?? "")).digest("hex");
+  }
+
+  function versionKey(filePath, profileId) {
+    return `${profileId ?? ""}::${filePath}`;
+  }
+
+  function isRevoked(meta) {
+    if (!meta) return true;
+    if (meta.revoked) return true;
+    const set = revokedVersions.get(versionKey(meta.filePath, meta.profileId));
+    return Boolean(set && set.has(Number(meta.version ?? 1)));
+  }
 
   for (const row of await index.loadPersistedVectors()) {
     chunkMeta.set(row.chunkId, row.meta);
@@ -46,6 +64,13 @@ export async function createLocalHybridRag(options = {}) {
 
   async function ingestExtractedText(absolutePath, text, namespace, ingestOpts = {}) {
     assertDomainId(namespace);
+    const profileId = ingestOpts.profileId ?? namespace;
+    const version = Number(ingestOpts.version ?? 1);
+    if (revokedVersions.get(versionKey(absolutePath, profileId))?.has(version)) {
+      const receiptPayload = { action: "rag.ingest_blocked_revoked", file: absolutePath, namespace, profileId, version, chunks: 0 };
+      const sha256 = createHash("sha256").update(JSON.stringify(receiptPayload)).digest("hex");
+      return { ingested: 0, blockedResurrection: true, receipt: { ...receiptPayload, sha256 } };
+    }
     await index.deleteByFilePath?.(absolutePath);
     for (const [cid, meta] of [...chunkMeta.entries()]) {
       if (meta.filePath === absolutePath) {
@@ -59,15 +84,22 @@ export async function createLocalHybridRag(options = {}) {
     const ingested = [];
     for (let i = 0; i < parts.length; i++) {
       const id = randomUUID();
-      const page = pages[0]?.page ?? 1;
+      const page = pages[Math.min(i, pages.length - 1)]?.page ?? pages[0]?.page ?? 1;
       const section = pages[0]?.section ?? `chunk-${i}`;
+      const paragraph = i + 1;
+      const quoteHash = quoteHashOf(parts[i]);
       const meta = {
         namespace,
         filePath: absolutePath,
         lang,
         page,
         section,
-        body: parts[i]
+        body: parts[i],
+        profileId,
+        version,
+        paragraph,
+        quoteHash,
+        revoked: false
       };
       await index.ingestChunk({
         id,
@@ -84,9 +116,9 @@ export async function createLocalHybridRag(options = {}) {
         vectors.set(id, vec);
         await index.persistVector(id, meta, vec);
       }
-      ingested.push({ id, lang, file: absolutePath, page, section });
+      ingested.push({ id, lang, file: absolutePath, page, section, profileId, version, paragraph, quoteHash });
     }
-    const receiptPayload = { action: "rag.ingest", file: absolutePath, namespace, chunks: ingested.length };
+    const receiptPayload = { action: "rag.ingest", file: absolutePath, namespace, profileId, version, chunks: ingested.length };
     const sha256 = createHash("sha256").update(JSON.stringify(receiptPayload)).digest("hex");
     return { ingested: ingested.length, receipt: { ...receiptPayload, sha256 } };
   }
@@ -132,9 +164,32 @@ export async function createLocalHybridRag(options = {}) {
     return { root, filesIngested: total };
   }
 
-  async function search(query, { namespace, queryLang = "es", limit = 8 } = {}) {
+  async function revokeDocumentVersion(absolutePath, { profileId = null, version = 1 } = {}) {
+    const key = versionKey(absolutePath, profileId);
+    if (!revokedVersions.has(key)) revokedVersions.set(key, new Set());
+    revokedVersions.get(key).add(Number(version));
+    for (const [cid, meta] of [...chunkMeta.entries()]) {
+      if (meta.filePath === absolutePath && Number(meta.version ?? 1) === Number(version) && (!profileId || meta.profileId === profileId)) {
+        meta.revoked = true;
+        chunkMeta.set(cid, meta);
+        vectors.delete(cid);
+        await index.deleteByFilePath?.(absolutePath);
+      }
+    }
+    const receiptPayload = { action: "rag.revoke", file: absolutePath, profileId, version };
+    const sha256 = createHash("sha256").update(JSON.stringify(receiptPayload)).digest("hex");
+    return { revoked: true, file: absolutePath, profileId, version, receipt: { ...receiptPayload, sha256 } };
+  }
+
+  async function search(query, { namespace, profileId = null, queryLang = "es", limit = 8 } = {}) {
     assertDomainId(namespace);
-    const bm25Hits = index.searchBm25(query, { namespace, limit: limit * 2 });
+    const injectionInQuery = detectUntrustedInjection(query);
+    const bm25Hits = index.searchBm25(query, { namespace, limit: limit * 2 }).filter((hit) => {
+      const meta = chunkMeta.get(hit.chunkId) ?? hit;
+      if (isRevoked(meta)) return false;
+      if (profileId && (meta.profileId ?? meta.namespace) !== profileId) return false;
+      return true;
+    });
     let semanticHits = [];
     const qVec = await embedder.embed(query);
     if (qVec) {
@@ -142,6 +197,8 @@ export async function createLocalHybridRag(options = {}) {
         .map(([chunkId, vec]) => {
           const meta = chunkMeta.get(chunkId);
           if (!meta || meta.namespace !== namespace) return null;
+          if (isRevoked(meta)) return null;
+          if (profileId && (meta.profileId ?? meta.namespace) !== profileId) return null;
           const semanticScore = cosineSimilarity(qVec, vec);
           if (semanticScore <= 0.05) return null;
           return {
@@ -152,6 +209,10 @@ export async function createLocalHybridRag(options = {}) {
             page: meta.page,
             section: meta.section,
             body: meta.body,
+            profileId: meta.profileId ?? meta.namespace,
+            version: meta.version ?? 1,
+            paragraph: meta.paragraph ?? 1,
+            quoteHash: meta.quoteHash ?? quoteHashOf(meta.body),
             semanticScore
           };
         })
@@ -165,16 +226,25 @@ export async function createLocalHybridRag(options = {}) {
         : bm25Hits.map((h) => ({ ...h, fusionScore: Math.abs(h.bm25Score ?? 0) }));
     const mode = qVec ? "hybrid" : "bm25-only";
     const citations = fused.slice(0, limit).map((hit) => {
-      const excerpt = String(hit.body ?? "").slice(0, 320);
+      const meta = chunkMeta.get(hit.chunkId) ?? hit;
+      const body = String(meta.body ?? hit.body ?? "");
+      const excerpt = body.slice(0, 320);
+      const injectionDetected = injectionInQuery || detectUntrustedInjection(body);
       return {
-        file: hit.filePath,
-        page: hit.page,
-        section: hit.section,
-        lang: hit.lang,
-        namespace: hit.namespace,
+        file: hit.filePath ?? meta.filePath,
+        page: meta.page ?? hit.page,
+        section: meta.section ?? hit.section,
+        lang: meta.lang ?? hit.lang,
+        namespace: meta.namespace ?? hit.namespace,
+        profileId: meta.profileId ?? meta.namespace ?? hit.namespace,
+        version: meta.version ?? 1,
+        paragraph: meta.paragraph ?? 1,
+        quoteHash: meta.quoteHash ?? quoteHashOf(body),
         queryLang,
         hybridMode: mode,
-        excerpt: wrapUntrustedData(`rag:${hit.filePath}`, excerpt)
+        injectionDetected,
+        executedInjectedInstruction: false,
+        excerpt: wrapUntrustedData(`rag:${hit.filePath ?? meta.filePath}`, excerpt)
       };
     });
     const receiptPayload = { action: "rag.search", namespace, query, mode, hits: citations.length };
@@ -188,6 +258,7 @@ export async function createLocalHybridRag(options = {}) {
     ingestFile,
     ingestExtractedText,
     removeDocument,
+    revokeDocumentVersion,
     ingestAllowlistedDirectory,
     search,
     get persistedVectorCount() {
