@@ -83,43 +83,125 @@ async function saveVectorsJson(filePath, rows) {
   await writeFile(filePath, JSON.stringify({ version: 1, vectors: rows }, null, 2) + "\n", "utf8");
 }
 
+async function loadChunksJson(filePath) {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.chunks)) return [];
+    return data.chunks;
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function saveChunksJson(filePath, rows) {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, JSON.stringify({ version: 1, chunks: rows }, null, 2) + "\n", "utf8");
+}
+
+function chunkMetaFromRecord(chunk) {
+  return {
+    namespace: chunk.namespace,
+    filePath: chunk.filePath,
+    lang: chunk.lang,
+    page: chunk.page ?? 1,
+    section: chunk.section ?? "",
+    body: chunk.body,
+    profileId: chunk.profileId ?? chunk.namespace,
+    version: chunk.version ?? 1,
+    paragraph: chunk.paragraph ?? 1,
+    quoteHash: chunk.quoteHash ?? "",
+    revoked: Boolean(chunk.revoked)
+  };
+}
+
 export async function createHybridFtsIndex(options = {}) {
   const dbPath = options.dbPath ?? ":memory:";
   const vectorsJsonPath =
-    options.vectorsJsonPath ??
-    (dbPath !== ":memory:" ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json` : null);
+    options.vectorsJsonPath === undefined
+      ? dbPath !== ":memory:"
+        ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json`
+        : null
+      : options.vectorsJsonPath;
   const sqlite = await loadNodeSqlite();
   const memory = createMemoryBm25Index();
 
   if (!sqlite) {
+    const chunksJsonPath =
+      dbPath !== ":memory:" ? `${String(dbPath).replace(/\.sqlite$/i, "")}-chunks.json` : null;
     let vectorRows = [];
+    let chunkRows = [];
     if (vectorsJsonPath) {
       vectorRows = await loadVectorsJson(vectorsJsonPath);
+    }
+    if (chunksJsonPath) {
+      chunkRows = await loadChunksJson(chunksJsonPath);
+    }
+    for (const chunk of chunkRows) {
+      if (chunk.revoked) continue;
+      memory.addDoc({
+        id: chunk.id,
+        namespace: chunk.namespace,
+        file: chunk.filePath,
+        lang: chunk.lang,
+        page: chunk.page ?? 1,
+        section: chunk.section ?? "",
+        text: chunk.body
+      });
     }
     return {
       backend: "memory-bm25",
       async ingestChunk(chunk) {
-        memory.addDoc({
+        const record = {
           id: chunk.id,
           namespace: chunk.namespace,
-          file: chunk.filePath,
+          filePath: chunk.filePath,
           lang: chunk.lang,
           page: chunk.page ?? 1,
           section: chunk.section ?? "",
-          text: chunk.body
-        });
+          body: chunk.body,
+          profileId: chunk.profileId ?? chunk.namespace ?? "",
+          version: chunk.version ?? 1,
+          paragraph: chunk.paragraph ?? 1,
+          quoteHash: chunk.quoteHash ?? "",
+          revoked: Boolean(chunk.revoked)
+        };
+        chunkRows = chunkRows.filter((row) => row.id !== record.id);
+        chunkRows.push(record);
+        if (chunksJsonPath) await saveChunksJson(chunksJsonPath, chunkRows);
+        if (!record.revoked) {
+          memory.addDoc({
+            id: record.id,
+            namespace: record.namespace,
+            file: record.filePath,
+            lang: record.lang,
+            page: record.page,
+            section: record.section,
+            text: record.body
+          });
+        }
       },
       searchBm25(query, opts = {}) {
-        return memory.searchBm25(query, opts).map((r) => ({
-          chunkId: r.id,
-          namespace: r.doc.namespace,
-          filePath: r.doc.file,
-          lang: r.doc.lang,
-          page: r.doc.page,
-          section: r.doc.section,
-          body: r.doc.text,
-          bm25Score: r.score
-        }));
+        const byId = new Map(chunkRows.map((row) => [row.id, row]));
+        return memory.searchBm25(query, opts).map((r) => {
+          const persisted = byId.get(r.id);
+          return {
+            chunkId: r.id,
+            namespace: r.doc.namespace,
+            filePath: r.doc.file,
+            lang: r.doc.lang,
+            page: r.doc.page,
+            section: r.doc.section,
+            body: r.doc.text,
+            profileId: persisted?.profileId ?? r.doc.namespace,
+            version: persisted?.version ?? 1,
+            paragraph: persisted?.paragraph ?? 1,
+            quoteHash: persisted?.quoteHash ?? "",
+            revoked: Boolean(persisted?.revoked),
+            bm25Score: r.score
+          };
+        });
       },
       async persistVector(chunkId, meta, vector) {
         vectorRows = vectorRows.filter((row) => row.chunkId !== chunkId);
@@ -131,6 +213,11 @@ export async function createHybridFtsIndex(options = {}) {
           page: meta.page,
           section: meta.section,
           body: meta.body,
+          profileId: meta.profileId ?? meta.namespace,
+          version: meta.version ?? 1,
+          paragraph: meta.paragraph ?? 1,
+          quoteHash: meta.quoteHash ?? "",
+          revoked: Boolean(meta.revoked),
           vector
         });
         if (vectorsJsonPath) await saveVectorsJson(vectorsJsonPath, vectorRows);
@@ -138,21 +225,32 @@ export async function createHybridFtsIndex(options = {}) {
       async loadPersistedVectors() {
         return vectorRows.map((row) => ({
           chunkId: row.chunkId,
-          meta: {
-            namespace: row.namespace,
-            filePath: row.filePath,
-            lang: row.lang,
-            page: row.page,
-            section: row.section,
-            body: row.body
-          },
+          meta: chunkMetaFromRecord(row),
           vector: row.vector
         }));
       },
       async deleteByFilePath(filePath) {
         vectorRows = vectorRows.filter((row) => row.filePath !== filePath);
+        chunkRows = chunkRows.filter((row) => row.filePath !== filePath);
         if (vectorsJsonPath) await saveVectorsJson(vectorsJsonPath, vectorRows);
+        if (chunksJsonPath) await saveChunksJson(chunksJsonPath, chunkRows);
         if (typeof memory.deleteByFilePath === "function") memory.deleteByFilePath(filePath);
+      },
+      async markRevokedByFilePath(filePath, { profileId = null, version = null } = {}) {
+        chunkRows = chunkRows.map((row) => {
+          if (row.filePath !== filePath) return row;
+          if (profileId && row.profileId !== profileId) return row;
+          if (version != null && Number(row.version ?? 1) !== Number(version)) return row;
+          return { ...row, revoked: true };
+        });
+        if (chunksJsonPath) await saveChunksJson(chunksJsonPath, chunkRows);
+        if (typeof memory.deleteByFilePath === "function") memory.deleteByFilePath(filePath);
+      },
+      async loadPersistedChunks() {
+        return chunkRows.map((row) => ({
+          chunkId: row.id,
+          meta: chunkMetaFromRecord(row)
+        }));
       },
       close() {}
     };

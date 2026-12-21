@@ -68,7 +68,16 @@ export async function createLocalHybridRag(options = {}) {
     }
   }
   for (const row of await index.loadPersistedVectors()) {
-    chunkMeta.set(row.chunkId, { ...(chunkMeta.get(row.chunkId) ?? {}), ...row.meta });
+    const prev = chunkMeta.get(row.chunkId) ?? {};
+    chunkMeta.set(row.chunkId, {
+      ...prev,
+      ...row.meta,
+      profileId: row.meta.profileId ?? prev.profileId ?? row.meta.namespace,
+      version: row.meta.version ?? prev.version ?? 1,
+      paragraph: row.meta.paragraph ?? prev.paragraph ?? 1,
+      quoteHash: row.meta.quoteHash ?? prev.quoteHash ?? "",
+      revoked: Boolean(row.meta.revoked ?? prev.revoked)
+    });
     vectors.set(row.chunkId, row.vector);
   }
 

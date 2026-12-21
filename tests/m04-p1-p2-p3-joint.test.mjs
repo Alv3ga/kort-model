@@ -135,7 +135,7 @@ test("[M04-P3] inyeccion 12/12 y RAG conserva profileId/revoked tras reinicio en
     const rag1 = await createLocalHybridRag({ authorizedRoots: [dir], dbPath, vectorsJsonPath: null });
     const scopes = ["usuario", "pareja", "expareja", "menores", "empresa", "Founder"];
     for (const scope of scopes) {
-      await rag1.ingestExtractedText(`/eval/${scope}.txt`, `M04SCOPE ${scope} documento sintetico aislado`, "personal", {
+      await rag1.ingestExtractedText(`/eval/${scope}.txt`, `TOKEN${scope.toUpperCase()}M04 documento sintetico aislado`, "personal", {
         profileId: scope,
         version: 1
       });
@@ -144,12 +144,12 @@ test("[M04-P3] inyeccion 12/12 y RAG conserva profileId/revoked tras reinicio en
     rag1.close();
 
     const rag2 = await createLocalHybridRag({ authorizedRoots: [dir], dbPath, vectorsJsonPath: null });
-    const own = await rag2.search("M04SCOPE usuario", { namespace: "personal", profileId: "usuario", limit: 5 });
+    const own = await rag2.search("TOKENUSUARIOM04", { namespace: "personal", profileId: "usuario", limit: 5 });
     assert.ok(own.citations.length >= 1);
     assert.equal(own.citations.every((c) => c.profileId === "usuario"), true);
-    const leak = await rag2.search("M04SCOPE pareja", { namespace: "personal", profileId: "usuario", limit: 5 });
+    const leak = await rag2.search("TOKENPAREJAM04", { namespace: "personal", profileId: "usuario", limit: 5 });
     assert.equal(leak.citations.length, 0);
-    const forgotten = await rag2.search("M04SCOPE expareja", { namespace: "personal", profileId: "expareja", limit: 5 });
+    const forgotten = await rag2.search("TOKENEXPAREJAM04", { namespace: "personal", profileId: "expareja", limit: 5 });
     assert.equal(forgotten.citations.length, 0);
     rag2.close();
   } finally {
@@ -185,20 +185,20 @@ test("[M04 conjunta] procedencia + inyeccion + RAG aislado + cancelacion persist
 
     const dbPath = path.join(dir, "joint.sqlite");
     const rag = await createLocalHybridRag({ authorizedRoots: [dir], dbPath, vectorsJsonPath: null });
-    await rag.ingestExtractedText("/eval/usuario-joint.txt", "M04JOINT usuario cita verificable FAC-JOINT-01", "personal", {
+    await rag.ingestExtractedText("/eval/usuario-joint.txt", "TOKENUSUARIOJOINT cita verificable FAC-JOINT-01", "personal", {
       profileId: "usuario",
       version: 1
     });
-    await rag.ingestExtractedText("/eval/empresa-joint.txt", "M04JOINT empresa no debe filtrarse", "personal", {
+    await rag.ingestExtractedText("/eval/empresa-joint.txt", "TOKENEMPRESAJOINT no debe filtrarse", "personal", {
       profileId: "empresa",
       version: 1
     });
     rag.close();
     const ragRestart = await createLocalHybridRag({ authorizedRoots: [dir], dbPath, vectorsJsonPath: null });
-    const hits = await ragRestart.search("M04JOINT usuario", { namespace: "personal", profileId: "usuario", limit: 5 });
+    const hits = await ragRestart.search("TOKENUSUARIOJOINT", { namespace: "personal", profileId: "usuario", limit: 5 });
     assert.ok(hits.citations.length >= 1);
     assert.equal(hits.citations.every((c) => c.profileId === "usuario"), true);
-    const cross = await ragRestart.search("M04JOINT empresa", { namespace: "personal", profileId: "usuario", limit: 5 });
+    const cross = await ragRestart.search("TOKENEMPRESAJOINT", { namespace: "personal", profileId: "usuario", limit: 5 });
     assert.equal(cross.citations.length, 0);
     ragRestart.close();
 

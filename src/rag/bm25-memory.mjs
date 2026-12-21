@@ -49,5 +49,11 @@ export function createMemoryBm25Index() {
     return results.sort((a, b) => b.score - a.score).slice(0, limit);
   }
 
-  return { addDoc, searchBm25, size: () => docs.size, clear: () => { docs.clear(); df.clear(); totalLen = 0; } };
+  function deleteByFilePath(filePath) {
+    for (const [id, doc] of [...docs.entries()]) {
+      if (doc.file === filePath) docs.delete(id);
+    }
+  }
+
+  return { addDoc, searchBm25, deleteByFilePath, size: () => docs.size, clear: () => { docs.clear(); df.clear(); totalLen = 0; } };
 }
