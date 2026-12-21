@@ -133,7 +133,8 @@ test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso
 
     const boot = JSON.parse((await request({ port, path: "/estado-kort", headers: auth })).body);
     assert.equal(boot.state, "reposo");
-    assert.equal(boot.realSignal, true);
+    assert.equal(boot.realSignal, false);
+    assert.equal(boot.signalProvenance, "simulado");
 
     const seen = new Set(["reposo"]);
 
@@ -210,7 +211,8 @@ test("HTTP/SSE real en 127.0.0.1 recorre los 10 estados, barge-in, STOP, permiso
     const sseEvents = parseSseEvents(sseChunks.join(""));
     assert.ok(sseEvents.length >= 10, "SSE debe emitir las transiciones reales");
     for (const event of sseEvents) {
-      assert.equal(event.realSignal, true);
+      assert.equal(event.realSignal, false);
+      assert.equal(event.signalProvenance, "simulado");
       assert.ok(event.sourceEvent);
       assert.ok(event.timestamp);
       assert.ok(DESIGN_SYSTEM_STATES.includes(event.state));

@@ -98,7 +98,13 @@ test("lee una base de observador sintética cuando node:sqlite existe", async (t
   try {
     sqlite = await import("node:sqlite");
   } catch {
-    t.skip("node:sqlite no está disponible");
+    const dir = await mkdtemp(path.join(tmpdir(), "kort-observer-nosqlite-"));
+    const dbPath = path.join(dir, "historial.sqlite");
+    await writeFile(dbPath, "sqlite-no-disponible");
+    const status = await loadFounderStatus({ observerPath: dbPath });
+    assert.equal(status.source, "ilegible");
+    assert.equal(status.verified, false);
+    assert.match(answerStatus(status, "founder"), /no se pudo leer/);
     return;
   }
   const dir = await mkdtemp(path.join(tmpdir(), "kort-observer-"));

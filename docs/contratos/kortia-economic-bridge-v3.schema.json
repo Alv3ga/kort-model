@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kortia.local/contracts/kortia-economic-bridge/v3.schema.json",
+  "title": "Kortia Economic Bridge V3 Contract",
+  "description": "Shared versioned producer-consumer contract between WealthOs (Kortia) and kort-model (Kort) for the 5 Bridge V3 routes.",
+  "contractVersion": "kortia-economic-bridge/v3",
+  "type": "object",
+  "required": [
+    "contract",
+    "operation",
+    "persisted",
+    "usesLlm",
+    "mutatedRealState",
+    "figures"
+  ],
+  "properties": {
+    "contract": {
+      "enum": [
+        "kortia-economic-bridge/v3",
+        "kortia-economic-tools/v3"
+      ]
+    },
+    "operation": {
+      "enum": [
+        "real_estate_summary",
+        "real_estate_scenarios",
+        "real_estate_dossier",
+        "patrimony_evolution",
+        "liquidity_breakdown"
+      ]
+    },
+    "persisted": {
+      "type": "null"
+    },
+    "usesLlm": {
+      "const": false
+    },
+    "mutatedRealState": {
+      "const": false
+    },
+    "figures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ProvenancedFigureV3"
+      }
+    }
+  },
+  "$defs": {
+    "ProvenancedFigureV3": {
+      "type": "object",
+      "required": [
+        "fieldId",
+        "value",
+        "formatted",
+        "source",
+        "date",
+        "currency",
+        "scope",
+        "evidence",
+        "validationStatus"
+      ],
+      "properties": {
+        "fieldId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "formatted": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "unit": {
+          "enum": [
+            "money",
+            "ratio",
+            "count"
+          ]
+        },
+        "scope": {
+          "enum": [
+            "common",
+            "individual",
+            "professional",
+            "minor_protected",
+            "consolidated_household",
+            "property",
+            "portfolio",
+            "unattributed"
+          ]
+        },
+        "evidence": {
+          "enum": [
+            "OBSERVED",
+            "DERIVED",
+            "ESTIMATED",
+            "STALE",
+            "INCOMPLETE",
+            "UNKNOWN"
+          ]
+        },
+        "validationStatus": {
+          "enum": [
+            "verified_engine",
+            "estimated_labeled",
+            "insufficient_data",
+            "unsupported",
+            "synthetic_fixture"
+          ]
+        },
+        "missingData": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -28,7 +28,7 @@ export function buildGooglePersonalOAuthConfig(options = {}) {
   };
 }
 
-export function buildAuthorizationUrl(config, { state, codeChallenge }) {
+export function buildAuthorizationUrl(config, { state, codeChallenge, loginHint = null }) {
   if (!config.clientId) throw new Error("client_id requerido para URL de autorización");
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -36,10 +36,11 @@ export function buildAuthorizationUrl(config, { state, codeChallenge }) {
     response_type: "code",
     scope: config.scopes.join(" "),
     access_type: "offline",
-    prompt: "consent",
+    prompt: "select_account consent",
     state,
     code_challenge: codeChallenge,
     code_challenge_method: "S256"
   });
+  if (loginHint) params.set("login_hint", String(loginHint).trim());
   return `${config.authorizationEndpoint}?${params.toString()}`;
 }

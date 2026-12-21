@@ -14,7 +14,9 @@ export function presentTurn(result) {
     ...(result.gmail ? { gmail: result.gmail } : {}),
     ...(result.calendar ? { calendar: result.calendar } : {}),
     ...(result.rag ? { rag: result.rag } : {}),
-    ...(result.jobs ? { trabajos: result.jobs } : {})
+    ...(Array.isArray(result.citations) && result.citations.length ? { citations: result.citations } : {}),
+    ...(result.jobs ? { trabajos: result.jobs } : {}),
+    ...(result.latency ? { latencia: result.latency } : {})
   };
 }
 
@@ -54,15 +56,25 @@ async function readBody(request, limit) {
   }
 }
 
-export function startConversationServer({ host = "127.0.0.1", port = 8794, credential, handle }) {
+export function startConversationServer({
+  host = "127.0.0.1",
+  port = 8794,
+  credential,
+  handle,
+  heartbeatIntervalMs = 15_000
+} = {}) {
   if (host !== "127.0.0.1") throw new Error("El servidor de conversación solo escucha en 127.0.0.1");
   if (!/^[a-f0-9]{64}$/.test(credential ?? "")) throw new Error("Falta la credencial local");
   let chain = Promise.resolve();
+  let conversarCount = 0;
   const exclusive = (work) => {
     const run = chain.then(work, work);
     chain = run.then(() => {}, () => {});
     return run;
   };
+  const heartbeatMs = Number.isFinite(heartbeatIntervalMs) && heartbeatIntervalMs > 0
+    ? heartbeatIntervalMs
+    : 15_000;
   const server = http.createServer(async (request, response) => {
     const send = (status, body) => {
       const data = Buffer.from(JSON.stringify(body));
@@ -101,7 +113,13 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           return send(400, denied("Falta la accion."));
         }
         try {
-          return send(200, await exclusive(() => handle.applyKortAction(payload)));
+          const accion = payload.accion.trim();
+          const run = () => handle.applyKortAction(payload);
+          // STOP/silencio no esperan detrás de /conversar ni de otras acciones en cola.
+          const result = (accion === "stop" || accion === "silencio")
+            ? await run()
+            : await exclusive(run);
+          return send(200, result);
         } catch (error) {
           const status = error.status || 400;
           return send(status, {
@@ -118,16 +136,45 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           connection: "keep-alive",
           "x-content-type-options": "nosniff"
         });
+        let closed = false;
+        let heartbeat = null;
+        let unsubscribe = () => {};
+        const writeRaw = (chunk) => {
+          if (closed || response.writableEnded) return;
+          try {
+            response.write(chunk);
+          } catch {
+            cleanup();
+          }
+        };
         const writeEvent = (event) => {
-          response.write(`event: estado\ndata: ${JSON.stringify(event)}\n\n`);
+          const payload = {
+            ...event,
+            emittedAt: new Date().toISOString()
+          };
+          writeRaw(`event: estado\ndata: ${JSON.stringify(payload)}\n\n`);
+        };
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
+          if (heartbeat) {
+            clearInterval(heartbeat);
+            heartbeat = null;
+          }
+          if (typeof unsubscribe === "function") unsubscribe();
         };
         if (handle.getKortState) {
           writeEvent(await handle.getKortState());
         }
-        const unsubscribe = handle.subscribeKortState(writeEvent);
-        request.on("close", () => {
-          if (typeof unsubscribe === "function") unsubscribe();
-        });
+        unsubscribe = handle.subscribeKortState(writeEvent);
+        heartbeat = setInterval(() => {
+          writeRaw(`: ping ${new Date().toISOString()}\n\n`);
+        }, heartbeatMs);
+        if (typeof heartbeat.unref === "function") heartbeat.unref();
+        request.on("close", cleanup);
+        request.on("error", cleanup);
+        response.on("close", cleanup);
+        response.on("error", cleanup);
         return;
       }
       if (request.method === "GET" && url.pathname === "/memoria") {
@@ -166,7 +213,47 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!payload || typeof payload.consulta !== "string" || !payload.consulta.trim()) {
           return send(400, denied("Falta la consulta."));
         }
-        return send(200, await exclusive(() => handle.searchDocuments(payload.consulta)));
+        return send(200, await exclusive(() => handle.searchDocuments(payload.consulta, payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/autorizar") {
+        if (!handle.authorizeKnowledgeFolder) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.authorizeKnowledgeFolder(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/proyecto") {
+        if (!handle.assignKnowledgeProject) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.assignKnowledgeProject(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/analizar") {
+        if (!handle.analyzeKnowledgeDocument) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 65536);
+        return send(200, await exclusive(() => handle.analyzeKnowledgeDocument(payload)));
+      }
+      if (request.method === "GET" && url.pathname === "/documentos/biblioteca") {
+        if (!handle.listKnowledgeLibrary) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listKnowledgeLibrary()));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/revocar") {
+        if (!handle.revokeKnowledgeFolder) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.revokeKnowledgeFolder(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/paquete") {
+        if (!handle.prepareKnowledgePackage) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.prepareKnowledgePackage(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/documentos/paquete/autorizar") {
+        if (!handle.authorizeKnowledgePackage) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.authorizeKnowledgePackage({ ...payload, authorized: true })));
       }
       if (request.method === "GET" && url.pathname === "/misiones") {
         if (!handle.listMissions) return send(404, denied("Ruta no disponible."));
@@ -184,9 +271,61 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         const payload = await readBody(request, 8192);
         return send(200, await exclusive(() => handle.cancelMission(payload)));
       }
+      if (request.method === "GET" && url.pathname === "/conectores-personales") {
+        if (!handle.listPersonalConnectors) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listPersonalConnectors()));
+      }
+      if (request.method === "POST" && url.pathname === "/conectores-personales/revocar") {
+        if (!handle.revokePersonalConnectors) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        await readBody(request, 1024);
+        return send(200, await exclusive(() => handle.revokePersonalConnectors()));
+      }
+      if (request.method === "GET" && url.pathname === "/eventos-personales") {
+        if (!handle.listPersonalEvents) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listPersonalEvents()));
+      }
+      if (request.method === "POST" && url.pathname === "/eventos-personales/decision") {
+        if (!handle.decidePersonalEvent) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.decidePersonalEvent(payload)));
+      }
       if (request.method === "GET" && url.pathname === "/director/estado") {
         if (!handle.directorStatus) return send(404, denied("Ruta no disponible."));
         return send(200, await exclusive(() => handle.directorStatus()));
+      }
+      if (request.method === "POST" && url.pathname === "/founder/delegacion/preparar") {
+        if (!handle.prepareFounderDelegation) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.prepareFounderDelegation(payload)));
+      }
+      if (request.method === "GET" && url.pathname === "/seguimientos") {
+        if (!handle.listFollowUps) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listFollowUps()));
+      }
+      if (request.method === "POST" && url.pathname === "/seguimientos/pausar") {
+        if (!handle.pauseFollowUp) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.pauseFollowUp(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/seguimientos/reanudar") {
+        if (!handle.resumeFollowUp) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.resumeFollowUp(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/seguimientos/borrar") {
+        if (!handle.deleteFollowUp) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.deleteFollowUp(payload)));
+      }
+      if (request.method === "GET" && url.pathname === "/suscripciones") {
+        if (!handle.listSubscriptions) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listSubscriptions()));
       }
       if (request.method === "POST" && url.pathname === "/kortia/factura/preview") {
         if (!handle.previewKortiaInvoice) return send(404, denied("Ruta no disponible."));
@@ -223,7 +362,19 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           locale: payload.locale,
           idioma: payload.idioma
         };
-        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto, turnOptions))));
+        const coldStart = conversarCount === 0;
+        conversarCount += 1;
+        const started = Date.now();
+        const result = await exclusive(() => handle.turn(payload.texto, turnOptions));
+        const totalMs = Date.now() - started;
+        const latency = {
+          coldStart: result?.latency?.coldStart ?? coldStart,
+          memoryMs: Number(result?.latency?.memoryMs ?? 0),
+          contextMs: Number(result?.latency?.contextMs ?? 0),
+          modelMs: Number(result?.latency?.modelMs ?? 0),
+          totalMs: Number(result?.latency?.totalMs ?? totalMs)
+        };
+        return send(200, presentTurn({ ...result, latency }));
       }
       return send(404, denied("Ruta no disponible."));
     } catch (error) {

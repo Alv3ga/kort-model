@@ -19,6 +19,8 @@ import { interpret } from "./intents.mjs";
 import { t, toneForDomain } from "./i18n/index.mjs";
 import { providerChat, sanitizeProviderError } from "./model-provider.mjs";
 import { parseInvoiceFromUserText } from "./mission/kortia-finance-bridge.mjs";
+import { classifyKortiaEconomicQuery, runKortiaEconomicTurn } from "./mission/kortia-economic-turn.mjs";
+import { classifyFiscalTurn, FISCAL_TURN } from "./llm/fiscal-truth-guardian.mjs";
 import {
   FORENSIC_LIMITATION,
   PURGE_REQUEST_REDACTED,
@@ -27,9 +29,24 @@ import {
   redactNeedles
 } from "./memory-privacy.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
-import { sanitizeForDisplay, assertNoInstructionLeak } from "./personal-assistant/security/untrusted-data.mjs";
+import {
+  extractUntrustedText,
+  isUntrustedData,
+  sanitizeForDisplay,
+  assertNoInstructionLeak
+} from "./personal-assistant/security/untrusted-data.mjs";
 import { guardModelOutput } from "./llm/deterministic-guardian.mjs";
 import { redactTrace } from "./privacy/trace.mjs";
+import { evaluateHybridTurn } from "./intelligence/hybrid-reasoner.mjs";
+
+function citationExcerptParts(cite) {
+  const excerpt = cite?.excerpt;
+  if (isUntrustedData(excerpt)) {
+    return { display: sanitizeForDisplay(excerpt), raw: extractUntrustedText(excerpt) };
+  }
+  const raw = typeof excerpt === "string" ? excerpt : "";
+  return { display: raw, raw };
+}
 
 function pathBasename(filePath) {
   const text = String(filePath ?? "");
@@ -107,9 +124,19 @@ export function guardDraft(draft, lang = "es") {
   return draft + "\n\n" + t("guardrail.disclaimer", lang);
 }
 
+function structuredCitations(citations = []) {
+  return citations.map((cite) => ({
+    archivo: pathBasename(cite.file),
+    ruta: cite.file ?? null,
+    fecha: cite.modifiedAt ?? null,
+    proyecto: cite.project ?? null,
+    extracto: cite.excerpt ? sanitizeForDisplay(cite.excerpt) : ""
+  }));
+}
+
 async function speak(session, user, text, extra) {
   await session.add("user", user);
-  await session.add("assistant", text);
+  await session.add("assistant", text, extra?.citations ? { citations: extra.citations } : {});
   return { text, receipt: null, modelUsed: false, failed: false, ...extra };
 }
 
@@ -125,7 +152,99 @@ function memoryDir(memory) {
   return memory?.file ? path.dirname(memory.file) : null;
 }
 
+let conversarColdStart = true;
+
+function nowMs() {
+  return Number(process.hrtime.bigint()) / 1e6;
+}
+
+function roundMs(value) {
+  return Math.max(0, Math.round(value * 100) / 100);
+}
+
+function wrapTimed(target, metrics, bucket, names) {
+  if (!target) return target;
+  const wrapped = Object.create(target);
+  for (const name of names) {
+    const original = target[name];
+    if (typeof original !== "function") continue;
+    wrapped[name] = (...args) => {
+      const started = nowMs();
+      const finish = () => {
+        metrics[bucket] += nowMs() - started;
+      };
+      try {
+        const result = original.apply(target, args);
+        if (result && typeof result.then === "function") {
+          return result.then((value) => {
+            finish();
+            return value;
+          }, (error) => {
+            finish();
+            throw error;
+          });
+        }
+        finish();
+        return result;
+      } catch (error) {
+        finish();
+        throw error;
+      }
+    };
+  }
+  return wrapped;
+}
+
 export async function reply(input) {
+  const coldStart = conversarColdStart;
+  conversarColdStart = false;
+  const started = nowMs();
+  const metrics = { memoryMs: 0, contextMs: 0, modelMs: 0 };
+  const timedInput = {
+    ...input,
+    memory: wrapTimed(input.memory, metrics, "memoryMs", [
+      "remember", "list", "exportAll", "forgetRef", "purgeDataRef", "correct",
+      "correctMatching", "relevant", "hiddenByIsolation"
+    ]),
+    session: wrapTimed(input.session, metrics, "contextMs", ["recent", "add"]),
+    loadFounder: typeof input.loadFounder === "function"
+      ? async (...args) => {
+        const t = nowMs();
+        try {
+          return await input.loadFounder(...args);
+        } finally {
+          metrics.contextMs += nowMs() - t;
+        }
+      }
+      : input.loadFounder,
+    dailyCapabilities: input.dailyCapabilities
+      ? wrapTimed(input.dailyCapabilities, metrics, "contextMs", ["searchDocuments"])
+      : input.dailyCapabilities,
+    chat: typeof input.chat === "function"
+      ? async (...args) => {
+        const t = nowMs();
+        try {
+          return await input.chat(...args);
+        } finally {
+          metrics.modelMs += nowMs() - t;
+        }
+      }
+      : input.chat
+  };
+  const result = await replyTurn(timedInput);
+  return {
+    ...result,
+    latency: {
+      coldStart,
+      memoryMs: roundMs(metrics.memoryMs),
+      contextMs: roundMs(metrics.contextMs),
+      modelMs: roundMs(metrics.modelMs),
+      totalMs: roundMs(nowMs() - started)
+    }
+  };
+}
+
+async function replyTurn(input) {
   const intent = interpret(input.text ?? "");
   const session = input.session;
   const lang = input.language ?? "es";
@@ -161,6 +280,12 @@ export async function reply(input) {
     }
     case "forget": {
       const result = await input.memory.forgetRef(intent.ref);
+      if (result.receipt.estado === "confirmada") {
+        const needles = [result.memory?.valor, intent.ref].filter(Boolean);
+        if (typeof input.personalIntelligence?.purgeDerivedEvents === "function") {
+          await input.personalIntelligence.purgeDerivedEvents(needles);
+        }
+      }
       const text = result.receipt.estado === "confirmada"
         ? `He aplicado ${deletionContractText("logical")} Recuerdo ${result.memory.id}.`
         : `No he borrado nada. ${result.receipt.detalle}`;
@@ -194,6 +319,14 @@ export async function reply(input) {
                 throw new Error("Queda un almacén secundario de reglas sin limpiar");
               }
             }
+          } catch (error) {
+            secondaryCleaned = false;
+            cleanupDetail = redactTrace(error.message, needles);
+          }
+        }
+        if (sessionCleaned && typeof input.personalIntelligence?.purgeDerivedEvents === "function") {
+          try {
+            await input.personalIntelligence.purgeDerivedEvents(needles);
           } catch (error) {
             secondaryCleaned = false;
             cleanupDetail = redactTrace(error.message, needles);
@@ -430,6 +563,108 @@ export async function reply(input) {
         return speak(session, input.text, `Bloqueo al incorporar factura: ${error.message}`, { failed: true });
       }
     }
+    case "personal-oauth-status": {
+      if (!input.personalBriefing) {
+        return speak(
+          session,
+          input.text,
+          "El módulo local de Gmail/Calendar (solo lectura) no está inicializado en este contexto."
+        );
+      }
+      const st = await input.personalBriefing.getStatusReport();
+      return speak(session, input.text, st.text);
+    }
+    case "personal-daily-summary": {
+      if (!input.personalBriefing) {
+        return speak(session, input.text, "Gmail y Calendar aún no están conectados en este contexto.");
+      }
+      const res = await input.personalBriefing.getDailyBriefing();
+      return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
+    }
+    case "personal-calendar": {
+      if (!input.personalBriefing) {
+        return speak(session, input.text, "Calendar aún no está conectado en este contexto.");
+      }
+      const res = await input.personalBriefing.getCalendarBriefing();
+      return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
+    }
+    case "personal-emails": {
+      if (!input.personalBriefing) {
+        return speak(session, input.text, "Gmail aún no está conectado en este contexto.");
+      }
+      const res = await input.personalBriefing.getEmailBriefing();
+      return speak(session, input.text, res.text, { failed: Boolean(res.failed) });
+    }
+    case "personal-intelligence-check": {
+      if (!input.personalIntelligence) {
+        return speak(
+          session,
+          input.text,
+          "El motor local de inteligencia personal (Gmail + Calendar + Meteorología + Memoria) no está inicializado en este contexto."
+        );
+      }
+      const res = await input.personalIntelligence.evaluateContext({ memoryStore: input.memory });
+      return speak(session, input.text, res.text, { personalIntelligence: res });
+    }
+    case "personal-followups": {
+      if (!input.personalIntelligence) {
+        return speak(session, input.text, "El registro local de seguimientos personales no está inicializado.");
+      }
+      const res = await input.personalIntelligence.listFollowUps();
+      return speak(session, input.text, res.text, { activeFollowUps: res.activeFollowUps });
+    }
+    case "personal-suppress-last": {
+      if (!input.personalIntelligence) {
+        return speak(session, input.text, "No hay un gestor de avisos personales activo en este contexto.");
+      }
+      const res = await input.personalIntelligence.suppressLastFollowUp();
+      return speak(session, input.text, res.text);
+    }
+    case "followup-create": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.createFromText(intent.text, { memoryStore: input.memory });
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-list": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.list();
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-pause": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.pause(intent.target);
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-resume": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.resume(intent.target);
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "followup-delete": {
+      if (!input.followUpEngine) {
+        return speak(session, input.text, "El motor local de seguimientos persistentes no está inicializado.");
+      }
+      const res = await input.followUpEngine.remove(intent.target);
+      return speak(session, input.text, res.text, { followUp: res });
+    }
+    case "sme-fund-observe": {
+      if (!input.smeFundObserver) {
+        return speak(session, input.text, "El observador público del SME Fund no está inicializado en este contexto.");
+      }
+      const res = await input.smeFundObserver.observe({
+        audience: intent.audience ?? "kort",
+        silentMode: Boolean(input.silentMode)
+      });
+      return speak(session, input.text, res.text, { smeFund: res });
+    }
     case "mission-propose": {
       if (!input.missionRuntime) {
         return speak(
@@ -551,7 +786,7 @@ export async function reply(input) {
           return speak(
             session,
             input.text,
-            "No hay citas locales para esa consulta. Indexa documentos autorizados (.txt, .md, .pdf) en la carpeta rag-docs del perfil."
+            "No hay citas locales para esa consulta. Indexa documentos autorizados en las carpetas de Kort Knowledge."
           );
         }
         const lines = result.citations.map((cite, i) => {
@@ -563,13 +798,15 @@ export async function reply(input) {
             }
           }
           const excerpt = cite.excerpt ? sanitizeForDisplay(cite.excerpt) : "";
-          return `${i + 1}. ${pathBasename(cite.file)} · p.${cite.page ?? "?"} · ${excerpt}`;
+          const fecha = cite.modifiedAt ? ` · ${cite.modifiedAt}` : "";
+          return `${i + 1}. ${cite.file ?? pathBasename(cite.file)} · p.${cite.page ?? "?"}${fecha} · ${excerpt}`;
         });
+        const citations = structuredCitations(result.citations);
         return speak(
           session,
           input.text,
           `Citas locales (${result.mode}):\n${lines.join("\n")}`,
-          { rag: { mode: result.mode, hits: result.citations.length } }
+          { rag: { mode: result.mode, hits: result.citations.length }, citations }
         );
       } catch (error) {
         return speak(session, input.text, `No he podido buscar en documentos. ${error.message}`, { failed: true });
@@ -595,55 +832,207 @@ export async function reply(input) {
     case "chat": {
       if (!intent.text) return speak(session, input.text, t("chat.empty", lang));
       const chat = resolveChat(input);
-      if (!chat) {
+      const fiscalEarly = classifyFiscalTurn(intent.text, {
+        conversationLanguage: lang,
+        residenceCountry: input.residenceCountry,
+        taxJurisdiction: input.taxJurisdiction ?? input.defaultCountry,
+        taxYear: input.taxYear ?? input.defaultTaxYear,
+        taxRegime: input.taxRegime,
+        applicableTerritory: input.applicableTerritory
+      });
+      const economicEarlyRaw = classifyKortiaEconomicQuery(intent.text);
+      const economicEarly =
+        fiscalEarly.classification === FISCAL_TURN.EDUCATIONAL_GENERAL && economicEarlyRaw === "tax" ? null : economicEarlyRaw;
+      if (!chat && !economicEarly) {
         return speak(session, input.text, t("chat.noModel", lang), { failed: true });
       }
       const status = input.loadFounder ? await input.loadFounder() : input.founder;
       const rulesText = input.proceduralRules?.rulesForPrompt?.(scope.namespace, lang) ?? "";
       let ragCitationsText = "";
+      let untrustedContext = "";
+      let turnCitations = [];
       if (input.dailyCapabilities?.searchDocuments) {
         try {
           const ragHits = await input.dailyCapabilities.searchDocuments(intent.text);
-          ragCitationsText = (ragHits.citations ?? [])
-            .map((cite) => sanitizeForDisplay(cite.excerpt))
-            .join("\n");
+          const parts = (ragHits.citations ?? []).map(citationExcerptParts);
+          ragCitationsText = parts.map((part) => part.display).filter(Boolean).join("\n");
+          untrustedContext = parts.map((part) => part.raw).filter(Boolean).join("\n");
+          turnCitations = structuredCitations(ragHits.citations ?? []);
         } catch {
           ragCitationsText = "";
+          untrustedContext = "";
+          turnCitations = [];
         }
       }
+      const hybrid = evaluateHybridTurn({
+        text: intent.text,
+        untrustedContext,
+        memoryStore: input.memory,
+        language: lang
+      });
+      if (hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION") {
+        return speak(session, input.text, hybrid.text, {
+          hybrid,
+          failed: true,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
+      }
+      const economicRouteRaw = classifyKortiaEconomicQuery(intent.text);
+      const economicRoute =
+        fiscalEarly.classification === FISCAL_TURN.EDUCATIONAL_GENERAL && economicRouteRaw === "tax" ? null : economicRouteRaw;
+      if (
+        economicRoute ||
+        hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE"
+      ) {
+        const outcome = await runKortiaEconomicTurn({
+          text: intent.text,
+          route: economicRoute,
+          chat,
+          signal: input.signal ?? null,
+          kortiaFinance: input.kortiaFinance,
+          kortiaClient: input.kortiaClient,
+          kortiaUrl: input.kortiaUrl,
+          kortiaToken: input.kortiaToken,
+          kortiaPayload: input.kortiaPayload,
+          kortiaExplain: input.kortiaExplain,
+          defaultCountry: input.defaultCountry,
+          defaultTaxYear: input.defaultTaxYear,
+          residenceCountry: input.residenceCountry,
+          taxJurisdiction: input.taxJurisdiction,
+          taxYear: input.taxYear,
+          taxRegime: input.taxRegime,
+          applicableTerritory: input.applicableTerritory,
+          locale: input.locale,
+          language: lang,
+          currency: input.currency,
+          fetchImpl: input.fetchImpl,
+          env: input.env,
+          discoveryPath: input.discoveryPath
+        });
+        const preservePrudence =
+          outcome.failed && hybrid.decision === "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE";
+        return speak(session, input.text, outcome.text, {
+          hybrid: {
+            ...hybrid,
+            handledDeterministically: true,
+            decision: preservePrudence ? hybrid.decision : outcome.failed ? outcome.code : "KORTIA_ENGINE_EXPLAINED",
+            kortiaCode: outcome.code ?? null
+          },
+          failed: outcome.failed === true,
+          stopped: outcome.stopped === true,
+          modelUsed: outcome.modelUsed === true,
+          kortia: outcome.kortia ?? null,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
+      }
+      if (hybrid.handledDeterministically) {
+        return speak(session, input.text, hybrid.text, {
+          hybrid,
+          failed: hybrid.decision === "BLOCK_UNTRUSTED_OR_PERMISSION",
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
+      }
+      const resolvedMemories = (hybrid.memoriesUsed ?? []).map((item) => ({
+        id: item.id,
+        valor: item.valor
+      }));
+      const memoriesForPrompt = resolvedMemories.length
+        ? resolvedMemories
+        : input.memory.relevant(intent.text, 4, scope);
+      const hybridSystem = hybrid.messages?.[0]?.content ?? "";
       const messages = [
         {
           role: "system",
-          content: buildSystemPrompt(input.memory.relevant(intent.text, 4, scope), status, {
-            language: lang,
-            namespace: scope.namespace,
-            proceduralRulesText: rulesText,
-            ragCitationsText
-          })
+          content: [
+            buildSystemPrompt(memoriesForPrompt, status, {
+              language: lang,
+              namespace: scope.namespace,
+              proceduralRulesText: rulesText,
+              ragCitationsText
+            }),
+            hybridSystem
+          ].filter(Boolean).join("\n\n")
         },
         ...session.recent(8).map(({ role, content }) => ({ role, content })),
         { role: "user", content: intent.text }
       ];
       let draft;
       try {
-        draft = await chat(messages);
+        draft = await chat(messages, { signal: input.signal ?? null });
       } catch (error) {
+        if (error?.name === "AbortError" || error?.code === "STOP_ACTIVE" || input.signal?.aborted) {
+          if (input.kortiaFinance?.cancel) {
+            try {
+              await input.kortiaFinance.cancel(null, {});
+            } catch {
+              /* STOP no inventa cifras */
+            }
+          }
+          return speak(session, input.text, "He detenido la inferencia por STOP. El runtime local sigue operativo.", {
+            failed: true,
+            stopped: true
+          });
+        }
+        if (error?.code === "KORTIA_DELEGATION_REQUIRED" || error?.code === "KORTIA_UNAVAILABLE_FAIL_CLOSED") {
+          const outcome = await runKortiaEconomicTurn({
+            text: intent.text,
+            chat,
+            signal: input.signal ?? null,
+            kortiaFinance: input.kortiaFinance,
+            kortiaClient: input.kortiaClient,
+            kortiaUrl: input.kortiaUrl,
+            kortiaToken: input.kortiaToken,
+            kortiaPayload: input.kortiaPayload,
+            kortiaExplain: input.kortiaExplain,
+            defaultCountry: input.defaultCountry,
+            defaultTaxYear: input.defaultTaxYear,
+            locale: input.locale,
+            language: lang,
+            currency: input.currency,
+            fetchImpl: input.fetchImpl,
+            env: input.env,
+            discoveryPath: input.discoveryPath
+          });
+          if (outcome) {
+            return speak(session, input.text, outcome.text, {
+              failed: outcome.failed === true,
+              stopped: outcome.stopped === true,
+              modelUsed: outcome.modelUsed === true,
+              kortia: outcome.kortia ?? null
+            });
+          }
+        }
         const detail = sanitizeProviderError(error?.message);
-        return speak(session, input.text, "No he podido consultar el modelo local. " + detail, { failed: true });
+        return speak(session, input.text, "No he podido consultar el modelo local. " + detail, {
+          failed: true,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
+        });
       }
       const guarded = guardModelOutput({
         userText: intent.text,
         draft,
-        untrustedContext: ragCitationsText
+        untrustedContext: ragCitationsText,
+        conversationLanguage: lang,
+        residenceCountry: input.residenceCountry ?? null,
+        taxJurisdiction: input.taxJurisdiction ?? input.defaultCountry ?? null,
+        taxYear: input.taxYear ?? input.defaultTaxYear ?? null,
+        taxRegime: input.taxRegime ?? null,
+        applicableTerritory: input.applicableTerritory ?? null,
+        engineReceiptId: input.engineReceiptId ?? null
       });
       if (!guarded.allowed) {
         return speak(session, input.text, guarded.text, {
           modelUsed: true,
           failed: true,
-          guardian: guarded
+          guardian: guarded,
+          ...(turnCitations.length ? { citations: turnCitations } : {})
         });
       }
-      return speak(session, input.text, guardDraft(guarded.text, lang), { modelUsed: true, guardian: guarded });
+      return speak(session, input.text, guardDraft(guarded.text, lang), {
+        modelUsed: true,
+        guardian: guarded,
+        ...(turnCitations.length ? { citations: turnCitations } : {})
+      });
     }
     default: {
       const unexpected = intent.kind;

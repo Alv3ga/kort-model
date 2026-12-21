@@ -16,6 +16,7 @@ import {
 } from "./io.mjs";
 import { contentContainsAnyNeedle, uniqueNeedles, valueLeaksNeedles } from "./needles.mjs";
 import { discoverExisting, listFilesRecursive, pathExists, resolvePrivacyPaths } from "./paths.mjs";
+import { openPersonalEventStore } from "../personal-assistant/events/event-store.mjs";
 
 function scopeNeedles(scope) {
   return uniqueNeedles([
@@ -210,15 +211,73 @@ async function purgeVectorsJson(file, scope) {
   return { changed: true, removed: rows.length - kept.length };
 }
 
-async function purgeRagIndex(paths, scope) {
+async function purgeKnowledgeFile(file, scope, { key = null, label = null } = {}) {
+  if (!(await pathExists(file))) return { changed: false, skipped: true };
+  if (scope.kind === "session") return { changed: false, skipped: true };
+  if (scope.kind === "total") {
+    await removeIfExists(file);
+    return { changed: true, removed: 1 };
+  }
+  const loaded = await readJsonStore(file, { key, label });
+  const data = loaded.data ?? {};
+  if (scope.kind === "document" || scope.kind === "topic") {
+    const needles = scopeNeedles(scope);
+    if (data.files && typeof data.files === "object") {
+      for (const filePath of Object.keys(data.files)) {
+        if (matchesDocument(filePath, scope) || contentContainsAnyNeedle(filePath, needles)) {
+          delete data.files[filePath];
+        }
+      }
+    }
+    if (Array.isArray(data.chunks)) {
+      data.chunks = data.chunks.filter((chunk) => {
+        const blob = `${chunk.filePath ?? ""}\n${chunk.body ?? ""}`;
+        if (scope.kind === "document" && matchesDocument(chunk.filePath, scope)) return false;
+        return !contentContainsAnyNeedle(blob, needles);
+      });
+    }
+    if (Array.isArray(data.vectors)) {
+      data.vectors = data.vectors.filter((row) => {
+        const filePath = row.meta?.filePath ?? row.filePath ?? "";
+        const blob = `${filePath}\n${row.meta?.body ?? row.body ?? ""}`;
+        if (scope.kind === "document" && matchesDocument(filePath, scope)) return false;
+        return !contentContainsAnyNeedle(blob, needles);
+      });
+    }
+    await writeJsonStore(file, data, { key, label, sealed: Boolean(loaded.sealed && key) });
+    return { changed: true };
+  }
+  return { changed: false, skipped: true };
+}
+
+async function purgeRagIndex(paths, scope, options = {}) {
   const found = await discoverExisting(paths);
   const sqliteResult = found.ragSqlite ? await purgeSqliteRag(found.ragSqlite, scope) : { skipped: true };
   const vectorsResult = found.ragVectors ? await purgeVectorsJson(found.ragVectors, scope) : { skipped: true };
+  const key = options.sealKey ?? options.seal?.key ?? null;
+  const knowledgeResults = [];
+  const knowledgeFiles = [
+    [found.knowledgeLibrarySealed ?? paths.knowledgeLibrarySealed, "kort-knowledge-library"],
+    [found.knowledgeIndexSealed ?? paths.knowledgeIndexSealed, "kort-knowledge-index"],
+    [found.knowledgeLibraryJson ?? paths.knowledgeLibraryJson, null],
+    [found.knowledgeIndexJson ?? paths.knowledgeIndexJson, null]
+  ];
+  for (const [file, label] of knowledgeFiles) {
+    knowledgeResults.push(await purgeKnowledgeFile(file, scope, { key: label ? key : null, label }));
+  }
   if (scope.kind === "total") {
     await removeIfExists(`${found.ragSqlite ?? paths.ragSqlite}-wal`);
     await removeIfExists(`${found.ragSqlite ?? paths.ragSqlite}-shm`);
+    await removeIfExists(paths.ragSqliteJournal);
+    await removeIfExists(found.ragSqlite ?? paths.ragSqlite);
+    await removeIfExists(found.ragVectors ?? paths.ragVectors);
+    await removeIfExists(paths.ragVectorsAlt);
+    await removeIfExists(paths.knowledgeLibrarySealed);
+    await removeIfExists(paths.knowledgeIndexSealed);
+    await removeIfExists(paths.knowledgeLibraryJson);
+    await removeIfExists(paths.knowledgeIndexJson);
   }
-  return { sqliteResult, vectorsResult };
+  return { sqliteResult, vectorsResult, knowledgeResults };
 }
 
 async function purgeDerivedDocs(paths, scope) {
@@ -371,6 +430,22 @@ async function purgeDirectorHistory(paths, scope) {
   return { changed: true };
 }
 
+async function purgePersonalEvents(paths, scope, options) {
+  if (!(await pathExists(paths.personalEvents))) return { changed: false, skipped: true };
+  if (scope.kind === "session") return { changed: false, skipped: true };
+  const key = options.sealKey ?? options.seal?.key ?? null;
+  const store = await openPersonalEventStore({
+    dir: paths.home,
+    key,
+    sealed: Boolean(key)
+  });
+  if (scope.kind === "total") {
+    await store.wipeAll();
+    return { changed: true };
+  }
+  return store.purgeNeedles(scopeNeedles(scope));
+}
+
 async function purgeTree(dir, scope, { wipeAll = false } = {}) {
   if (!(await pathExists(dir))) return { changed: false, skipped: true };
   const files = await listFilesRecursive(dir);
@@ -441,7 +516,7 @@ export async function purgeSurface(surfaceId, home, scope, options = {}) {
     case "rules":
       return purgeRulesSurface(paths, scope, options);
     case "rag_index":
-      return purgeRagIndex(paths, scope);
+      return purgeRagIndex(paths, scope, options);
     case "derived_docs":
       return purgeDerivedDocs(paths, scope);
     case "jobs":
@@ -462,6 +537,8 @@ export async function purgeSurface(surfaceId, home, scope, options = {}) {
       return purgeTree(paths.logsDir, scope, { wipeAll: scope.kind === "total" || scope.kind === "session" });
     case "sync_local":
       return purgeSyncLocal(paths, scope);
+    case "personal_events":
+      return purgePersonalEvents(paths, scope, options);
     default: {
       const unexpected = surfaceId;
       throw new Error("Superficie de purga no reconocida: " + unexpected);

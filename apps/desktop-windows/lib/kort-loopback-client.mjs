@@ -92,6 +92,133 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
       const { ok, status, body } = await request("/estado-kort", { method: "GET" });
       return { ok, status, body };
     },
+    async exportMemory() {
+      const { ok, status, body } = await request("/memoria", { method: "GET" });
+      return { ok, status, body };
+    },
+    async recentSession() {
+      const { ok, status, body } = await request("/sesion", { method: "GET" });
+      return { ok, status, body };
+    },
+    async searchDocuments(consulta, extra = {}) {
+      const { ok, status, body } = await request("/documentos/buscar", {
+        method: "POST",
+        body: JSON.stringify({ consulta, ...extra }),
+      });
+      return { ok, status, body };
+    },
+    async authorizeKnowledgeFolder(payload) {
+      const { ok, status, body } = await request("/documentos/autorizar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async assignKnowledgeProject(payload) {
+      const { ok, status, body } = await request("/documentos/proyecto", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async analyzeKnowledgeDocument(payload) {
+      const { ok, status, body } = await request("/documentos/analizar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async listKnowledgeLibrary() {
+      const { ok, status, body } = await request("/documentos/biblioteca", { method: "GET" });
+      return { ok, status, body };
+    },
+    async revokeKnowledgeFolder(payload) {
+      const { ok, status, body } = await request("/documentos/revocar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async prepareKnowledgePackage(payload) {
+      const { ok, status, body } = await request("/documentos/paquete", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async authorizeKnowledgePackage(payload) {
+      const { ok, status, body } = await request("/documentos/paquete/autorizar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async directorStatus() {
+      const { ok, status, body } = await request("/director/estado", { method: "GET" });
+      return { ok, status, body };
+    },
+    async prepareFounderDelegation(payload) {
+      const { ok, status, body } = await request("/founder/delegacion/preparar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async listFollowUps() {
+      const { ok, status, body } = await request("/seguimientos", { method: "GET" });
+      return { ok, status, body };
+    },
+    async pauseFollowUp(payload) {
+      const { ok, status, body } = await request("/seguimientos/pausar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async resumeFollowUp(payload) {
+      const { ok, status, body } = await request("/seguimientos/reanudar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async deleteFollowUp(payload) {
+      const { ok, status, body } = await request("/seguimientos/borrar", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
+    async listSubscriptions() {
+      const { ok, status, body } = await request("/suscripciones", { method: "GET" });
+      return { ok, status, body };
+    },
+    async listCapabilities() {
+      const { ok, status, body } = await request("/capacidades", { method: "GET" });
+      return { ok, status, body };
+    },
+    async listPersonalConnectors() {
+      const { ok, status, body } = await request("/conectores-personales", { method: "GET" });
+      return { ok, status, body };
+    },
+    async revokePersonalConnectors() {
+      const { ok, status, body } = await request("/conectores-personales/revocar", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      return { ok, status, body };
+    },
+    async listPersonalEvents() {
+      const { ok, status, body } = await request("/eventos-personales", { method: "GET" });
+      return { ok, status, body };
+    },
+    async decidePersonalEvent(payload) {
+      const { ok, status, body } = await request("/eventos-personales/decision", {
+        method: "POST",
+        body: JSON.stringify(payload ?? {}),
+      });
+      return { ok, status, body };
+    },
     async cancelMission(missionId = null) {
       const { ok, status, body } = await request("/misiones/cancelar", {
         method: "POST",

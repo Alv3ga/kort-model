@@ -77,8 +77,12 @@ test("sin almacén seguro no se crea un perfil en texto claro", async () => {
   assert.equal(await readFile(plain, "utf8"), original);
 });
 
-test("Windows envuelve la clave con el almacén del sistema", { skip: process.platform !== "win32" }, async () => {
+test("Windows envuelve la clave con el almacén del sistema", async () => {
   const store = await systemProtector();
+  if (process.platform !== "win32") {
+    assert.equal(store, null);
+    return;
+  }
   assert.ok(store);
   const dir = await directory();
   const seal = await prepareProfile(dir, store);

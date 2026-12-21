@@ -338,6 +338,65 @@ export async function createKortiaFinanceBridge(options = {}) {
 
     async reloadLedger() {
       return readLedger(ledgerPath);
+    },
+
+    client: wealthOs,
+
+    async positionCurrent(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.positionCurrent(payload, requestOptions);
+    },
+    async cashflowMonthly(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.cashflowMonthly(payload, requestOptions);
+    },
+    async taxPreview(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.taxPreview(payload, requestOptions);
+    },
+    async creatorEvaluate(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.creatorEvaluate(payload, requestOptions);
+    },
+    async scenarioSimulate(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.scenarioSimulate(payload, requestOptions);
+    },
+    async documentPropose(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.documentPropose(payload, requestOptions);
+    },
+    async events(query, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.events(query, requestOptions);
+    },
+    async cancel(requestId, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.cancel(requestId, requestOptions);
+    },
+    async realEstateSummary(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.realEstateSummary(payload, requestOptions);
+    },
+    async realEstateScenarios(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.realEstateScenarios(payload, requestOptions);
+    },
+    async realEstateDossier(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.realEstateDossier(payload, requestOptions);
+    },
+    async patrimonyEvolution(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.patrimonyEvolution(payload, requestOptions);
+    },
+    async liquidityBreakdown(payload, requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.liquidityBreakdown(payload, requestOptions);
+    },
+    async revoke(requestOptions) {
+      await refreshWealthOsConnection();
+      return wealthOs.revoke(requestOptions);
     }
   };
 }

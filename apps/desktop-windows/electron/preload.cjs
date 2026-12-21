@@ -44,4 +44,8 @@ contextBridge.exposeInMainWorld("kortDesktop", {
   },
   pointerAt: (x, y) => ipcRenderer.send("kort:pointer", { x, y }),
   markInteractive: () => ipcRenderer.send("kort:interactive"),
+  activatePresence: () => ipcRenderer.invoke("kort:activatePresence"),
+  deactivatePresence: () => ipcRenderer.invoke("kort:deactivatePresence"),
+  openExpandedSpace: () => ipcRenderer.invoke("kort:openExpandedSpace"),
+  guideStop: () => ipcRenderer.invoke("kort:guideStop"),
 });

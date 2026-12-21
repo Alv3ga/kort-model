@@ -1,3 +1,7 @@
+import {
+  evaluateProactivityDecision,
+  mapPriorityToUrgency
+} from "../intelligence/proactivity-gate.mjs";
 import { detectConflicts } from "../personal-assistant/adapters/calendar/calendar-adapter.mjs";
 import { formatDesktopNotification } from "../personal-assistant/desktop-bridge/notifications.mjs";
 import { createAttentionBudget } from "../personal-assistant/proactivity/attention-budget.mjs";
@@ -323,6 +327,30 @@ export async function createProactiveCompanion(options = {}) {
     observe(item, { quiet: quiet.quiet, deferred: quiet.defer });
 
     if (quiet.defer) {
+      if (!state.deferred.some((d) => emissionKey(d) === emissionKey(item))) {
+        state.deferred.push(item);
+      }
+      buckets.deferred.push(item);
+      return;
+    }
+
+    const canonicalGate = evaluateProactivityDecision({
+      urgency: mapPriorityToUrgency(item.urgency ?? item.priority),
+      relevance: item.relevance ?? (item.priority === "low" ? 0.5 : 0.85),
+      importance: item.importance ?? null,
+      opportunity: item.opportunity ?? 1.0,
+      userFocusMode: signals.getMode(),
+      quietHours: false,
+      silentMode: Boolean(item.silentMode || signals.isSnoozed(now)),
+      suppressedByUser: Boolean(item.suppressedByUser),
+      expired: Boolean(item.expired),
+      actionable: item.actionable !== false
+    });
+    if (canonicalGate.decision === "STAY_SILENT") {
+      observe(item, { skipped: canonicalGate.reason, canonicalGate });
+      return;
+    }
+    if (canonicalGate.decision === "DEFER") {
       if (!state.deferred.some((d) => emissionKey(d) === emissionKey(item))) {
         state.deferred.push(item);
       }

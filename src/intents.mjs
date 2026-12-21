@@ -61,6 +61,27 @@ export function interpret(input) {
   found = match(text, /^corrige\s+[«"]([^»"]+)[»"]\s+por\s+[«"]([^»"]+)[»"]$/i);
   if (found) return { kind: "correct-match", previous: found[1].trim(), value: found[2].trim() };
 
+  found = match(
+    text,
+    /^(?:crea(?:r)?(?:\s+un)?\s+seguimiento(?:\s+persistente)?|haz(?:me)?\s+un\s+seguimiento|sigue(?:me)?|recu[eé]rdame\s+seguir)\s*[:\-]?\s*(.+)$/i
+  );
+  if (found) return { kind: "followup-create", text: found[1].trim() };
+  if (/^(?:lista(?:r)?(?:\s+los)?\s+seguimientos(?:\s+persistentes)?|seguimientos persistentes|mis seguimientos persistentes)$/i.test(text)) {
+    return { kind: "followup-list" };
+  }
+  found = match(text, /^(?:pausa(?:r)?|aplaza(?:r)?)\s+(?:el\s+)?seguimiento(?:\s+(.+))?$/i);
+  if (found) return { kind: "followup-pause", target: (found[1] ?? "").trim() };
+  found = match(text, /^(?:reanuda(?:r)?|reactiva(?:r)?)\s+(?:el\s+)?seguimiento(?:\s+(.+))?$/i);
+  if (found) return { kind: "followup-resume", target: (found[1] ?? "").trim() };
+  found = match(text, /^(?:borra(?:r)?|elimina(?:r)?|olvida(?:r)?)\s+(?:el\s+)?seguimiento(?:\s+(.+))?$/i);
+  if (found) return { kind: "followup-delete", target: (found[1] ?? "").trim() };
+  if (
+    /^(?:(?:revisa|consulta|observa|mira)\s+(?:el\s+)?)?(?:sme\s*fund(?:\s*2027)?|fondo\s+pyme(?:\s+2027)?)$/i.test(text) ||
+    /\bsme\s*fund\b/i.test(text)
+  ) {
+    const audience = /\bkortia\b/i.test(text) ? "kortia" : /\bfounder\b/i.test(text) ? "founder" : "kort";
+    return { kind: "sme-fund-observe", audience };
+  }
   if (/^(?:av[ií]same|recu[eé]rdame|pon(?:me)? un recordatorio|crea(?:me)? un aviso)\b/i.test(text)) {
     return { kind: "remind" };
   }
@@ -97,6 +118,27 @@ export function interpret(input) {
     /^(?:trabajos(?:\s+persistentes)?|estado de (?:los\s+)?trabajos|lista de trabajos|jobs)$/i.test(text)
   ) {
     return { kind: "jobs-list" };
+  }
+  if (/^(?:estado de (?:gmail|calendar|correo|agenda)|conectar (?:gmail|calendar|google))$/i.test(text)) {
+    return { kind: "personal-oauth-status" };
+  }
+  if (/^(?:resumen (?:del d[ií]a|diario)|qu[eé] tengo hoy|daily summary)$/i.test(text)) {
+    return { kind: "personal-daily-summary" };
+  }
+  if (/^(?:mi agenda|agenda de hoy|qu[eé] reuniones tengo|mis citas|my calendar)$/i.test(text)) {
+    return { kind: "personal-calendar" };
+  }
+  if (/^(?:correos pendientes|qu[eé] correos tengo|revisa mi correo|mis correos|pending emails)$/i.test(text)) {
+    return { kind: "personal-emails" };
+  }
+  if (/^(?:organiza mi d[ií]a|revisa mi d[ií]a|inteligencia personal|prueba personal|planifica mi d[ií]a)$/i.test(text)) {
+    return { kind: "personal-intelligence-check" };
+  }
+  if (/^(?:seguimientos activos|mis seguimientos|avisos activos)$/i.test(text)) {
+    return { kind: "personal-followups" };
+  }
+  if (/^(?:no vuelvas a avisarme de esto|silencia este aviso|no me vuelvas a avisar de esto)$/i.test(text)) {
+    return { kind: "personal-suppress-last" };
   }
   for (const pattern of FINANCE_PATTERNS) {
     if (pattern.test(text)) return { kind: "finance" };

@@ -1,6 +1,26 @@
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 
+export function indexPathKey(filePath) {
+  const normalized = path.resolve(String(filePath ?? "")).replace(/\\/g, "/");
+  return process.platform === "win32" ? normalized.toLowerCase() : normalized;
+}
+
+export function pathIsUnderPrefix(filePath, prefix) {
+  const file = indexPathKey(filePath);
+  const root = indexPathKey(prefix);
+  return file === root || file.startsWith(root.endsWith("/") ? root : `${root}/`);
+}
+
+export async function canonicalExistingPath(filePath) {
+  const resolved = path.resolve(String(filePath ?? ""));
+  try {
+    return await realpath(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
 /**
  * Resuelve rutas autorizadas (allowlist explícita del usuario).
  * Fail-closed ante path traversal y symlinks que escapan de las raíces.
@@ -31,9 +51,33 @@ export async function resolveAllowlistedPath(userPath, authorizedRoots) {
   throw new Error("Ruta fuera de allowlist (fail-closed)");
 }
 
+export const RAG_ALLOWED_EXTENSIONS = Object.freeze([
+  ".txt",
+  ".md",
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".csv",
+  ".json",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".ts",
+  ".tsx",
+  ".py",
+  ".html",
+  ".css",
+  ".yml",
+  ".yaml"
+]);
+
+export function isOcrImagePathSafe(filePath) {
+  return /\.(png|jpe?g|webp|tiff?)$/i.test(String(filePath ?? ""));
+}
+
 export function assertSafeExtension(filePath) {
   const ext = path.extname(filePath).toLowerCase();
-  if (![".txt", ".md", ".pdf"].includes(ext)) {
+  if (!RAG_ALLOWED_EXTENSIONS.includes(ext)) {
     throw new Error(`Extensión no permitida para RAG local: ${ext || "(sin extensión)"}`);
   }
   return ext;

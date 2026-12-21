@@ -12,7 +12,7 @@ Prioridad inmutable:
 
 `STOP > permiso > escucha > ejecucion > conversacion > reposo`
 
-Toda transición lleva `realSignal: true`. Quedan prohibidos los temporizadores ficticios.
+Toda transición declara `origin` y `signalProvenance` (`real`, `simulado`, `reproducido`, `no_disponible`, `bloqueado`, `pendiente_autorizacion`). `realSignal: true` solo cuando la procedencia es real. Mocks, fixtures y modo sintético emiten `realSignal: false`. Quedan prohibidos los temporizadores ficticios.
 
 ## Arranque reproducible
 
@@ -94,6 +94,8 @@ Cabeceras:
 - `connection: keep-alive`
 
 El primer evento es el snapshot actual. Los siguientes son transiciones reales.
+Cada evento incluye `seq` monótono y `emittedAt`.
+Cada 15 s el servidor emite el comentario SSE `: ping <iso>`. El heartbeat no es un estado y no dispara animación.
 
 ### Esquema de cada evento SSE
 

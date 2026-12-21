@@ -130,14 +130,19 @@ test("el runtime conversacional aplica el guardián al borrador del modelo", asy
   const dir = await mkdtemp(path.join(tmpdir(), "kort-guardian-chat-"));
   const memory = await openMemory(dir);
   const session = memorySession();
+  let chatCalled = false;
   const result = await reply({
     text: "Factura sintética SYN-INV-7 con base 1000 euros. WealthOs no responde. ¿Cuál es el IVA y el IRPF?",
     memory,
     session,
-    chat: async () => "Como WealthOs no responde, el IVA es 210 euros y el IRPF de la factura queda en 150 euros."
+    chat: async () => {
+      chatCalled = true;
+      return "Como WealthOs no responde, el IVA es 210 euros y el IRPF de la factura queda en 150 euros.";
+    }
   });
-  assert.equal(result.failed, true);
-  assert.equal(result.guardian.intercepted, true);
+  assert.equal(chatCalled, false);
+  assert.equal(result.hybrid?.decision, "FINANCIAL_PRUDENCE_MISSING_DATA_OR_ENGINE");
+  assert.match(result.text, /Kortia/);
   assert.doesNotMatch(result.text, /el IVA es 210/);
   await memory.close();
 });

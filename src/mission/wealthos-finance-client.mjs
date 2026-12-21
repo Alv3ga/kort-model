@@ -9,12 +9,47 @@ import {
   WEALTHOS_INVOICE_CONFLICT,
   WEALTHOS_UNAUTHORIZED,
   WEALTHOS_UNAVAILABLE,
+  KORTIA_CANCEL_PATH,
+  KORTIA_CASHFLOW_PATH,
+  KORTIA_CREATOR_PATH,
+  KORTIA_DOCUMENT_PATH,
+  KORTIA_EVENTS_PATH,
+  KORTIA_DOCUMENT_QUARANTINED,
+  KORTIA_NO_GO,
+  KORTIA_OPERATION_CANCELLED,
+  KORTIA_POSITION_PATH,
+  KORTIA_REVOKE_PATH,
+  KORTIA_SCENARIO_PATH,
+  KORTIA_TAX_PREVIEW_PATH,
+  KORTIA_TOKEN_REVOKED,
+  KORTIA_UNAVAILABLE_FAIL_CLOSED,
+  KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2,
+  KORTIA_LIQUIDITY_BREAKDOWN_PATH,
+  KORTIA_PATRIMONY_EVOLUTION_PATH,
+  KORTIA_REAL_ESTATE_DOSSIER_PATH,
+  KORTIA_REAL_ESTATE_SCENARIOS_PATH,
+  KORTIA_REAL_ESTATE_SUMMARY_PATH,
+  assertCashflowPeriod,
   defaultWealthOsDiscoveryPath,
   readWealthOsDiscovery,
   resolveWealthOsInvoicePath,
   resolveWealthOsRegisterPath,
   resolveWealthOsTokenFromEnv,
   toWealthOsInvoiceRequest,
+  validateCancelPayload,
+  validateCashflowMonthlyPayload,
+  validateCreatorEvaluatePayload,
+  validateDocumentProposePayload,
+  validateEventsPayload,
+  validatePositionCurrentPayload,
+  validateRevokePayload,
+  validateScenarioSimulatePayload,
+  validateLiquidityBreakdownPayload,
+  validatePatrimonyEvolutionPayload,
+  validateRealEstateDossierPayload,
+  validateRealEstateScenariosPayload,
+  validateRealEstateSummaryPayload,
+  validateTaxPreviewPayload,
   validateWealthOsComputePayload,
   validateWealthOsRegisterPayload,
   wealthOsEndpoint,
@@ -33,9 +68,22 @@ async function readJsonSafe(response) {
 function mapHttpFailure(status, body) {
   const remote = body && typeof body === "object" ? String(body.error ?? "") : "";
   if (status === 401) {
-    return wealthOsError("WealthOs rechazó el token local (401 invalid_token).", WEALTHOS_UNAUTHORIZED, {
-      httpStatus: 401,
-      remoteError: remote || "invalid_token"
+    const revoked = remote === "token_revoked";
+    return wealthOsError(
+      revoked
+        ? "Kortia revocó el token local (401 token_revoked)."
+        : "WealthOs rechazó el token local (401 invalid_token).",
+      revoked ? KORTIA_TOKEN_REVOKED : WEALTHOS_UNAUTHORIZED,
+      {
+        httpStatus: 401,
+        remoteError: remote || "invalid_token"
+      }
+    );
+  }
+  if (status === 499) {
+    return wealthOsError("Kortia canceló la operación en vuelo (499 operation_cancelled).", KORTIA_OPERATION_CANCELLED, {
+      httpStatus: 499,
+      remoteError: remote || "operation_cancelled"
     });
   }
   if (status === 403) {
@@ -95,7 +143,9 @@ export function createWealthOsFinanceClient(options = {}) {
   const profileId = options.profileId ?? options.profile?.id ?? LUCIA_SYNTHETIC_PROFILE_ID;
   const fetchImpl = options.fetchImpl ?? fetch;
   const allowDefaultLoopback = options.allowDefaultLoopback !== false;
+  const timeoutMs = Number.isInteger(options.timeoutMs) && options.timeoutMs > 0 ? options.timeoutMs : 15_000;
   let lastResolvedUrl = configuredUrl || String(options.initialUrl ?? "").trim() || null;
+  let activeRequestId = null;
 
   function unavailable(message) {
     throw wealthOsError(
@@ -137,30 +187,107 @@ export function createWealthOsFinanceClient(options = {}) {
     return headers;
   }
 
-  async function postJson(routePath, requestBody) {
+  function requestSignal(signal) {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    if (!signal) return timeout;
+    if (typeof AbortSignal.any === "function") return AbortSignal.any([timeout, signal]);
+    return signal;
+  }
+
+  function failClosedNetwork(cause, v2) {
+    const aborted = cause?.name === "AbortError" || cause?.name === "TimeoutError";
+    const code = v2 ? KORTIA_UNAVAILABLE_FAIL_CLOSED : WEALTHOS_UNAVAILABLE;
+    throw wealthOsError(
+      aborted
+        ? "Kortia no respondió a tiempo o la operación se detuvo (fail-closed)."
+        : `WealthOs no está accesible: ${cause?.message ?? "red"}`,
+      code,
+      { cause }
+    );
+  }
+
+  async function postJson(routePath, requestBody, requestOptions = {}) {
     const { baseUrl, token } = await resolveTarget();
     const endpoint = wealthOsEndpoint(baseUrl, routePath);
+    const v2 = requestOptions.v2 === true;
+    const v3 = requestOptions.v3 === true;
     let response;
     try {
       response = await fetchImpl(endpoint, {
         method: "POST",
         headers: requestHeaders(token),
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody ?? {}),
+        signal: requestSignal(requestOptions.signal)
       });
     } catch (cause) {
-      throw wealthOsError(`WealthOs no está accesible: ${cause?.message ?? "red"}`, WEALTHOS_UNAVAILABLE, {
-        cause
-      });
+      failClosedNetwork(cause, v2 || v3);
     }
     const body = await readJsonSafe(response);
     if (!response.ok) {
-      throw mapHttpFailure(response.status, body);
+      const mapped = mapHttpFailure(response.status, body);
+      if (v3 && response.status === 404) {
+        throw wealthOsError(
+          "Kortia V2 no expone esta capacidad de Bridge V3 (404). No se inventan cifras.",
+          KORTIA_CAPABILITY_NOT_EXPOSED_IN_V2,
+          { httpStatus: 404, remoteError: mapped.remoteError ?? "not_found" }
+        );
+      }
+      if ((v2 || v3) && mapped.code === WEALTHOS_UNAVAILABLE) mapped.code = KORTIA_UNAVAILABLE_FAIL_CLOSED;
+      throw mapped;
     }
     if (!body || typeof body !== "object") {
-      throw wealthOsError("WealthOs devolvió JSON inválido (fail-closed).", WEALTHOS_UNAVAILABLE);
+      throw wealthOsError(
+        "WealthOs devolvió JSON inválido (fail-closed).",
+        v2 ? KORTIA_UNAVAILABLE_FAIL_CLOSED : WEALTHOS_UNAVAILABLE
+      );
     }
     markReachable(baseUrl);
     return { body, endpoint, status: response.status };
+  }
+
+  async function getJson(routePath, requestOptions = {}) {
+    const { baseUrl, token } = await resolveTarget();
+    const endpoint = wealthOsEndpoint(baseUrl, routePath);
+    let response;
+    try {
+      response = await fetchImpl(endpoint, {
+        method: "GET",
+        headers: {
+          accept: "application/json",
+          ...(token ? { authorization: `Bearer ${token}` } : {})
+        },
+        signal: requestSignal(requestOptions.signal)
+      });
+    } catch (cause) {
+      failClosedNetwork(cause, true);
+    }
+    const body = await readJsonSafe(response);
+    if (!response.ok) {
+      const mapped = mapHttpFailure(response.status, body);
+      if (mapped.code === WEALTHOS_UNAVAILABLE) mapped.code = KORTIA_UNAVAILABLE_FAIL_CLOSED;
+      throw mapped;
+    }
+    if (!body || typeof body !== "object") {
+      throw wealthOsError("Kortia devolvió JSON inválido (fail-closed).", KORTIA_UNAVAILABLE_FAIL_CLOSED);
+    }
+    markReachable(baseUrl);
+    return { body, endpoint, status: response.status };
+  }
+
+  function validateOrFail(validator) {
+    try {
+      return validator();
+    } catch (error) {
+      if (
+        error?.code === KORTIA_NO_GO ||
+        error?.code === KORTIA_DOCUMENT_QUARANTINED ||
+        error?.code === KORTIA_OPERATION_CANCELLED ||
+        error?.code === KORTIA_TOKEN_REVOKED
+      ) {
+        throw error;
+      }
+      throw wealthOsError(`Respuesta Kortia rechazada: ${error.message}`, KORTIA_UNAVAILABLE_FAIL_CLOSED);
+    }
   }
 
   async function translate(invoice) {
@@ -249,6 +376,109 @@ export function createWealthOsFinanceClient(options = {}) {
 
     async delegateInvoiceImpact(invoice) {
       return this.registerInvoice(invoice);
+    },
+
+    async positionCurrent(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_POSITION_PATH, payload ?? {}, { ...requestOptions, v2: true });
+      return validateOrFail(() => validatePositionCurrentPayload(body));
+    },
+
+    async cashflowMonthly(payload = {}, requestOptions = {}) {
+      const period = assertCashflowPeriod(payload?.period);
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(
+        KORTIA_CASHFLOW_PATH,
+        { ...payload, period },
+        { ...requestOptions, v2: true }
+      );
+      return validateOrFail(() => validateCashflowMonthlyPayload(body, period));
+    },
+
+    async taxPreview(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_TAX_PREVIEW_PATH, payload ?? {}, { ...requestOptions, v2: true });
+      return validateOrFail(() => validateTaxPreviewPayload(body));
+    },
+
+    async creatorEvaluate(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_CREATOR_PATH, payload ?? {}, { ...requestOptions, v2: true });
+      return validateOrFail(() => validateCreatorEvaluatePayload(body));
+    },
+
+    async scenarioSimulate(payload = {}, requestOptions = {}) {
+      if (payload?.commitToRealState === true || payload?.persist === true) {
+        throw wealthOsError(
+          "La simulación no puede mutar el estado real (fail-closed).",
+          WEALTHOS_FORBIDDEN,
+          { httpStatus: 403, remoteError: "simulation_cannot_mutate_reality" }
+        );
+      }
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_SCENARIO_PATH, payload ?? {}, { ...requestOptions, v2: true });
+      return validateOrFail(() => validateScenarioSimulatePayload(body));
+    },
+
+    async documentPropose(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_DOCUMENT_PATH, payload ?? {}, { ...requestOptions, v2: true });
+      return validateOrFail(() => validateDocumentProposePayload(body));
+    },
+
+    async events(query = {}, requestOptions = {}) {
+      const asOfDate = String(query?.asOfDate ?? "").trim();
+      const suffix = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : "";
+      const { body } = await getJson(`${KORTIA_EVENTS_PATH}${suffix}`, requestOptions);
+      return validateOrFail(() => validateEventsPayload(body));
+    },
+
+    async cancel(requestId = activeRequestId, requestOptions = {}) {
+      const body = requestId ? { requestId } : {};
+      const result = await postJson(KORTIA_CANCEL_PATH, body, { ...requestOptions, v2: true });
+      return validateOrFail(() => validateCancelPayload(result.body));
+    },
+
+    async revoke(requestOptions = {}) {
+      const result = await postJson(KORTIA_REVOKE_PATH, {}, { ...requestOptions, v2: true });
+      return validateOrFail(() => validateRevokePayload(result.body));
+    },
+
+    async realEstateSummary(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_REAL_ESTATE_SUMMARY_PATH, payload ?? {}, { ...requestOptions, v3: true });
+      return validateOrFail(() => validateRealEstateSummaryPayload(body));
+    },
+
+    async realEstateScenarios(payload = {}, requestOptions = {}) {
+      if (payload?.commitToRealState === true || payload?.persist === true) {
+        throw wealthOsError(
+          "La simulación inmobiliaria no puede mutar el estado real (fail-closed).",
+          WEALTHOS_FORBIDDEN,
+          { httpStatus: 403, remoteError: "simulation_cannot_mutate_reality" }
+        );
+      }
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_REAL_ESTATE_SCENARIOS_PATH, payload ?? {}, { ...requestOptions, v3: true });
+      return validateOrFail(() => validateRealEstateScenariosPayload(body));
+    },
+
+    async realEstateDossier(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_REAL_ESTATE_DOSSIER_PATH, payload ?? {}, { ...requestOptions, v3: true });
+      return validateOrFail(() => validateRealEstateDossierPayload(body));
+    },
+
+    async patrimonyEvolution(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_PATRIMONY_EVOLUTION_PATH, payload ?? {}, { ...requestOptions, v3: true });
+      return validateOrFail(() => validatePatrimonyEvolutionPayload(body));
+    },
+
+    async liquidityBreakdown(payload = {}, requestOptions = {}) {
+      activeRequestId = requestOptions.requestId ?? null;
+      const { body } = await postJson(KORTIA_LIQUIDITY_BREAKDOWN_PATH, payload ?? {}, { ...requestOptions, v3: true });
+      return validateOrFail(() => validateLiquidityBreakdownPayload(body));
     }
   };
 }

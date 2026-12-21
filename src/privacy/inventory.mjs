@@ -51,9 +51,18 @@ export async function buildPrivacyInventory(home, options = {}) {
       id: "rag_index",
       title: "Índice RAG y embeddings",
       path: found.ragSqlite ?? paths.ragSqlite,
-      extraPaths: [found.ragVectors ?? paths.ragVectors],
+      extraPaths: [
+        found.ragVectors ?? paths.ragVectors,
+        found.knowledgeLibrarySealed ?? paths.knowledgeLibrarySealed,
+        found.knowledgeIndexSealed ?? paths.knowledgeIndexSealed,
+        found.knowledgeLibraryJson ?? paths.knowledgeLibraryJson,
+        found.knowledgeIndexJson ?? paths.knowledgeIndexJson,
+        paths.ragSqliteWal,
+        paths.ragSqliteShm,
+        paths.ragSqliteJournal
+      ],
       kortCanPurge: true,
-      notes: "Chunks FTS/BM25 y vectores persistidos por Kort."
+      notes: "Chunks FTS/BM25, vectores, catálogo/índice sellados KORT1 y derivados legados en claro."
     },
     {
       id: "derived_docs",
@@ -126,6 +135,13 @@ export async function buildPrivacyInventory(home, options = {}) {
       path: paths.syncStore,
       kortCanPurge: true,
       notes: "Almacén local si existe. Los pares remotos conservan su propia copia."
+    },
+    {
+      id: "personal_events",
+      title: "Acontecimientos personales derivados",
+      path: paths.personalEvents,
+      kortCanPurge: true,
+      notes: "Kort Events cifrado con la clave del perfil. Incluye summary, context y suppressedKeys."
     },
     {
       id: "privacy_journal",
@@ -259,5 +275,6 @@ export const LOCAL_PURGE_SURFACES = Object.freeze([
   "exports",
   "tmp",
   "logs",
-  "sync_local"
+  "sync_local",
+  "personal_events"
 ]);

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MOTIONS,motionState,frameAt,motionAssetUrl} from './kort-motion.mjs';
-import {access} from 'node:fs/promises';
+import {access, readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 test('All eight existing companion states have a visual contract',()=>{
@@ -24,4 +24,20 @@ test('motion sheets exist and fixture URLs stay relative without kortDesktop',as
   await access(path.join(root,spec.file+'.png'));
   assert.match(motionAssetUrl(spec.file),new RegExp('motion/'+spec.file+'\\.png$'));
  }
+});
+test('compact state label sits below the quick input and expanded avatar crops one spritesheet frame',async()=>{
+ const dir=path.dirname(fileURLToPath(import.meta.url));
+ const css=await readFile(path.join(dir,'styles.css'),'utf8');
+ const expandedCss=await readFile(path.join(dir,'expanded.css'),'utf8');
+ const expandedHtml=await readFile(path.join(dir,'expanded.html'),'utf8');
+ assert.match(css,/\.app\.presence-compact \.drag-hint\s*\{[^}]*top:\s*164px/);
+ assert.match(css,/\.app\.presence-compact \.quick-form\s*\{[^}]*top:\s*120px/);
+ assert.match(expandedHtml,/class="companion-frame"/);
+ assert.match(expandedCss,/\.companion-frame\s*\{[^}]*overflow:\s*hidden/);
+ assert.match(expandedCss,/#companion-art[\s\S]*height:\s*124px/);
+ assert.match(expandedCss,/#companion-art[\s\S]*width:\s*auto/);
+ assert.doesNotMatch(expandedCss,/\.companion img\s*\{[^}]*object-fit:\s*contain/);
+ const expandedJs=await readFile(path.join(dir,'expanded.js'),'utf8');
+ assert.match(expandedJs,/HUMAN_STATE/);
+ assert.match(expandedHtml,/PENDING_HUMAN_APPROVAL/);
 });

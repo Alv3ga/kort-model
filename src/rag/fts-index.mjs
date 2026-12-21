@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadNodeSqlite } from "../storage/sqlite-backend.mjs";
 import { createMemoryBm25Index } from "./bm25-memory.mjs";
+import { indexPathKey, pathIsUnderPrefix } from "./path-security.mjs";
 
 const FTS_DDL = `
 CREATE TABLE IF NOT EXISTS rag_chunks (
@@ -46,6 +47,21 @@ export function sanitizeFtsQuery(q) {
     .join(" ");
 }
 
+const FTS_STOPWORDS = new Set([
+  "que", "qué", "cual", "cuál", "cuando", "cuándo", "cuanto", "cuánto", "cuantos", "cuántos",
+  "como", "cómo", "donde", "dónde", "quien", "quién", "el", "la", "los", "las", "un", "una",
+  "de", "del", "en", "por", "para", "con", "sin", "es", "son", "esta", "está", "este", "mi",
+  "mis", "me", "se", "su", "al", "lo", "le", "the", "what", "when", "how", "is", "are", "of", "to", "in", "for"
+]);
+
+function buildFtsOrFallbackQuery(q) {
+  const tokens = sanitizeFtsQuery(q)
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !FTS_STOPWORDS.has(w.toLowerCase()));
+  if (tokens.length < 2) return null;
+  return [...new Set(tokens)].join(" OR ");
+}
+
 async function loadVectorsJson(filePath) {
   try {
     const raw = await readFile(filePath, "utf8");
@@ -66,8 +82,10 @@ async function saveVectorsJson(filePath, rows) {
 export async function createHybridFtsIndex(options = {}) {
   const dbPath = options.dbPath ?? ":memory:";
   const vectorsJsonPath =
-    options.vectorsJsonPath ??
-    (dbPath !== ":memory:" ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json` : null);
+    options.vectorsJsonPath === null
+      ? null
+      : options.vectorsJsonPath ??
+        (dbPath !== ":memory:" ? `${dbPath.replace(/\.sqlite$/i, "")}-vectors.json` : null);
   const sqlite = await loadNodeSqlite();
   const memory = createMemoryBm25Index();
 
@@ -129,6 +147,44 @@ export async function createHybridFtsIndex(options = {}) {
           vector: row.vector
         }));
       },
+      listDocs() {
+        return this.exportChunks();
+      },
+      exportChunks() {
+        return memory.listDocs().map((doc) => ({
+          id: doc.id,
+          namespace: doc.namespace,
+          filePath: doc.file,
+          lang: doc.lang,
+          page: doc.page,
+          section: doc.section,
+          body: doc.text
+        }));
+      },
+      async exportVectors() {
+        return this.loadPersistedVectors();
+      },
+      async restoreVectors(rows = []) {
+        vectorRows = [];
+        for (const row of rows) {
+          await this.persistVector(row.chunkId, row.meta ?? row, row.vector);
+        }
+      },
+      removeByFile(filePath) {
+        const removed = memory.removeByFile(filePath);
+        vectorRows = vectorRows.filter((row) => indexPathKey(row.filePath) !== indexPathKey(filePath));
+        return removed;
+      },
+      async deleteByFilePath(filePath) {
+        const removed = this.removeByFile(filePath);
+        if (vectorsJsonPath) await saveVectorsJson(vectorsJsonPath, vectorRows);
+        return removed;
+      },
+      removeByPrefix(prefix) {
+        const removed = memory.removeByPrefix(prefix);
+        vectorRows = vectorRows.filter((row) => !pathIsUnderPrefix(row.filePath, prefix));
+        return removed;
+      },
       close() {}
     };
   }
@@ -162,25 +218,33 @@ export async function createHybridFtsIndex(options = {}) {
       });
     },
     searchBm25(query, { namespace, limit = 10 } = {}) {
-      const rows = namespace
-        ? db
-            .prepare(
-              `SELECT rag_fts.chunk_id AS chunkId, rag_fts.namespace, rag_fts.file_path AS filePath,
-                rag_fts.lang, rag_fts.page, rag_fts.section, rag_fts.body,
-                bm25(rag_fts) AS bm25Score
-               FROM rag_fts WHERE rag_fts MATCH ? AND namespace = ?
-               ORDER BY bm25Score LIMIT ?`
-            )
-            .all(sanitizeFtsQuery(query), namespace, limit)
-        : db
-            .prepare(
-              `SELECT rag_fts.chunk_id AS chunkId, rag_fts.namespace, rag_fts.file_path AS filePath,
-                rag_fts.lang, rag_fts.page, rag_fts.section, rag_fts.body,
-                bm25(rag_fts) AS bm25Score
-               FROM rag_fts WHERE rag_fts MATCH ?
-               ORDER BY bm25Score LIMIT ?`
-            )
-            .all(sanitizeFtsQuery(query), limit);
+      const runMatch = (ftsExpr) => {
+        if (!ftsExpr) return [];
+        return namespace
+          ? db
+              .prepare(
+                `SELECT rag_fts.chunk_id AS chunkId, rag_fts.namespace, rag_fts.file_path AS filePath,
+                  rag_fts.lang, rag_fts.page, rag_fts.section, rag_fts.body,
+                  bm25(rag_fts) AS bm25Score
+                 FROM rag_fts WHERE rag_fts MATCH ? AND namespace = ?
+                 ORDER BY bm25Score LIMIT ?`
+              )
+              .all(ftsExpr, namespace, limit)
+          : db
+              .prepare(
+                `SELECT rag_fts.chunk_id AS chunkId, rag_fts.namespace, rag_fts.file_path AS filePath,
+                  rag_fts.lang, rag_fts.page, rag_fts.section, rag_fts.body,
+                  bm25(rag_fts) AS bm25Score
+                 FROM rag_fts WHERE rag_fts MATCH ?
+                 ORDER BY bm25Score LIMIT ?`
+              )
+              .all(ftsExpr, limit);
+      };
+      let rows = runMatch(sanitizeFtsQuery(query));
+      if (rows.length === 0) {
+        const orQuery = buildFtsOrFallbackQuery(query);
+        if (orQuery) rows = runMatch(orQuery);
+      }
       return rows.map((r) => ({ ...r, bm25Score: Number(r.bm25Score) }));
     },
     async persistVector(chunkId, meta, vector) {
@@ -212,6 +276,53 @@ export async function createHybridFtsIndex(options = {}) {
         },
         vector: JSON.parse(row.vector_json)
       }));
+    },
+    listDocs() {
+      return this.exportChunks();
+    },
+    exportChunks() {
+      return db.prepare("SELECT id, namespace, file_path AS filePath, lang, page, section, body FROM rag_chunks").all();
+    },
+    async exportVectors() {
+      return this.loadPersistedVectors();
+    },
+    async restoreVectors(rows = []) {
+      db.exec("DELETE FROM rag_vectors;");
+      for (const row of rows) {
+        await this.persistVector(row.chunkId, row.meta ?? row, row.vector);
+      }
+    },
+    removeByFile(filePath) {
+      const key = indexPathKey(filePath);
+      const ids = db
+        .prepare("SELECT id, file_path AS filePath FROM rag_chunks")
+        .all()
+        .filter((row) => indexPathKey(row.filePath) === key)
+        .map((row) => row.id);
+      for (const id of ids) {
+        db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(id);
+        db.prepare("DELETE FROM rag_chunks WHERE id = ?").run(id);
+        db.prepare("DELETE FROM rag_vectors WHERE chunk_id = ?").run(id);
+      }
+      memory.removeByFile(filePath);
+      return ids.length;
+    },
+    async deleteByFilePath(filePath) {
+      return this.removeByFile(filePath);
+    },
+    removeByPrefix(prefix) {
+      const rows = db.prepare("SELECT id, file_path AS filePath FROM rag_chunks").all();
+      let removed = 0;
+      for (const row of rows) {
+        if (pathIsUnderPrefix(row.filePath, prefix)) {
+          db.prepare("DELETE FROM rag_fts WHERE chunk_id = ?").run(row.id);
+          db.prepare("DELETE FROM rag_chunks WHERE id = ?").run(row.id);
+          db.prepare("DELETE FROM rag_vectors WHERE chunk_id = ?").run(row.id);
+          removed += 1;
+        }
+      }
+      memory.removeByPrefix(prefix);
+      return removed;
     },
     close() {
       db.close();
