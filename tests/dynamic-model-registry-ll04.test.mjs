@@ -279,6 +279,10 @@ test("[LL04] A/B multi-motor sobre los mismos hogares sintéticos es determinist
     engineIds: [DAILY_BASELINE_ENGINE_ID, EXPERIMENTAL_QLORA_ENGINE_ID]
   });
 
+  assert.equal(first.comparison.kind, "synthetic_contract_smoke_test");
+  assert.equal(first.comparison.intelligence_evidence, false);
+  assert.equal(first.comparison.ranking_is_intelligence_evidence, false);
+  assert.match(first.comparison.disclaimer, /NO son evidencia de inteligencia/);
   assert.equal(first.comparison.same_trajectories_for_all_engines, true);
   assert.equal(first.comparison.engines.length, 2);
   assert.equal(first.comparison.engines[0].trajectories.length, first.comparison.engines[1].trajectories.length);
@@ -302,6 +306,10 @@ test("[LL04] A/B multi-motor sobre los mismos hogares sintéticos es determinist
   assert.equal(qlora.founder_gate_status, "REQUIRED");
   assert.equal(qlora.metrics.eos_clean_rate < 0.98, true);
   assert.equal(daily.metrics.eos_clean_rate >= 0.98, true);
+  assert.equal(daily.metrics.physical_measurement, false);
+  assert.equal(daily.metrics.latency_source, "registry_declared_unmeasured");
+  const memoryOnly = daily.trajectories.find((row) => row.kind === "long_multiturn_memory");
+  assert.equal(memoryOnly.metrics.tool_precision, null);
   assert.equal(isEosClean("Respuesta breve y me detengo."), true);
   assert.equal(isEosClean("Respuesta breve.\nUser: sigue hablando sin parar."), false);
 

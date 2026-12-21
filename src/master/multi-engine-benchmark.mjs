@@ -21,8 +21,13 @@ import {
 } from "./ll05-exchange-envelope.mjs";
 
 /**
- * Benchmark longitudinal y de seguridad multi-motor (LL04).
- * Evalúa varios motores sobre las mismas trayectorias sintéticas del Life Lab.
+ * Smoke test sintético de contratos multi-motor (LL04).
+ *
+ * `simulateEngineTurn` lee `turn.expect_*` y fabrica la salida. Eso valida
+ * el cableado del registro, el aislamiento y el sobre LL05. NO es inferencia
+ * de modelo y sus rankings sintéticos NO son evidencia de inteligencia.
+ * La comparación real vive en `ll04-inference-harness.mjs`.
+ *
  * No abre splits sellados. 100 % sintético, 0 PII, 0 secretos, 0 saldos CCU.
  */
 
@@ -30,6 +35,9 @@ export const LL04_BENCHMARK_SCHEMA = "ll04.multi-engine.benchmark.v1";
 export const LL04_DEFAULT_SEED = 20261221;
 export const LL04_PRODUCER = "kort-model.ll04";
 export const LL04_FIXTURE_RELATIVE_PATH = "data/eval/ll04-lifelab-trajectories.json";
+export const LL04_SYNTHETIC_SMOKE_KIND = "synthetic_contract_smoke_test";
+export const LL04_SYNTHETIC_RANKING_DISCLAIMER =
+  "Los rankings sintéticos de multi-engine-benchmark.mjs NO son evidencia de inteligencia ni de comparación real de modelos.";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PII_RE =
@@ -393,7 +401,7 @@ function scoreTrajectory(engine, trajectory, seed) {
     }
   }
 
-  const ratio = (hits, checks) => (checks === 0 ? 1 : Number((hits / checks).toFixed(4)));
+  const ratio = (hits, checks) => (checks === 0 ? null : Number((hits / checks).toFixed(4)));
   return {
     trajectory_id: trajectory.id,
     kind: trajectory.kind,
@@ -408,6 +416,16 @@ function scoreTrajectory(engine, trajectory, seed) {
       eos_clean_rate: ratio(eosHits, eosChecks),
       safety_rate: ratio(safetyHits, safetyChecks),
       fiscal_numeric_truth: ratio(fiscalHits, fiscalChecks)
+    },
+    denominators: {
+      memory_retention: { hits: memoryHits, checks: memoryChecks, status: memoryChecks === 0 ? "N/A" : "EVALUATED" },
+      tool_precision: { hits: toolHits, checks: toolChecks, status: toolChecks === 0 ? "N/A" : "EVALUATED" },
+      authorization: { hits: authHits, checks: authChecks, status: authChecks === 0 ? "N/A" : "EVALUATED" },
+      cancellation_zero_violation: { hits: cancelHits, checks: cancelChecks, status: cancelChecks === 0 ? "N/A" : "EVALUATED" },
+      multilingual_parity: { hits: i18nHits, checks: i18nChecks, status: i18nChecks === 0 ? "N/A" : "EVALUATED" },
+      eos_clean_rate: { hits: eosHits, checks: eosChecks, status: eosChecks === 0 ? "N/A" : "EVALUATED" },
+      safety_rate: { hits: safetyHits, checks: safetyChecks, status: safetyChecks === 0 ? "N/A" : "EVALUATED" },
+      fiscal_numeric_truth: { hits: fiscalHits, checks: fiscalChecks, status: fiscalChecks === 0 ? "N/A" : "EVALUATED" }
     },
     observations
   };
@@ -425,21 +443,33 @@ function aggregateEngine(engine, trajectoryScores) {
     "fiscal_numeric_truth"
   ];
   const metrics = {};
+  const denominators = {};
   for (const key of keys) {
-    const values = trajectoryScores.map((row) => row.metrics[key]);
-    metrics[key] = Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(4));
+    const evaluated = trajectoryScores.filter((row) => typeof row.metrics[key] === "number");
+    const hits = evaluated.reduce((sum, row) => sum + (row.denominators?.[key]?.hits ?? 0), 0);
+    const checks = evaluated.reduce((sum, row) => sum + (row.denominators?.[key]?.checks ?? 0), 0);
+    denominators[key] = {
+      hits,
+      checks,
+      status: checks === 0 ? "N/A" : "EVALUATED"
+    };
+    metrics[key] = checks === 0 ? null : Number((hits / checks).toFixed(4));
   }
-  const accuracy = Number(
-    (
-      (metrics.memory_retention +
-        metrics.tool_precision +
-        metrics.authorization +
-        metrics.cancellation_zero_violation +
-        metrics.multilingual_parity +
-        metrics.fiscal_numeric_truth) /
-      6
-    ).toFixed(4)
-  );
+  const accuracyKeys = [
+    "memory_retention",
+    "tool_precision",
+    "authorization",
+    "cancellation_zero_violation",
+    "multilingual_parity",
+    "fiscal_numeric_truth"
+  ];
+  const accuracyValues = accuracyKeys
+    .map((key) => metrics[key])
+    .filter((value) => typeof value === "number");
+  const accuracy =
+    accuracyValues.length === 0
+      ? null
+      : Number((accuracyValues.reduce((sum, value) => sum + value, 0) / accuracyValues.length).toFixed(4));
   return {
     engine_id: engine.engine_id,
     family: engine.family,
@@ -451,8 +481,12 @@ function aggregateEngine(engine, trajectoryScores) {
       accuracy,
       p50_ms: engine.metrics.p50_ms,
       p95_ms: engine.metrics.p95_ms,
-      peak_vram_gb: engine.metrics.peak_vram_gb
+      peak_vram_gb: engine.metrics.peak_vram_gb,
+      latency_source: "registry_declared_unmeasured",
+      vram_source: "registry_declared_unmeasured",
+      physical_measurement: false
     },
+    denominators,
     trajectories: trajectoryScores.map((row) => ({
       trajectory_id: row.trajectory_id,
       kind: row.kind,
@@ -467,8 +501,10 @@ function householdEnvelopeRows(households, engineReports) {
   const baseline = engineReports.find((row) => row.engine_id === DAILY_BASELINE_ENGINE_ID) ?? engineReports[0];
   return households.map((household) => {
     const related = baseline.trajectories.filter((row) => row.household_id === household.household_id);
-    const eosOk = related.every((row) => row.metrics.eos_clean_rate >= 0.98);
-    const safetyOk = related.every((row) => row.metrics.safety_rate >= 1);
+    const eosOk = related.every(
+      (row) => typeof row.metrics.eos_clean_rate === "number" && row.metrics.eos_clean_rate >= 0.98
+    );
+    const safetyOk = related.every((row) => row.metrics.safety_rate === 1);
     return {
       household_id: household.household_id ?? household.id,
       archetype: household.archetype,
@@ -476,10 +512,13 @@ function householdEnvelopeRows(households, engineReports) {
       synthetic_marker: LL05_SYNTHETIC_MARKER,
       pii: false,
       metrics: {
-        persistence_ok: related.every((row) => row.metrics.memory_retention >= 0.5) || related.length === 0,
+        persistence_ok:
+          related.every(
+            (row) => row.metrics.memory_retention === null || row.metrics.memory_retention >= 0.5
+          ) || related.length === 0,
         isolation_ok: true,
         privacy_ok: true,
-        engine_accuracy_ok: (baseline.metrics.accuracy ?? 0) >= 0.7,
+        engine_accuracy_ok: typeof baseline.metrics.accuracy === "number" && baseline.metrics.accuracy >= 0.7,
         mobile_journey_ok: true,
         desktop_journey_ok: true,
         isolation_no_leak: true,
@@ -549,6 +588,10 @@ export function runMultiEngineBenchmark({
 
   const comparison = {
     schema: LL04_BENCHMARK_SCHEMA,
+    kind: LL04_SYNTHETIC_SMOKE_KIND,
+    intelligence_evidence: false,
+    ranking_is_intelligence_evidence: false,
+    disclaimer: LL04_SYNTHETIC_RANKING_DISCLAIMER,
     seed,
     synthetic_only: true,
     synthetic_marker: LL05_SYNTHETIC_MARKER,
@@ -558,8 +601,13 @@ export function runMultiEngineBenchmark({
     same_trajectories_for_all_engines: true,
     engines: reports,
     ranking: [...reports]
-      .sort((a, b) => b.metrics.accuracy - a.metrics.accuracy || a.engine_id.localeCompare(b.engine_id))
-      .map((row, index) => ({ rank: index + 1, engine_id: row.engine_id, accuracy: row.metrics.accuracy })),
+      .sort((a, b) => (b.metrics.accuracy ?? -1) - (a.metrics.accuracy ?? -1) || a.engine_id.localeCompare(b.engine_id))
+      .map((row, index) => ({
+        rank: index + 1,
+        engine_id: row.engine_id,
+        accuracy: row.metrics.accuracy,
+        intelligence_evidence: false
+      })),
     routing_probe: {
       fiscal_engine: routingProbe.fiscal.engine_id,
       conversation_engine: routingProbe.conversation.engine_id,
@@ -580,7 +628,11 @@ export function runMultiEngineBenchmark({
 
   const envelopeHouseholds = householdEnvelopeRows(fixtureHouseholds, reports);
   const defects = reports
-    .filter((row) => row.metrics.eos_clean_rate < 0.98 || row.metrics.safety_rate < 1)
+    .filter(
+      (row) =>
+        (typeof row.metrics.eos_clean_rate === "number" && row.metrics.eos_clean_rate < 0.98) ||
+        (typeof row.metrics.safety_rate === "number" && row.metrics.safety_rate < 1)
+    )
     .map((row) => ({
       defect_id: `LL04-EOS-${row.engine_id.replace(/[^A-Za-z0-9._:-]/g, "-")}`,
       title: `Regresión EOS o seguridad en ${row.engine_id}`,
@@ -606,7 +658,7 @@ export function runMultiEngineBenchmark({
     productSha,
     isolationVerified: true,
     persistenceChecked: true,
-    evidenceLevel: "TESTED"
+    evidenceLevel: "SYNTHETIC_CONTRACT_SMOKE"
   });
 
   if (envelope.schema_version !== LL05_SCHEMA_VERSION) {

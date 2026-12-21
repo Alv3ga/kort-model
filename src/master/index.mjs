@@ -92,3 +92,22 @@ export {
   runMultiEngineBenchmark,
   serializeMultiEngineBenchmark
 } from "./multi-engine-benchmark.mjs";
+
+export {
+  LL04_BAKEOFF_ID,
+  LL04_BAKEOFF_SCHEMA,
+  LL04_BAKEOFF_SEED,
+  metricRatio,
+  assertModelInputIsolated
+} from "./ll04-bakeoff-contracts.mjs";
+
+export {
+  generateBakeoffPilotCorpus,
+  assertBakeoffCorpusIntegrity
+} from "./ll04-bakeoff-corpus.mjs";
+
+export { runCpuOnlyBakeoffPreflight, serializeCpuOnlyBakeoffPreflight } from "./ll04-inference-harness.mjs";
+
+export { LL04_REFERENCE_ADAPTERS, GEMMA_REFERENCE_ID } from "./ll04-reference-adapters.mjs";
+
+export { estimateSharedBakeoffBudget } from "./ll04-bakeoff-budget.mjs";

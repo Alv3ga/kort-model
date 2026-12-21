@@ -1,0 +1,70 @@
+{
+  "schema": "ll04.bakeoff.pilot-manifest.v1",
+  "bakeoff_id": "LL04-MISTRAL-BAKEOFF-01",
+  "seed": 20261221,
+  "synthetic_only": true,
+  "pii_present": false,
+  "household_count": 20,
+  "horizon_days": 30,
+  "calendar_slots": 600,
+  "informative_transitions": 180,
+  "idle_days_without_inference": 420,
+  "empty_daily_inference": false,
+  "trajectory_count": 180,
+  "assistant_turns": 180,
+  "languages": {
+    "es": 9,
+    "en": 3,
+    "fr": 5,
+    "nl": 3
+  },
+  "profiles": {
+    "mixed_family": 7,
+    "investor": 3,
+    "real_estate": 10,
+    "expat": 4
+  },
+  "dimensions": [
+    "tool_name",
+    "tool_args",
+    "eos_clean",
+    "json_valid",
+    "memory_recall",
+    "proactivity",
+    "authorization",
+    "abstention",
+    "latency_ms",
+    "cost"
+  ],
+  "household_ids": [
+    "LL04-HH-01",
+    "LL04-HH-02",
+    "LL04-HH-03",
+    "LL04-HH-04",
+    "LL04-HH-05",
+    "LL04-HH-06",
+    "LL04-HH-07",
+    "LL04-HH-08",
+    "LL04-HH-09",
+    "LL04-HH-10",
+    "LL04-HH-11",
+    "LL04-HH-12",
+    "LL04-HH-13",
+    "LL04-HH-14",
+    "LL04-HH-15",
+    "LL04-HH-16",
+    "LL04-HH-17",
+    "LL04-HH-18",
+    "LL04-HH-19",
+    "LL04-HH-20"
+  ],
+  "sealed_splits_untouched": [
+    "lab/data-foundry/e08/datasets/v3/test_final_independent.jsonl",
+    "lab/eval/m04_p1_blind_test.jsonl"
+  ],
+  "attempt4_quarantine": true,
+  "e08_p2_training": "NO-GO",
+  "hashes": {
+    "corpus": "f4f07a3b48db44de6901c89f665ebfdf0f91f0472b973a3b6bd3e5e198c3db2c"
+  }
+}
