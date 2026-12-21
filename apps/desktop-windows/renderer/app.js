@@ -73,6 +73,7 @@ let dragging = false;
 let lastX = 0;
 let lastY = 0;
 let pttActive = false;
+let pttGeneration = 0;
 let mediaStream = null;
 let mediaRecorder = null;
 let audioChunks = [];
@@ -261,6 +262,7 @@ function emitMicState(micActive, reason) {
 }
 
 function stopMicTracksAlways(reason) {
+  pttGeneration += 1;
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     try {
       mediaRecorder.stop();
@@ -284,11 +286,12 @@ async function startPtt() {
   if (!window.kortDesktop?.voicePushStart) return;
   if (pttActive) return;
   stopMicTracksAlways("pre_ptt");
+  const gen = ++pttGeneration;
   pttActive = true;
   pttEl?.classList.add("recording");
   avatarEl?.classList.add("ptt-live");
   const started = await window.kortDesktop.voicePushStart();
-  if (!started?.ok) {
+  if (!started?.ok || !pttActive || gen !== pttGeneration) {
     pttActive = false;
     stopMicTracksAlways("ptt_start_failed");
     return;
@@ -296,6 +299,11 @@ async function startPtt() {
   try {
     await micSession.acquire();
     mediaStream = micSession.getStream();
+    if (!pttActive || gen !== pttGeneration) {
+      stopMicTracksAlways("ptt_aborted_during_acquire");
+      await window.kortDesktop?.voicePushCancel?.();
+      return;
+    }
     emitMicState(micSession.isActive(), "ptt_start");
     audioChunks = [];
     mediaRecorder = new MediaRecorder(mediaStream);
@@ -320,11 +328,22 @@ async function endPtt() {
   avatarEl?.classList.remove("ptt-live");
   const stopRecorder = new Promise((resolve) => {
     if (!mediaRecorder || mediaRecorder.state === "inactive") return resolve();
-    mediaRecorder.onstop = resolve;
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const guardTimer = setTimeout(done, 1500);
+    mediaRecorder.onstop = () => {
+      clearTimeout(guardTimer);
+      done();
+    };
     try {
       mediaRecorder.stop();
     } catch {
-      resolve();
+      clearTimeout(guardTimer);
+      done();
     }
   });
   await stopRecorder;
@@ -541,6 +560,7 @@ export function bindDesktopShell() {
     if (!file) return;
     await window.kortDesktop?.receiveDocument({
       name: file.name,
+      path: typeof file.path === "string" && file.path ? file.path : null,
       sizeBytes: file.size,
       mime: file.type || "application/octet-stream",
     });
@@ -567,10 +587,14 @@ export function bindDesktopShell() {
     if (!file) return;
     await window.kortDesktop?.receiveDocument({
       name: file.name,
+      path: typeof file.path === "string" && file.path ? file.path : null,
       sizeBytes: file.size,
       mime: file.type || "application/octet-stream",
     });
   });
+
+  window.addEventListener("beforeunload", () => stopMicTracksAlways("window_close"));
+  window.addEventListener("pagehide", () => stopMicTracksAlways("window_close"));
 
   return true;
 }

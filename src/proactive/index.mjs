@@ -15,3 +15,8 @@ export {
 } from "./intervention.mjs";
 export { createProactiveStore, emptyProactiveState, PROACTIVE_STORE_VERSION } from "./store.mjs";
 export { createProactiveCompanion } from "./engine.mjs";
+export {
+  PROACTIVITY_DECISIONS,
+  evaluateProactivityDecision,
+  mapPriorityToUrgency
+} from "../intelligence/proactivity-gate.mjs";

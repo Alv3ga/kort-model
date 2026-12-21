@@ -1,3 +1,7 @@
+import {
+  evaluateProactivityDecision,
+  mapPriorityToUrgency
+} from "../../intelligence/proactivity-gate.mjs";
 import { createAttentionBudget } from "./attention-budget.mjs";
 import { createDedupRegistry } from "./dedup.mjs";
 import { createPreferenceStore } from "./preference-store.mjs";
@@ -15,7 +19,8 @@ function meetsThreshold(priority, minPriority) {
 }
 
 /**
- * Motor determinista de eventos (0 tokens).
+ * Motor determinista de eventos (0 tokens), unificado sobre la puerta canónica
+ * `src/intelligence/proactivity-gate.mjs` (E10).
  */
 export function createProactivityEngine(options = {}) {
   const preferences = createPreferenceStore(options.preferences);
@@ -48,9 +53,17 @@ export function createProactivityEngine(options = {}) {
       mode = next;
       return mode;
     },
+    evaluateDecision(context = {}) {
+      const now = options.now?.() ?? Date.now();
+      return evaluateProactivityDecision({
+        userFocusMode: mode,
+        silentMode: snoozeUntil > now,
+        ...context
+      });
+    },
     preferences,
     attention,
-    ingestSignals({ classifiedEmails = [], calendarConflicts = [], pendingThreads = [] }) {
+    ingestSignals({ classifiedEmails = [], calendarConflicts = [], pendingThreads = [], quietHours = false }) {
       const now = options.now?.() ?? Date.now();
       if (snoozeUntil > now) return [];
 
@@ -69,6 +82,7 @@ export function createProactivityEngine(options = {}) {
           sourceId: email.threadId,
           priority,
           context,
+          actionable: email.actionable !== false,
           summary: email.pendingReply ? `Respuesta pendiente: ${email.subject}` : `Importante: ${email.subject}`,
           progressive: policy.progressive
         });
@@ -80,6 +94,7 @@ export function createProactivityEngine(options = {}) {
           sourceId: `${c.eventA}:${c.eventB}`,
           priority: "high",
           context: "professional",
+          actionable: true,
           summary: `Conflicto de agenda entre ${c.eventA} y ${c.eventB}`,
           progressive: policy.progressive
         });
@@ -89,16 +104,29 @@ export function createProactivityEngine(options = {}) {
         alerts.push({
           kind: "unanswered_thread",
           sourceId: t.id,
-          priority: "normal",
+          priority: t.priority ?? "normal",
           context: t.context ?? "professional",
+          actionable: t.actionable !== false,
           summary: `Sin respuesta: ${t.subject}`,
           progressive: policy.progressive
         });
       }
 
-      const deduped = alerts.filter(a => dedup.shouldEmit(a, options.now?.() ?? Date.now()));
+      const gated = alerts.filter((a) => {
+        const res = evaluateProactivityDecision({
+          urgency: mapPriorityToUrgency(a.priority),
+          relevance: a.priority === "low" ? 0.5 : 0.85,
+          userFocusMode: mode,
+          quietHours: Boolean(quietHours),
+          silentMode: snoozeUntil > now,
+          actionable: a.actionable !== false
+        });
+        return res.decision === "INTERVENE";
+      });
+
+      const deduped = gated.filter((a) => dedup.shouldEmit(a, options.now?.() ?? Date.now()));
       if (!attention) return deduped;
-      return deduped.filter(a => {
+      return deduped.filter((a) => {
         const gate = attention.shouldEmitSpontaneous(a);
         return gate.allow;
       });
@@ -107,8 +135,8 @@ export function createProactivityEngine(options = {}) {
       return attention?.flushBatchDigest() ?? { alerts: [], receipt: null };
     },
     buildDailySummary({ classifiedEmails, events, conflicts }) {
-      const professional = classifiedEmails.filter(e => e.context === "professional");
-      const personal = classifiedEmails.filter(e => e.context === "personal");
+      const professional = classifiedEmails.filter((e) => e.context === "professional");
+      const personal = classifiedEmails.filter((e) => e.context === "personal");
       return {
         date: new Date().toISOString().slice(0, 10),
         mode,
@@ -117,13 +145,13 @@ export function createProactivityEngine(options = {}) {
           personalEmails: personal.length,
           events: events.length,
           conflicts: conflicts.length,
-          pendingReplies: classifiedEmails.filter(e => e.pendingReply).length
+          pendingReplies: classifiedEmails.filter((e) => e.pendingReply).length
         },
         highlights: [
-          ...classifiedEmails.filter(e => e.important).map(e => `Correo: ${e.subject}`),
-          ...conflicts.map(c => `Conflicto: ${c.eventA} ↔ ${c.eventB}`)
+          ...classifiedEmails.filter((e) => e.important).map((e) => `Correo: ${e.subject}`),
+          ...conflicts.map((c) => `Conflicto: ${c.eventA} ↔ ${c.eventB}`)
         ].slice(0, 8),
-        recoveredPending: classifiedEmails.filter(e => e.pendingReply).map(e => e.subject)
+        recoveredPending: classifiedEmails.filter((e) => e.pendingReply).map((e) => e.subject)
       };
     }
   };

@@ -30,11 +30,13 @@ import {
   resolvePresencePlacement,
 } from "../lib/presence-policy.mjs";
 import { createPresenceStore } from "../lib/presence-store.mjs";
+import { intakeDesktopDocument } from "../lib/desktop-document-intake.mjs";
 
 const { resolveMonitorWorkArea } = await importKort("src/desktop-companion/position.mjs");
 const { resolveLanguage } = await importKort("src/i18n/index.mjs");
 const { createUiaReader } = await importKort("src/desktop-guide/uia-reader.mjs");
 const { createGuideStopController } = await importKort("src/desktop-guide/stop-controller.mjs");
+const { resolveRagRoots } = await importKort("src/runtime/daily-capabilities.mjs");
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = getKortRuntimeRoot();
@@ -771,14 +773,19 @@ function registerIpc() {
     pushView();
     return controller?.companion.bubbles.silentMode ?? false;
   });
-  ipcMain.handle("kort:receiveDocument", (event, meta) => {
+  ipcMain.handle("kort:receiveDocument", async (event, meta) => {
     assertTrustedIpcSender(event);
-    const r = controller?.receiveDocument(meta ?? {});
+    const authorizedRoots = resolveRagRoots(resolveKortHome(), process.env);
+    const documentAnalysis = await intakeDesktopDocument(meta ?? {}, { authorizedRoots });
+    const r = controller?.receiveDocument({
+      ...(meta ?? {}),
+      analysis: documentAnalysis.ok ? documentAnalysis : null,
+    });
     if (controller?.companion.getState() === "pensamiento") {
       /* usuario puede revisar antes de harness */
     }
     pushView();
-    return r;
+    return { ...(r ?? {}), documentAnalysis };
   });
   ipcMain.handle("kort:voicePushStart", (event) => {
     assertTrustedIpcSender(event);
