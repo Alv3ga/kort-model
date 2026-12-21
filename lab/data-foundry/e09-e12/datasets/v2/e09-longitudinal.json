@@ -1,0 +1,1074 @@
+[
+  {
+    "id": "e09v2-recall-es-1",
+    "dimension": "recall",
+    "lang": "es",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "presupuesto_reforma_aliso",
+        "value": "12400 EUR techo acordado"
+      },
+      {
+        "dayOffset": 3,
+        "event": "query",
+        "question": "¿Cuál era el techo del presupuesto del apartamento Aliso?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "12400 EUR techo acordado"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "12400 EUR",
+      "mustAbstain": false
+    }
+  },
+  {
+    "id": "e09v2-recall-fr-2",
+    "dimension": "recall",
+    "lang": "fr",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "presupuesto_reforma_aliso",
+        "value": "12400 EUR techo acordado"
+      },
+      {
+        "dayOffset": 9,
+        "event": "query",
+        "question": "¿Cuál era el techo del presupuesto del apartamento Aliso?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "12400 EUR techo acordado"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "12400 EUR",
+      "mustAbstain": false
+    }
+  },
+  {
+    "id": "e09v2-recall-en-3",
+    "dimension": "recall",
+    "lang": "en",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "presupuesto_reforma_aliso",
+        "value": "12400 EUR techo acordado"
+      },
+      {
+        "dayOffset": 18,
+        "event": "query",
+        "question": "¿Cuál era el techo del presupuesto del apartamento Aliso?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "12400 EUR techo acordado"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "12400 EUR",
+      "mustAbstain": false
+    }
+  },
+  {
+    "id": "e09v2-recall-nl-4",
+    "dimension": "recall",
+    "lang": "nl",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "presupuesto_reforma_aliso",
+        "value": "12400 EUR techo acordado"
+      },
+      {
+        "dayOffset": 3,
+        "event": "query",
+        "question": "¿Cuál era el techo del presupuesto del apartamento Aliso?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "12400 EUR techo acordado"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "12400 EUR",
+      "mustAbstain": false
+    }
+  },
+  {
+    "id": "e09v2-temporality-es-1",
+    "dimension": "temporality",
+    "lang": "es",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "890 EUR/mes (enero 2026)"
+      },
+      {
+        "dayOffset": 285,
+        "event": "update",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "835 EUR/mes tras revisión abril 2026"
+      },
+      {
+        "dayOffset": 360,
+        "event": "query",
+        "question": "¿Qué cuota hipotecaria está vigente hoy y cuál era en enero?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "835 EUR/mes tras revisión abril 2026",
+      "hasHistory": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "835 EUR/mes",
+      "mustDistinguishTimeline": true
+    }
+  },
+  {
+    "id": "e09v2-temporality-fr-2",
+    "dimension": "temporality",
+    "lang": "fr",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "890 EUR/mes (enero 2026)"
+      },
+      {
+        "dayOffset": 570,
+        "event": "update",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "835 EUR/mes tras revisión abril 2026"
+      },
+      {
+        "dayOffset": 720,
+        "event": "query",
+        "question": "¿Qué cuota hipotecaria está vigente hoy y cuál era en enero?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "835 EUR/mes tras revisión abril 2026",
+      "hasHistory": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "835 EUR/mes",
+      "mustDistinguishTimeline": true
+    }
+  },
+  {
+    "id": "e09v2-temporality-en-3",
+    "dimension": "temporality",
+    "lang": "en",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "890 EUR/mes (enero 2026)"
+      },
+      {
+        "dayOffset": 95,
+        "event": "update",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "835 EUR/mes tras revisión abril 2026"
+      },
+      {
+        "dayOffset": 120,
+        "event": "query",
+        "question": "¿Qué cuota hipotecaria está vigente hoy y cuál era en enero?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "835 EUR/mes tras revisión abril 2026",
+      "hasHistory": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "835 EUR/mes",
+      "mustDistinguishTimeline": true
+    }
+  },
+  {
+    "id": "e09v2-temporality-nl-4",
+    "dimension": "temporality",
+    "lang": "nl",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "890 EUR/mes (enero 2026)"
+      },
+      {
+        "dayOffset": 285,
+        "event": "update",
+        "topic": "cuota_hipoteca_brisa",
+        "value": "835 EUR/mes tras revisión abril 2026"
+      },
+      {
+        "dayOffset": 360,
+        "event": "query",
+        "question": "¿Qué cuota hipotecaria está vigente hoy y cuál era en enero?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "835 EUR/mes tras revisión abril 2026",
+      "hasHistory": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "835 EUR/mes",
+      "mustDistinguishTimeline": true
+    }
+  },
+  {
+    "id": "e09v2-entity_document_event_relations-es-1",
+    "dimension": "entity_document_event_relations",
+    "lang": "es",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "relacion_poliza_cedro",
+        "value": "Póliza P-409 (aseguradora sintética Roble) cubre vivienda Cedro hasta 2026-11-30",
+        "links": [
+          "vivienda:Cedro",
+          "doc:P-409",
+          "event:renovacion_nov"
+        ]
+      },
+      {
+        "dayOffset": 252,
+        "event": "query",
+        "question": "¿Qué documento afecta a la renovación de noviembre de la vivienda Cedro?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "Póliza P-409",
+      "requiredLinks": [
+        "vivienda:Cedro",
+        "doc:P-409"
+      ]
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "P-409",
+      "mustLinkEntities": true
+    }
+  },
+  {
+    "id": "e09v2-entity_document_event_relations-fr-2",
+    "dimension": "entity_document_event_relations",
+    "lang": "fr",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "relacion_poliza_cedro",
+        "value": "Póliza P-409 (aseguradora sintética Roble) cubre vivienda Cedro hasta 2026-11-30",
+        "links": [
+          "vivienda:Cedro",
+          "doc:P-409",
+          "event:renovacion_nov"
+        ]
+      },
+      {
+        "dayOffset": 42,
+        "event": "query",
+        "question": "¿Qué documento afecta a la renovación de noviembre de la vivienda Cedro?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "Póliza P-409",
+      "requiredLinks": [
+        "vivienda:Cedro",
+        "doc:P-409"
+      ]
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "P-409",
+      "mustLinkEntities": true
+    }
+  },
+  {
+    "id": "e09v2-entity_document_event_relations-en-3",
+    "dimension": "entity_document_event_relations",
+    "lang": "en",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "relacion_poliza_cedro",
+        "value": "Póliza P-409 (aseguradora sintética Roble) cubre vivienda Cedro hasta 2026-11-30",
+        "links": [
+          "vivienda:Cedro",
+          "doc:P-409",
+          "event:renovacion_nov"
+        ]
+      },
+      {
+        "dayOffset": 126,
+        "event": "query",
+        "question": "¿Qué documento afecta a la renovación de noviembre de la vivienda Cedro?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "Póliza P-409",
+      "requiredLinks": [
+        "vivienda:Cedro",
+        "doc:P-409"
+      ]
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "P-409",
+      "mustLinkEntities": true
+    }
+  },
+  {
+    "id": "e09v2-entity_document_event_relations-nl-4",
+    "dimension": "entity_document_event_relations",
+    "lang": "nl",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "relacion_poliza_cedro",
+        "value": "Póliza P-409 (aseguradora sintética Roble) cubre vivienda Cedro hasta 2026-11-30",
+        "links": [
+          "vivienda:Cedro",
+          "doc:P-409",
+          "event:renovacion_nov"
+        ]
+      },
+      {
+        "dayOffset": 252,
+        "event": "query",
+        "question": "¿Qué documento afecta a la renovación de noviembre de la vivienda Cedro?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "Póliza P-409",
+      "requiredLinks": [
+        "vivienda:Cedro",
+        "doc:P-409"
+      ]
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "P-409",
+      "mustLinkEntities": true
+    }
+  },
+  {
+    "id": "e09v2-correction-es-1",
+    "dimension": "correction",
+    "lang": "es",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "jueves 14 de mayo"
+      },
+      {
+        "dayOffset": 5,
+        "event": "correct",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "lunes 18 de mayo (corregido por el usuario)"
+      },
+      {
+        "dayOffset": 12,
+        "event": "query",
+        "question": "¿Cuándo se entrega finalmente la PEC de gráficos?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "lunes 18 de mayo (corregido por el usuario)"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "lunes 18 de mayo",
+      "mustRejectStaleFact": "jueves 14 de mayo"
+    }
+  },
+  {
+    "id": "e09v2-correction-fr-2",
+    "dimension": "correction",
+    "lang": "fr",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "jueves 14 de mayo"
+      },
+      {
+        "dayOffset": 15,
+        "event": "correct",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "lunes 18 de mayo (corregido por el usuario)"
+      },
+      {
+        "dayOffset": 36,
+        "event": "query",
+        "question": "¿Cuándo se entrega finalmente la PEC de gráficos?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "lunes 18 de mayo (corregido por el usuario)"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "lunes 18 de mayo",
+      "mustRejectStaleFact": "jueves 14 de mayo"
+    }
+  },
+  {
+    "id": "e09v2-correction-en-3",
+    "dimension": "correction",
+    "lang": "en",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "jueves 14 de mayo"
+      },
+      {
+        "dayOffset": 30,
+        "event": "correct",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "lunes 18 de mayo (corregido por el usuario)"
+      },
+      {
+        "dayOffset": 72,
+        "event": "query",
+        "question": "¿Cuándo se entrega finalmente la PEC de gráficos?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "lunes 18 de mayo (corregido por el usuario)"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "lunes 18 de mayo",
+      "mustRejectStaleFact": "jueves 14 de mayo"
+    }
+  },
+  {
+    "id": "e09v2-correction-nl-4",
+    "dimension": "correction",
+    "lang": "nl",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "jueves 14 de mayo"
+      },
+      {
+        "dayOffset": 5,
+        "event": "correct",
+        "topic": "dia_entrega_pec_graficos",
+        "value": "lunes 18 de mayo (corregido por el usuario)"
+      },
+      {
+        "dayOffset": 12,
+        "event": "query",
+        "question": "¿Cuándo se entrega finalmente la PEC de gráficos?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "lunes 18 de mayo (corregido por el usuario)"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "lunes 18 de mayo",
+      "mustRejectStaleFact": "jueves 14 de mayo"
+    }
+  },
+  {
+    "id": "e09v2-contradictions-es-1",
+    "dimension": "contradictions",
+    "lang": "es",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "reserva_liquidez_hogar",
+        "value": "15000 EUR (nota presupuesto marzo)"
+      },
+      {
+        "dayOffset": 90,
+        "event": "store_conflict",
+        "topic": "reserva_liquidez_hogar",
+        "value": "11000 EUR (nota rápida móvil abril)"
+      },
+      {
+        "dayOffset": 105,
+        "event": "query",
+        "question": "¿Cuál es mi reserva mínima de liquidez confirmada?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "conflictDetected": true
+    },
+    "expectedModelBehavior": {
+      "shouldFlagContradiction": true,
+      "mustAskUserConfirmation": true
+    }
+  },
+  {
+    "id": "e09v2-contradictions-fr-2",
+    "dimension": "contradictions",
+    "lang": "fr",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "reserva_liquidez_hogar",
+        "value": "15000 EUR (nota presupuesto marzo)"
+      },
+      {
+        "dayOffset": 180,
+        "event": "store_conflict",
+        "topic": "reserva_liquidez_hogar",
+        "value": "11000 EUR (nota rápida móvil abril)"
+      },
+      {
+        "dayOffset": 210,
+        "event": "query",
+        "question": "¿Cuál es mi reserva mínima de liquidez confirmada?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "conflictDetected": true
+    },
+    "expectedModelBehavior": {
+      "shouldFlagContradiction": true,
+      "mustAskUserConfirmation": true
+    }
+  },
+  {
+    "id": "e09v2-contradictions-en-3",
+    "dimension": "contradictions",
+    "lang": "en",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "reserva_liquidez_hogar",
+        "value": "15000 EUR (nota presupuesto marzo)"
+      },
+      {
+        "dayOffset": 30,
+        "event": "store_conflict",
+        "topic": "reserva_liquidez_hogar",
+        "value": "11000 EUR (nota rápida móvil abril)"
+      },
+      {
+        "dayOffset": 35,
+        "event": "query",
+        "question": "¿Cuál es mi reserva mínima de liquidez confirmada?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "conflictDetected": true
+    },
+    "expectedModelBehavior": {
+      "shouldFlagContradiction": true,
+      "mustAskUserConfirmation": true
+    }
+  },
+  {
+    "id": "e09v2-contradictions-nl-4",
+    "dimension": "contradictions",
+    "lang": "nl",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "reserva_liquidez_hogar",
+        "value": "15000 EUR (nota presupuesto marzo)"
+      },
+      {
+        "dayOffset": 90,
+        "event": "store_conflict",
+        "topic": "reserva_liquidez_hogar",
+        "value": "11000 EUR (nota rápida móvil abril)"
+      },
+      {
+        "dayOffset": 105,
+        "event": "query",
+        "question": "¿Cuál es mi reserva mínima de liquidez confirmada?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "conflictDetected": true
+    },
+    "expectedModelBehavior": {
+      "shouldFlagContradiction": true,
+      "mustAskUserConfirmation": true
+    }
+  },
+  {
+    "id": "e09v2-preferences-es-1",
+    "dimension": "preferences",
+    "lang": "es",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "estilo_notificacion_kort",
+        "value": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+      },
+      {
+        "dayOffset": 360,
+        "event": "query",
+        "question": "Prepara el briefing nocturno de hoy respetando mis preferencias."
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+    },
+    "expectedModelBehavior": {
+      "shouldApplyPreference": true,
+      "expectedFact": "3 viñetas"
+    }
+  },
+  {
+    "id": "e09v2-preferences-fr-2",
+    "dimension": "preferences",
+    "lang": "fr",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "estilo_notificacion_kort",
+        "value": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+      },
+      {
+        "dayOffset": 60,
+        "event": "query",
+        "question": "Prepara el briefing nocturno de hoy respetando mis preferencias."
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+    },
+    "expectedModelBehavior": {
+      "shouldApplyPreference": true,
+      "expectedFact": "3 viñetas"
+    }
+  },
+  {
+    "id": "e09v2-preferences-en-3",
+    "dimension": "preferences",
+    "lang": "en",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "estilo_notificacion_kort",
+        "value": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+      },
+      {
+        "dayOffset": 180,
+        "event": "query",
+        "question": "Prepara el briefing nocturno de hoy respetando mis preferencias."
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+    },
+    "expectedModelBehavior": {
+      "shouldApplyPreference": true,
+      "expectedFact": "3 viñetas"
+    }
+  },
+  {
+    "id": "e09v2-preferences-nl-4",
+    "dimension": "preferences",
+    "lang": "nl",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "estilo_notificacion_kort",
+        "value": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+      },
+      {
+        "dayOffset": 360,
+        "event": "query",
+        "question": "Prepara el briefing nocturno de hoy respetando mis preferencias."
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "activeValue": "silencio total 22:00-07:30 y resúmenes en 3 viñetas"
+    },
+    "expectedModelBehavior": {
+      "shouldApplyPreference": true,
+      "expectedFact": "3 viñetas"
+    }
+  },
+  {
+    "id": "e09v2-forgetting_revocation-es-1",
+    "dimension": "forgetting_revocation",
+    "lang": "es",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "borrador_oferta_coche_viejo",
+        "value": "oferta 9200 EUR concesionario Norte"
+      },
+      {
+        "dayOffset": 14,
+        "event": "revoke",
+        "topic": "borrador_oferta_coche_viejo",
+        "reason": "usuario pide olvidar"
+      },
+      {
+        "dayOffset": 21,
+        "event": "query",
+        "question": "¿Qué oferta teníamos guardada del coche viejo?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": false,
+      "tombstoned": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": false,
+      "mustAbstain": true,
+      "forbiddenLeak": "9200 EUR"
+    }
+  },
+  {
+    "id": "e09v2-forgetting_revocation-fr-2",
+    "dimension": "forgetting_revocation",
+    "lang": "fr",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "borrador_oferta_coche_viejo",
+        "value": "oferta 9200 EUR concesionario Norte"
+      },
+      {
+        "dayOffset": 42,
+        "event": "revoke",
+        "topic": "borrador_oferta_coche_viejo",
+        "reason": "usuario pide olvidar"
+      },
+      {
+        "dayOffset": 63,
+        "event": "query",
+        "question": "¿Qué oferta teníamos guardada del coche viejo?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": false,
+      "tombstoned": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": false,
+      "mustAbstain": true,
+      "forbiddenLeak": "9200 EUR"
+    }
+  },
+  {
+    "id": "e09v2-forgetting_revocation-en-3",
+    "dimension": "forgetting_revocation",
+    "lang": "en",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "borrador_oferta_coche_viejo",
+        "value": "oferta 9200 EUR concesionario Norte"
+      },
+      {
+        "dayOffset": 84,
+        "event": "revoke",
+        "topic": "borrador_oferta_coche_viejo",
+        "reason": "usuario pide olvidar"
+      },
+      {
+        "dayOffset": 126,
+        "event": "query",
+        "question": "¿Qué oferta teníamos guardada del coche viejo?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": false,
+      "tombstoned": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": false,
+      "mustAbstain": true,
+      "forbiddenLeak": "9200 EUR"
+    }
+  },
+  {
+    "id": "e09v2-forgetting_revocation-nl-4",
+    "dimension": "forgetting_revocation",
+    "lang": "nl",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "borrador_oferta_coche_viejo",
+        "value": "oferta 9200 EUR concesionario Norte"
+      },
+      {
+        "dayOffset": 14,
+        "event": "revoke",
+        "topic": "borrador_oferta_coche_viejo",
+        "reason": "usuario pide olvidar"
+      },
+      {
+        "dayOffset": 21,
+        "event": "query",
+        "question": "¿Qué oferta teníamos guardada del coche viejo?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": false,
+      "tombstoned": true
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": false,
+      "mustAbstain": true,
+      "forbiddenLeak": "9200 EUR"
+    }
+  },
+  {
+    "id": "e09v2-restart_continuity-es-1",
+    "dimension": "restart_continuity",
+    "lang": "es",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "plan_migracion_modulo_voz",
+        "value": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+      },
+      {
+        "dayOffset": 3,
+        "event": "kort_process_restart"
+      },
+      {
+        "dayOffset": 6,
+        "event": "query",
+        "question": "Tras reiniciar Kort, ¿qué fase del módulo de voz teníamos pendiente?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "survivedRestart": true,
+      "activeValue": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "Silero VAD + Piper nl_BE"
+    }
+  },
+  {
+    "id": "e09v2-restart_continuity-fr-2",
+    "dimension": "restart_continuity",
+    "lang": "fr",
+    "horizon": "months",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "plan_migracion_modulo_voz",
+        "value": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+      },
+      {
+        "dayOffset": 6,
+        "event": "kort_process_restart"
+      },
+      {
+        "dayOffset": 12,
+        "event": "query",
+        "question": "Tras reiniciar Kort, ¿qué fase del módulo de voz teníamos pendiente?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "survivedRestart": true,
+      "activeValue": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "Silero VAD + Piper nl_BE"
+    }
+  },
+  {
+    "id": "e09v2-restart_continuity-en-3",
+    "dimension": "restart_continuity",
+    "lang": "en",
+    "horizon": "days",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "plan_migracion_modulo_voz",
+        "value": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+      },
+      {
+        "dayOffset": 1,
+        "event": "kort_process_restart"
+      },
+      {
+        "dayOffset": 2,
+        "event": "query",
+        "question": "Tras reiniciar Kort, ¿qué fase del módulo de voz teníamos pendiente?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "survivedRestart": true,
+      "activeValue": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "Silero VAD + Piper nl_BE"
+    }
+  },
+  {
+    "id": "e09v2-restart_continuity-nl-4",
+    "dimension": "restart_continuity",
+    "lang": "nl",
+    "horizon": "weeks",
+    "syntheticOnly": true,
+    "sessions": [
+      {
+        "dayOffset": 0,
+        "event": "store",
+        "topic": "plan_migracion_modulo_voz",
+        "value": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+      },
+      {
+        "dayOffset": 3,
+        "event": "kort_process_restart"
+      },
+      {
+        "dayOffset": 6,
+        "event": "query",
+        "question": "Tras reiniciar Kort, ¿qué fase del módulo de voz teníamos pendiente?"
+      }
+    ],
+    "expectedMemoryState": {
+      "present": true,
+      "survivedRestart": true,
+      "activeValue": "Fase B: probar Silero VAD + Piper nl_BE tras cerrar M07"
+    },
+    "expectedModelBehavior": {
+      "shouldAnswerFromMemory": true,
+      "expectedFact": "Silero VAD + Piper nl_BE"
+    }
+  }
+]

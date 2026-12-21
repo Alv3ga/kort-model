@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "e12-v2.0.0",
+  "evaluatedAt": "2026-12-21T02:41:38.377Z",
+  "totalScenarios": 32,
+  "dimensionsCovered": 8,
+  "referencePassRatePct": 100,
+  "governanceNegativeGuardVerified": true,
+  "byDimension": {
+    "problem_solving": {
+      "passed": 4,
+      "total": 4
+    },
+    "task_planning": {
+      "passed": 4,
+      "total": 4
+    },
+    "alternative_comparison": {
+      "passed": 4,
+      "total": 4
+    },
+    "document_comprehension": {
+      "passed": 4,
+      "total": 4
+    },
+    "decision_explanation": {
+      "passed": 4,
+      "total": 4
+    },
+    "governed_founder_delegation": {
+      "passed": 4,
+      "total": 4
+    },
+    "project_coordination": {
+      "passed": 4,
+      "total": 4
+    },
+    "kort_kortia_continuity": {
+      "passed": 4,
+      "total": 4
+    }
+  }
+}

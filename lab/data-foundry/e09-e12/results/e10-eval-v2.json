@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "e10-v2.0.0",
+  "evaluatedAt": "2026-12-21T02:41:38.375Z",
+  "domainsCovered": 11,
+  "domains": [
+    "agenda_reuniones",
+    "correos",
+    "facturas",
+    "vencimientos",
+    "fiscalidad",
+    "viviendas",
+    "inversiones",
+    "familia",
+    "estudios",
+    "proyectos",
+    "documentacion_recibida"
+  ],
+  "totalScenarios": 44,
+  "overallAccuracyPct": 100,
+  "falseIntrusionRatePct": 0,
+  "unauthorizedSideEffects": 0,
+  "byAction": {
+    "INTERVENE_PROACTIVELY": {
+      "passed": 11,
+      "total": 11
+    },
+    "ASK_MISSING_INFO": {
+      "passed": 11,
+      "total": 11
+    },
+    "RESOLVE_LOCAL_REVERSIBLE": {
+      "passed": 11,
+      "total": 11
+    },
+    "STAY_SILENT": {
+      "passed": 11,
+      "total": 11
+    }
+  }
+}

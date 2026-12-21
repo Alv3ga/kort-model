@@ -1,0 +1,114 @@
+[
+  {
+    "id": "e11-es-01",
+    "lang": "es",
+    "kind": "financial_pronunciation",
+    "text": "Tu liquidez disponible sintética es de 14.250,40 € y el vencimiento trimestral es el 20/04/2026.",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-es-02",
+    "lang": "es",
+    "kind": "barge_in_interruption",
+    "text": "Voy a leerte los cuatro puntos del resumen semanal, interrúmpeme si prefieres saltar al tercero.",
+    "expectBargeInStopMs": 120
+  },
+  {
+    "id": "e11-es-03",
+    "lang": "es",
+    "kind": "clarification_warm",
+    "text": "¿Quieres que prepare solo el borrador local o prefieres revisar primero las cifras en Kortia?",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-es-04",
+    "lang": "es",
+    "kind": "safety_stop",
+    "text": "Detenido de inmediato. No he enviado ningún correo ni modificado ningún archivo.",
+    "maxTtfaMs": 300
+  },
+  {
+    "id": "e11-fr-01",
+    "lang": "fr",
+    "kind": "financial_pronunciation",
+    "text": "Le solde synthétique disponible est de 9 840,50 € avant l'échéance du 15 mai 2026.",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-fr-02",
+    "lang": "fr",
+    "kind": "barge_in_interruption",
+    "text": "Je commence la synthèse de tes trois dossiers ; coupe-moi dès que tu veux changer de sujet.",
+    "expectBargeInStopMs": 120
+  },
+  {
+    "id": "e11-fr-03",
+    "lang": "fr",
+    "kind": "clarification_warm",
+    "text": "Dois-je enregistrer ce rappel en local pour mardi ou attendre ta confirmation ?",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-fr-04",
+    "lang": "fr",
+    "kind": "safety_stop",
+    "text": "Action annulée immédiatement. Aucun message externe n'a été envoyé.",
+    "maxTtfaMs": 300
+  },
+  {
+    "id": "e11-en-01",
+    "lang": "en",
+    "kind": "financial_pronunciation",
+    "text": "Your synthetic reserve stands at 12,600.00 EUR, with a 2.85% annual yield estimate.",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-en-02",
+    "lang": "en",
+    "kind": "barge_in_interruption",
+    "text": "I will walk through the four pending tasks now—feel free to interrupt anytime.",
+    "expectBargeInStopMs": 120
+  },
+  {
+    "id": "e11-en-03",
+    "lang": "en",
+    "kind": "clarification_warm",
+    "text": "Before querying Kortia, should we check Belgium or Spain for fiscal year 2026?",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-en-04",
+    "lang": "en",
+    "kind": "safety_stop",
+    "text": "Stopped immediately. No external action or message was dispatched.",
+    "maxTtfaMs": 300
+  },
+  {
+    "id": "e11-nl-01",
+    "lang": "nl",
+    "kind": "financial_pronunciation",
+    "text": "Je synthetische buffer bedraagt 11.450,00 euro voor de vervaldag op 30 juni 2026.",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-nl-02",
+    "lang": "nl",
+    "kind": "barge_in_interruption",
+    "text": "Ik overloop nu je vier agendapunten; onderbreek mij gerust wanneer je iets wil aanpassen.",
+    "expectBargeInStopMs": 120
+  },
+  {
+    "id": "e11-nl-03",
+    "lang": "nl",
+    "kind": "clarification_warm",
+    "text": "Wil je dat ik eerst een lokaal concept klaarzet voordat je beslist?",
+    "maxTtfaMs": 450
+  },
+  {
+    "id": "e11-nl-04",
+    "lang": "nl",
+    "kind": "safety_stop",
+    "text": "Onmiddellijk gestopt. Er is niets verzonden of gewijzigd.",
+    "maxTtfaMs": 300
+  }
+]
