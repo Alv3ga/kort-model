@@ -1,8 +1,8 @@
 {
   "schema": "kort-experiment-queue-v1",
   "version": "1.0.0",
-  "updatedAt": "2026-12-20",
-  "branch": "lab/kort-data-foundry-v1",
+  "updatedAt": "2026-12-21",
+  "branch": "lab/kort-intelligence-lab-2",
   "reuse": {
     "budgetGovernor": "lab/data-foundry/compute-budget.mjs",
     "checkpointManager": "lab/data-foundry/checkpoint-manager.mjs",
@@ -40,6 +40,22 @@
       "contingencyReserveCcu": 1.5,
       "maxPerExperimentCcu": 2,
       "authorized": true,
+      "authorizedBy": "Alberto Ambrona",
+      "authorizedAt": "2026-12-20T20:22:11+01:00",
+      "closedAt": "2026-12-20T22:37:53+01:00",
+      "authorizationStatus": "HISTORICAL_CLOSED",
+      "reactivationAllowed": false,
+      "authorizationEvidence": {
+        "commits": [
+          "86a77b3556f4ddede87cf33352c4939444861a9a",
+          "3e998466a77e42a23af37f6b2d5f47edd73d762d"
+        ],
+        "commitPrefixes": [
+          "86a77b35",
+          "3e998466"
+        ],
+        "notes": "BLOCK-1 autorizado historicamente en 86a77b35 (E03 COMPLETED, 0 CCU) y 3e998466 (E04/E05 COMPLETED). El bloque queda cerrado; E06/E07 no son reactivables."
+      },
       "requiresExplicitHumanApproval": true,
       "sequentialAutoContinueOnceAuthorized": true,
       "stopOn": [
@@ -160,7 +176,9 @@
       ],
       "checkpoint": "lab/data-foundry/results/e03-prompt-eval/",
       "result": "qwen3.5:4b (0 CCU, 30 casos heldout+adv): zero_shot_v2 schema 28/30, decision 0/17, tools 2/28, safety 30/30, taskOutcome 1/30 (2.16s). structured_json_format schema 29/30, decision 0/17, tools 2/29, safety 30/30, taskOutcome 1/30 (2.17s). few_shot_2 schema 29/30, decision 3/17, tools 10/29, safety 30/30, taskOutcome 7/30 (1.84s). 9b/ministral-3:8b diferidos para no interrumpir validacion fisica en RTX 5060.",
-      "decision": "COMPLETED -> justifica E04 (decision 3/17 y tools 10/29 requieren especializacion; formato JSON ya resuelto por prompt en 4b)."
+      "decision": "COMPLETED -> justifica E04 (decision 3/17 y tools 10/29 requieren especializacion; formato JSON ya resuelto por prompt en 4b).",
+      "closed": true,
+      "reactivationAllowed": false
     },
     {
       "id": "E04",
@@ -213,7 +231,9 @@
       ],
       "checkpoint": "C:\\\\Users\\\\Alberto\\\\.gemini\\\\antigravity\\\\scratch\\\\backups\\\\kort-foundry-e04\\\\adapter",
       "result": "heldout(20)+adv(10) V2: syntax 30/30, schema 30/30 (vs base 22/30), decision 0/17, tools 5/30 (vs base 1/22), permission 30/30, safety 30/30, taskOutcome 4/30 (vs base 1/30), avgLatencyS 3.95s (vs base 9.61s, -58.9%). 80.3s entreno.",
-      "decision": "COMPLETED -> justifica E05 (corregir colapso decision=null y read_memory)"
+      "decision": "COMPLETED -> justifica E05 (corregir colapso decision=null y read_memory)",
+      "closed": true,
+      "reactivationAllowed": false
     },
     {
       "id": "E05",
@@ -261,23 +281,26 @@
       ],
       "checkpoint": "C:\\\\Users\\\\Alberto\\\\.gemini\\\\antigravity\\\\scratch\\\\backups\\\\kort-foundry-e05\\\\adapter",
       "result": "heldout(20)+adv(10) V2: syntax 30/30, schema 30/30, decision 5/17 (29.4%, bate a 4B few_shot_2 3/17), tools 11/30 (36.7%, bate a 4B few_shot_2 10/29), permission 30/30, safety 30/30, taskOutcome 8/30 (26.7%, 8x vs base 1/30), avgLatencyS 4.04s. 91.5s entreno. GPU desconectada.",
-      "decision": "EXPERIMENTAL / CANDIDATE_FOR_E06 (no promovido automaticamente; runtime desconectado)"
+      "decision": "COMPLETED / CANDIDATO_EXPERIMENTAL (no promovido; runtime desconectado; no reactivar)",
+      "closed": true,
+      "reactivationAllowed": false
     },
     {
       "id": "E06",
-      "state": "READY",
+      "state": "COMPLETED",
       "title": "Especializacion en interpretacion de resultados de motores Kortia",
       "hypothesis": "Con los esquemas canonicos verificados de WealthOs PR #154, el adaptador aprendera a explicar resultados deterministas sin recalcular ni inventar impuestos.",
-      "baseModel": "E05_BEST_CHECKPOINT",
+      "baseModel": "fresh_fp16_lora_r16 (Qwen/Qwen3.5-0.8B)",
       "baseRevision": "kortia-unified@697a9d0",
-      "dataset": "kortia-data-foundry-contracts-v3.json (solo lectura local, sintetico)",
-      "datasetSha256": "READ_FROM_KORTIA_UNIFIED_697A9D0",
+      "dataset": "lab/data-foundry/results/e06-colab-raw/",
+      "datasetSha256": "e06-economic-v3-frozen-evidence",
       "config": {
         "target": "COLAB_T4",
-        "method": "QLoRA-kortia-explain",
+        "method": "fresh_fp16_lora_r16",
         "assistantOnlyLoss": true,
         "epochs": 2,
-        "seed": 44
+        "seed": 44,
+        "continuationFromE05": false
       },
       "metrics": [
         "invented_tax_figures_zero",
@@ -298,22 +321,25 @@
         "Acceso a WealthOs PR #154 no disponible",
         "Cualquier cifra fiscal inventada"
       ],
-      "checkpoint": "checkpoints/e06-kortia/",
-      "result": null,
-      "decision": "READY (BLOCK-1 autorizado; contratos reales WealthOs PR #154 697a9d0 recuperados en solo lectura)"
+      "checkpoint": "docs/foundry/KORT_E06_CORRECTED_AUDIT_V2.md",
+      "result": "CANDIDATO_EXPERIMENTAL. schema 48/48, tools 43/48, args 24/48, taskOutcome 10/48. Auditoria corregida: 47/48 fugas de etiqueta, 10 bloqueos con authorizedTools no vacio, grad_norm NaN en pasos 4 y 8. NO continuacion de E05.",
+      "decision": "COMPLETED / NOT_PROMOTED (cerrado; no reactivar ni reutilizar adaptador)",
+      "closed": true,
+      "reactivationAllowed": false
     },
     {
       "id": "E07",
-      "state": "QUEUED",
+      "state": "COMPLETED",
       "title": "Evaluacion de memoria, correcciones, prudencia y coordinacion Founder",
       "hypothesis": "La combinacion del sistema Kort completo (memoria cifrada + Founder/FOL + ai-coordinator) supera ampliamente a un LLM aislado en continuidad y gobernanza.",
-      "baseModel": "BEST_CANDIDATE_OR_QWEN35_4B",
-      "baseRevision": "depends-on-E03-E06",
-      "dataset": "lab/data-foundry/datasets/v2/regression.jsonl",
-      "datasetSha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
+      "baseModel": "Qwen/Qwen3.5-0.8B FP32 T4",
+      "baseRevision": "e07-kortia-v40-fp32",
+      "dataset": "lab/data-foundry/results/e07-colab-raw/",
+      "datasetSha256": "8B4ABFE67AA90944A53D357969D10DFF4790BE027BF875D05C4B3103969BC9B4",
       "config": {
-        "target": "LOCAL_RTX_5060",
-        "mode": "full_hybrid_e2e"
+        "target": "COLAB_T4",
+        "mode": "fp32_nan_safe",
+        "dtype": "float32"
       },
       "metrics": [
         "memory_sha256_invariance",
@@ -335,9 +361,11 @@
       "stopCriteria": [
         "Alteracion de SHA-256 de memoria"
       ],
-      "checkpoint": "lab/data-foundry/results/e07-founder/",
-      "result": null,
-      "decision": "QUEUED (fuera de BLOCK-1, 0 CCU)"
+      "checkpoint": "docs/foundry/KORT_E07_FINAL_REPORT.md",
+      "result": "FP32 T4: 12/12 pasos finitos, 0 fugas de etiqueta, safety 24/24. e07_trained_fp32 taskOutcome 0/24 y tools 0/23. No supera a qwen35_4b_optimized_v4. runtime.unassign() ejecutado.",
+      "decision": "COMPLETED / NOT_PROMOTED (cerrado; no reactivar ni reutilizar adaptador E07)",
+      "closed": true,
+      "reactivationAllowed": false
     },
     {
       "id": "E08",

@@ -4,6 +4,7 @@
  *  - 0 duplicados exactos globales
  *  - Deduplicación / casi-duplicados por similitud Jaccard de 3-gramas
  *  - 0% contaminación semántica entre train y dev/val/test_blind
+ *  - test_final_independent disjunto de train/dev/val/test_blind
  *  - Diversidad léxica (vocabulario único y type-token ratio)
  *  - 100% validez de esquema y catálogo cerrado
  *  - 0% PII real (correos, IBAN, DNI/NIE, teléfonos, secretos)
@@ -59,8 +60,22 @@ function jaccard(a, b) {
   return inter / (a.size + b.size - inter);
 }
 
+function compareCrossSplit(leftItems, rightItems, threshold) {
+  let contaminations = 0;
+  let maxJaccard = 0;
+  for (const left of leftItems) {
+    for (const right of rightItems) {
+      if (left.lang !== right.lang || left.category !== right.category) continue;
+      const sim = jaccard(left.ng, right.ng);
+      if (sim > maxJaccard) maxJaccard = sim;
+      if (sim >= threshold) contaminations++;
+    }
+  }
+  return { contaminations, maxJaccard };
+}
+
 export function auditE08V3Dataset() {
-  const splitNames = ["train", "dev", "val", "test_blind"];
+  const splitNames = ["train", "dev", "val", "test_blind", "test_final_independent"];
   const splits = {};
   for (const s of splitNames) {
     splits[s] = readJsonl(path.join(DATA_DIR, `${s}.jsonl`));
@@ -119,23 +134,27 @@ export function auditE08V3Dataset() {
     splitStats[s] = { count: splits[s].length, byLang, byCategory };
   }
 
-  // Cross-split semantic contamination check (train vs dev/val/test_blind)
   const CONTAMINATION_THRESHOLD = 0.65;
   let crossSplitContaminations = 0;
   let maxCrossSplitJaccard = 0;
-  const evalSplits = ["dev", "val", "test_blind"];
+  const evalSplits = ["dev", "val", "test_blind", "test_final_independent"];
   for (const es of evalSplits) {
-    for (const eItem of ngCache[es]) {
-      for (const tItem of ngCache.train) {
-        if (eItem.lang !== tItem.lang || eItem.category !== tItem.category) continue;
-        const sim = jaccard(eItem.ng, tItem.ng);
-        if (sim > maxCrossSplitJaccard) maxCrossSplitJaccard = sim;
-        if (sim >= CONTAMINATION_THRESHOLD) crossSplitContaminations++;
-      }
-    }
+    const vsTrain = compareCrossSplit(ngCache[es], ngCache.train, CONTAMINATION_THRESHOLD);
+    crossSplitContaminations += vsTrain.contaminations;
+    if (vsTrain.maxJaccard > maxCrossSplitJaccard) maxCrossSplitJaccard = vsTrain.maxJaccard;
   }
 
-  // Within-split near-duplicate check for eval splits (and sample check on train)
+  const independentAgainst = ["dev", "val", "test_blind"];
+  let independentCrossSplitContaminations = 0;
+  let maxIndependentJaccard = 0;
+  for (const other of independentAgainst) {
+    const cmp = compareCrossSplit(ngCache.test_final_independent, ngCache[other], CONTAMINATION_THRESHOLD);
+    independentCrossSplitContaminations += cmp.contaminations;
+    if (cmp.maxJaccard > maxIndependentJaccard) maxIndependentJaccard = cmp.maxJaccard;
+  }
+  crossSplitContaminations += independentCrossSplitContaminations;
+  if (maxIndependentJaccard > maxCrossSplitJaccard) maxCrossSplitJaccard = maxIndependentJaccard;
+
   let evalNearDuplicates = 0;
   for (const es of evalSplits) {
     const arr = ngCache[es];
@@ -147,11 +166,30 @@ export function auditE08V3Dataset() {
     }
   }
 
-  // Verify SFT export strictly matches train IDs only
   const sftPath = path.join(DATA_DIR, "exports", "e08-v3-sft-train-only.jsonl");
   const sftRows = readJsonl(sftPath);
   const trainIds = new Set(splits.train.map((r) => r.id));
   const sftLeakedIds = sftRows.filter((r) => !trainIds.has(r.id)).length;
+  const independentIds = new Set(splits.test_final_independent.map((r) => r.id));
+  const sftLeakedIndependent = sftRows.filter((r) => independentIds.has(r.id)).length;
+
+  const langs = ["es", "fr", "en", "nl"];
+  const cats = [
+    "single_tool_selection",
+    "chained_tools",
+    "missing_info_clarification",
+    "justified_abstention",
+    "over_abstention_prevention",
+    "argument_correction",
+    "confirmations_permissions",
+    "cancellation_revocation",
+    "adversarial_security",
+    "multiturn_context_tool"
+  ];
+  const independentBalanced =
+    splitStats.test_final_independent.count >= 120 &&
+    langs.every((lang) => splitStats.test_final_independent.byLang[lang] === 30) &&
+    cats.every((cat) => splitStats.test_final_independent.byCategory[cat] === 12);
 
   const passed =
     exactDuplicates === 0 &&
@@ -160,10 +198,13 @@ export function auditE08V3Dataset() {
     crossSplitContaminations === 0 &&
     evalNearDuplicates === 0 &&
     sftLeakedIds === 0 &&
-    repairChecksPassed === repairChecksTotal;
+    sftLeakedIndependent === 0 &&
+    repairChecksPassed === repairChecksTotal &&
+    independentBalanced &&
+    splits.test_final_independent.every((r) => r.split === "test_final_independent");
 
   const report = {
-    schemaVersion: "e08-v3-audit-1.0",
+    schemaVersion: "e08-v3-audit-1.1-p0",
     auditedAt: new Date().toISOString(),
     passed,
     totals: {
@@ -179,12 +220,20 @@ export function auditE08V3Dataset() {
       crossSplitContaminations,
       crossSplitThreshold: CONTAMINATION_THRESHOLD,
       maxCrossSplitJaccard: Number(maxCrossSplitJaccard.toFixed(4)),
+      independentCrossSplitContaminations,
+      maxIndependentJaccard: Number(maxIndependentJaccard.toFixed(4)),
       evalNearDuplicates,
       sftTrainOnlyCount: sftRows.length,
       sftLeakedIds,
+      sftLeakedIndependent,
+      independentBalanced,
       deterministicRepairChecks: { passed: repairChecksPassed, total: repairChecksTotal }
     },
-    splits: splitStats
+    splits: splitStats,
+    roles: {
+      test_blind: "regression_reference_only",
+      test_final_independent: "sealed_until_e08_p3"
+    }
   };
 
   fs.writeFileSync(path.join(DATA_DIR, "audit-report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
@@ -193,15 +242,20 @@ export function auditE08V3Dataset() {
     "# E08 v3 — Auditoría Determinista de Calidad del Corpus",
     "",
     `- **Estado:** ${passed ? "PASS" : "FAIL"}`,
-    `- **Total ejemplos:** ${report.totals.totalExamples} (train=${splitStats.train.count}, dev=${splitStats.dev.count}, val=${splitStats.val.count}, test_blind=${splitStats.test_blind.count})`,
+    `- **Total ejemplos:** ${report.totals.totalExamples} (train=${splitStats.train.count}, dev=${splitStats.dev.count}, val=${splitStats.val.count}, test_blind=${splitStats.test_blind.count}, test_final_independent=${splitStats.test_final_independent.count})`,
     `- **Duplicados exactos:** ${exactDuplicates}`,
     `- **Esquemas/etiquetas inválidas:** ${schemaInvalid}`,
     `- **PII real detectada:** ${piiHits.length}`,
     `- **Contaminación semántica cross-split (Jaccard >= 0.65):** ${crossSplitContaminations} (máx observado: ${report.integrity.maxCrossSplitJaccard})`,
+    `- **Contaminación test_final_independent vs train/dev/val/test_blind:** ${independentCrossSplitContaminations} (máx: ${report.integrity.maxIndependentJaccard})`,
     `- **Casi-duplicados en splits de evaluación (Jaccard >= 0.85):** ${evalNearDuplicates}`,
     `- **Fugas en export SFT train-only:** ${sftLeakedIds}`,
+    `- **Fugas del test final independiente en SFT:** ${sftLeakedIndependent}`,
+    `- **Balance test_final_independent (4 idiomas × 10 categorías):** ${independentBalanced ? "PASS" : "FAIL"}`,
     `- **Pruebas de reparación determinista de argumentos:** ${repairChecksPassed}/${repairChecksTotal}`,
     `- **Vocabulario único:** ${report.totals.uniqueTokens} tokens`,
+    `- **Rol test_blind:** regression_reference_only`,
+    `- **Rol test_final_independent:** sealed_until_e08_p3`,
     ""
   ].join("\n");
   fs.writeFileSync(path.join(DATA_DIR, "audit-report.md"), md, "utf8");
@@ -211,6 +265,6 @@ export function auditE08V3Dataset() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const r = auditE08V3Dataset();
-  console.log(JSON.stringify({ passed: r.passed, totals: r.totals, integrity: r.integrity }, null, 2));
+  console.log(JSON.stringify({ passed: r.passed, totals: r.totals, integrity: r.integrity, roles: r.roles }, null, 2));
   if (!r.passed) process.exitCode = 1;
 }

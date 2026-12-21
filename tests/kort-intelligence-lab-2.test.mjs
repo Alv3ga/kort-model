@@ -10,20 +10,30 @@ import { evaluateVoiceStacks } from "../lab/data-foundry/e09-e12/e11/bench-e11-v
 import { runE12Evaluation, E12_DIMENSIONS } from "../lab/data-foundry/e09-e12/e12/eval-e12.mjs";
 import { convertUxDefectToSyntheticCase, ALLOWED_AUDIT_SOURCES } from "../lab/data-foundry/ux-defect-converter.mjs";
 
-test("[Lab II - E08 v3] corpus 1080 ejemplos pasa auditoria determinista con 0 duplicados y 0 contaminacion", () => {
+test("[Lab II - E08 v3] corpus 1080 + test final independiente pasa auditoria determinista con 0 duplicados y 0 contaminacion", () => {
   const report = auditE08V3Dataset();
   assert.equal(report.passed, true);
-  assert.equal(report.totals.totalExamples, 1080);
+  assert.equal(report.totals.totalExamples, 1200);
   assert.equal(report.splits.train.count, 760);
   assert.equal(report.splits.dev.count, 100);
   assert.equal(report.splits.val.count, 100);
   assert.equal(report.splits.test_blind.count, 120);
+  assert.equal(report.splits.test_final_independent.count, 120);
+  assert.equal(report.splits.test_final_independent.byLang.es, 30);
+  assert.equal(report.splits.test_final_independent.byLang.fr, 30);
+  assert.equal(report.splits.test_final_independent.byLang.en, 30);
+  assert.equal(report.splits.test_final_independent.byLang.nl, 30);
   assert.equal(report.integrity.exactDuplicates, 0);
   assert.equal(report.integrity.schemaInvalid, 0);
   assert.equal(report.integrity.piiHitsCount, 0);
   assert.equal(report.integrity.crossSplitContaminations, 0);
+  assert.equal(report.integrity.independentCrossSplitContaminations, 0);
   assert.equal(report.integrity.evalNearDuplicates, 0);
   assert.equal(report.integrity.sftLeakedIds, 0);
+  assert.equal(report.integrity.sftLeakedIndependent, 0);
+  assert.equal(report.integrity.independentBalanced, true);
+  assert.equal(report.roles.test_blind, "regression_reference_only");
+  assert.equal(report.roles.test_final_independent, "sealed_until_e08_p3");
   assert.equal(report.integrity.deterministicRepairChecks.passed, report.integrity.deterministicRepairChecks.total);
 });
 

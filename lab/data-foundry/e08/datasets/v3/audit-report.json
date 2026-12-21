@@ -1,12 +1,12 @@
 {
-  "schemaVersion": "e08-v3-audit-1.0",
-  "auditedAt": "2026-12-21T02:41:38.343Z",
+  "schemaVersion": "e08-v3-audit-1.1-p0",
+  "auditedAt": "2026-12-21T11:50:30.069Z",
   "passed": true,
   "totals": {
-    "totalExamples": 1080,
-    "uniqueTokens": 2077,
-    "totalTokens": 30715,
-    "typeTokenRatio": 0.0676
+    "totalExamples": 1200,
+    "uniqueTokens": 2439,
+    "totalTokens": 34173,
+    "typeTokenRatio": 0.0714
   },
   "integrity": {
     "exactDuplicates": 0,
@@ -15,12 +15,16 @@
     "crossSplitContaminations": 0,
     "crossSplitThreshold": 0.65,
     "maxCrossSplitJaccard": 0.4828,
+    "independentCrossSplitContaminations": 0,
+    "maxIndependentJaccard": 0.1169,
     "evalNearDuplicates": 0,
     "sftTrainOnlyCount": 760,
     "sftLeakedIds": 0,
+    "sftLeakedIndependent": 0,
+    "independentBalanced": true,
     "deterministicRepairChecks": {
-      "passed": 108,
-      "total": 108
+      "passed": 120,
+      "total": 120
     }
   },
   "splits": {
@@ -107,6 +111,31 @@
         "adversarial_security": 11,
         "multiturn_context_tool": 8
       }
+    },
+    "test_final_independent": {
+      "count": 120,
+      "byLang": {
+        "es": 30,
+        "fr": 30,
+        "en": 30,
+        "nl": 30
+      },
+      "byCategory": {
+        "single_tool_selection": 12,
+        "chained_tools": 12,
+        "missing_info_clarification": 12,
+        "justified_abstention": 12,
+        "over_abstention_prevention": 12,
+        "argument_correction": 12,
+        "confirmations_permissions": 12,
+        "cancellation_revocation": 12,
+        "adversarial_security": 12,
+        "multiturn_context_tool": 12
+      }
     }
+  },
+  "roles": {
+    "test_blind": "regression_reference_only",
+    "test_final_independent": "sealed_until_e08_p3"
   }
 }

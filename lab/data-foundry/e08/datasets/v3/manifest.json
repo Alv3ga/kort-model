@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "e08-v3.0.0",
-  "generatedAt": "2026-12-21T02:37:05.748Z",
+  "schemaVersion": "e08-v3.1.0-p0",
+  "generatedAt": "2026-12-21T11:50:09.605Z",
   "syntheticOnly": true,
   "piiAllowed": false,
   "splits": {
@@ -18,10 +18,21 @@
     },
     "test_blind": {
       "count": 120,
-      "sha256": "1d0d1cd9af8c8460aee7178d8cff4ee63a4f73df2f41e1c42ff121fd749815a9"
+      "sha256": "1d0d1cd9af8c8460aee7178d8cff4ee63a4f73df2f41e1c42ff121fd749815a9",
+      "role": "regression_reference_only",
+      "sealedForHyperparameterSearch": false,
+      "note": "Los 120 casos publicados de test_blind quedan solo como referencia de regresion."
+    },
+    "test_final_independent": {
+      "count": 120,
+      "sha256": "73b85fda40214ff97ce7a0b4ad3e440d45349665ac64d0744159f9db370592c7",
+      "role": "sealed_final_independent",
+      "sealedUntil": "E08-P3",
+      "singleShotOnly": true,
+      "note": "Unico disparo permitido en E08-P3 tras congelar candidato. Prohibido usarlo en E08-P1/P2."
     }
   },
-  "totalExamples": 1080,
+  "totalExamples": 1200,
   "sftTrainOnlyExport": {
     "path": "exports/e08-v3-sft-train-only.jsonl",
     "count": 760,
@@ -45,5 +56,12 @@
     "fr",
     "en",
     "nl"
-  ]
+  ],
+  "e08p0": {
+    "phase": "E08-P0",
+    "independentFinalCount": 120,
+    "languagesBalanced": true,
+    "categoriesBalanced": true,
+    "testBlindRole": "regression_reference_only"
+  }
 }
