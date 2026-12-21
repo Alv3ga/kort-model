@@ -1,0 +1,60 @@
+export {
+  EVALUATOR_FORBIDDEN_KEYS,
+  ISOLATION_ROLE,
+  IsolationBreachError,
+  SEALED_EVALUATOR_PATH_MARKERS,
+  assertNoEvaluatorLeak,
+  createIndependentEvaluatorVault,
+  createRuntimeIsolationBoundary,
+  isSealedEvaluatorPath,
+  issueRuntimePacket,
+  runIsolatedKortRuntime,
+  runtimeAttemptReadExpected,
+  stripEvaluatorFields
+} from "./evaluator-isolation.mjs";
+
+export {
+  GAP_SEVERITY,
+  LL_TAXONOMY_ALIASES_V1,
+  LL_TAXONOMY_VERSION,
+  REQUIRED_ARCHETYPES,
+  REQUIRED_CHAOS_MODES,
+  REQUIRED_DOCUMENT_KINDS,
+  REQUIRED_LANGUAGES,
+  REQUIRED_LIFE_EVENTS,
+  coverageSnapshotFromPlan,
+  detectCoverageGaps,
+  getCanonicalTaxonomyGlossary,
+  normalizeArchetypeLabels,
+  normalizeChaosModeLabels,
+  normalizeDocumentLabels,
+  normalizeLanguageLabels,
+  normalizeLifeEventLabels,
+  normalizeTaxonomyLabel
+} from "./coverage-gap-detector.mjs";
+
+export {
+  LIFE_LAB_CCU_POLICY,
+  PILOT_HORIZON_DAYS,
+  PILOT_HOUSEHOLD_COUNT,
+  assertPilotBudgetCompliance,
+  buildSyntheticPilotHouseholds,
+  computeLifeLabCcuCaps,
+  householdsFromPopulationManifest,
+  planLifeLabPilot
+} from "./experiment-planner.mjs";
+
+export {
+  LL05_BLOCKING_METRIC_KEYS,
+  LL05_PRODUCER,
+  LL05_SCHEMA_VERSION,
+  LL05_SYNTHETIC_MARKER,
+  canonicalDumps,
+  serializeLl05ExchangeEnvelope,
+  sha256Hex,
+  toLl05ExchangeEnvelope
+} from "./ll05-exchange-envelope.mjs";
+
+export { buildNaturalLanguageReport, summarizeHypotheses } from "./hypothesis-reporter.mjs";
+
+export { KORT_MASTER_ROLE, createKortMaster } from "./kort-master.mjs";
