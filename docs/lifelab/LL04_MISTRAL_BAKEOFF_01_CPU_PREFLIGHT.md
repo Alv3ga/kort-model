@@ -25,10 +25,16 @@ Encargo autorizado de preflight. **No mergear a `main`. No promover motores. No 
 
 WealthOs/Kortia sigue siendo el oráculo determinista externo de finanzas/fiscalidad. Este preflight no copia motores WealthOs ni abre `Alv3ga/WealthOs`. En el árbol LL04 no hay referencia a Arena LL19.
 
+## Cuaderno Colab CPU
+
+`notebooks/LL04_MISTRAL_BAKEOFF_01_Colab_CPU.ipynb` corre en el runtime CPU gratuito de Colab (metadata `accelerator: CPU`, sin GPU). No entrena, no descarga pesos y deja la celda de Ollama desactivada.
+
+Abrir en Colab: https://colab.research.google.com/github/Alv3ga/kort-model/blob/feat/ll04-mistral-bakeoff-01-cpu-preflight/notebooks/LL04_MISTRAL_BAKEOFF_01_Colab_CPU.ipynb
+
 ## Comando reproducible
 
 ```bash
-node --test tests/dynamic-model-registry-ll04.test.mjs tests/ll04-mistral-bakeoff-cpu-preflight.test.mjs
+node --test tests/dynamic-model-registry-ll04.test.mjs tests/ll04-mistral-bakeoff-cpu-preflight.test.mjs tests/ll04-colab-notebook.test.mjs
 node scripts/ll04-mistral-bakeoff-cpu-preflight.mjs --write
 ```
 
