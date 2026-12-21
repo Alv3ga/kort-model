@@ -58,3 +58,37 @@ export {
 export { buildNaturalLanguageReport, summarizeHypotheses } from "./hypothesis-reporter.mjs";
 
 export { KORT_MASTER_ROLE, createKortMaster } from "./kort-master.mjs";
+
+export {
+  DAILY_BASELINE_ENGINE_ID,
+  DEFAULT_ENGINE_REGISTRY,
+  DETERMINISTIC_ENGINE_ID,
+  ENGINE_FAMILY,
+  ENGINE_LANGUAGES,
+  ENGINE_STATUS,
+  EXPERIMENTAL_QLORA_ENGINE_ID,
+  HARDWARE_PROFILES,
+  PROMOTION_THRESHOLDS,
+  EngineRegistryError,
+  assertCanPromoteEngine,
+  assertExperimentalRemainsGated,
+  getEngineSpec,
+  getHardwareProfile,
+  isFiscalNumericTask,
+  listEngines,
+  selectEngineForTask
+} from "./dynamic-engine-registry.mjs";
+
+export {
+  LL04_BENCHMARK_SCHEMA,
+  LL04_DEFAULT_SEED,
+  LL04_FIXTURE_RELATIVE_PATH,
+  LL04_PRODUCER,
+  MultiEngineBenchmarkError,
+  assertNoSealedSplitAccess,
+  assertSyntheticPayload,
+  isEosClean,
+  loadLifeLabTrajectoryFixture,
+  runMultiEngineBenchmark,
+  serializeMultiEngineBenchmark
+} from "./multi-engine-benchmark.mjs";
