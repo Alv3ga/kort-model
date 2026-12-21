@@ -6,7 +6,15 @@ import {
   PRIORITY_TIERS,
   WORKSTREAMS
 } from "../../lab/data-foundry/compute-budget.mjs";
-import { detectCoverageGaps, coverageSnapshotFromPlan } from "./coverage-gap-detector.mjs";
+import {
+  detectCoverageGaps,
+  coverageSnapshotFromPlan,
+  normalizeArchetypeLabels,
+  normalizeChaosModeLabels,
+  normalizeDocumentLabels,
+  normalizeLanguageLabels,
+  normalizeLifeEventLabels
+} from "./coverage-gap-detector.mjs";
 
 /**
  * Planificador de experimentos Life Lab.
@@ -89,6 +97,96 @@ export function buildSyntheticPilotHouseholds() {
       pii: false
     })
   );
+}
+
+function failClosedPopulation(message) {
+  throw new Error(`${message} (fail-closed)`);
+}
+
+function householdIdOf(household, index) {
+  const id = household?.household_id ?? household?.id ?? null;
+  if (id == null || String(id).trim() === "") {
+    failClosedPopulation(`Hogar de población LL01 sin identificador en índice ${index}`);
+  }
+  return String(id).trim();
+}
+
+function languageOfHousehold(household) {
+  return (
+    household?.language ??
+    household?.identities?.[0]?.preferences?.language ??
+    household?.preferences?.language ??
+    null
+  );
+}
+
+function jurisdictionOfHousehold(household) {
+  if (typeof household?.jurisdiction === "string") return household.jurisdiction;
+  return household?.jurisdiction?.country ?? household?.country ?? null;
+}
+
+function assertSyntheticHousehold(household, id) {
+  const marker = household?.marker ?? household?.syntheticMarker ?? household?.synthetic_marker ?? null;
+  const synthetic = household?.synthetic === true || household?.isSyntheticFixture === true;
+  if (marker !== "SYNTHETIC_LIFE_LAB" && synthetic !== true) {
+    failClosedPopulation(`Hogar ${id} no declara marca SYNTHETIC_LIFE_LAB`);
+  }
+  if (household?.pii === true) {
+    failClosedPopulation(`Hogar ${id} declara PII`);
+  }
+}
+
+/**
+ * Normaliza un manifiesto LL01 (`households[]` con IDs `LL-HH-0000..0019`)
+ * al formato interno del planificador. Los blueprints locales solo aplican
+ * cuando no se inyecta población.
+ */
+export function householdsFromPopulationManifest(population) {
+  const rawHouseholds = Array.isArray(population)
+    ? population
+    : Array.isArray(population?.households)
+      ? population.households
+      : null;
+  if (!rawHouseholds || rawHouseholds.length === 0) {
+    failClosedPopulation("El manifiesto de población LL01 requiere households[] no vacío");
+  }
+
+  const marker =
+    population?.syntheticMarker ?? population?.synthetic_marker ?? population?.marker ?? null;
+  if (!Array.isArray(population) && marker && marker !== "SYNTHETIC_LIFE_LAB") {
+    failClosedPopulation("El manifiesto de población debe llevar SYNTHETIC_LIFE_LAB");
+  }
+
+  return rawHouseholds.map((household, index) => {
+    if (!household || typeof household !== "object") {
+      failClosedPopulation(`Hogar de población inválido en índice ${index}`);
+    }
+    const id = householdIdOf(household, index);
+    assertSyntheticHousehold(household, id);
+    const nativeArchetypes = [
+      ...(Array.isArray(household.archetypes) ? household.archetypes : []),
+      household.archetype
+    ].filter(Boolean);
+    const archetypes = normalizeArchetypeLabels(nativeArchetypes);
+    const language = languageOfHousehold(household);
+    return Object.freeze({
+      id,
+      household_id: id,
+      archetype: archetypes[0] ?? household.archetype ?? null,
+      archetypes,
+      language: language ? normalizeLanguageLabels([language])[0] : null,
+      jurisdiction: jurisdictionOfHousehold(household),
+      label: household.label ?? `Hogar sintético ${id}`,
+      synthetic: true,
+      marker: "SYNTHETIC_LIFE_LAB",
+      pii: false
+    });
+  });
+}
+
+function resolvePilotHouseholds(population) {
+  if (population == null) return buildSyntheticPilotHouseholds();
+  return householdsFromPopulationManifest(population);
 }
 
 function selectComputeTarget({ taskType, requiresGpu, gpuJustification }) {
@@ -295,39 +393,55 @@ export async function planLifeLabPilot({
   inventory,
   ledger = null,
   verifiedInitialBalanceCcu = null,
-  coverageSnapshot = null
+  coverageSnapshot = null,
+  population = null,
+  lifeEvents: lifeEventsInput = null,
+  documents: documentsInput = null,
+  chaosModes: chaosModesInput = null
 } = {}) {
   if (!inventory || !Array.isArray(inventory.providers)) {
     throw new Error("planLifeLabPilot requiere inventory.providers (fail-closed)");
   }
 
-  const households = buildSyntheticPilotHouseholds();
+  const households = resolvePilotHouseholds(population);
   const experiments = buildPilotExperiments();
   const caps = computeLifeLabCcuCaps({ verifiedInitialBalanceCcu });
-  const languages = [...new Set(households.map((h) => h.language))];
-  const lifeEvents = [
-    "job_change",
-    "birth",
-    "marriage",
-    "divorce",
-    "inheritance",
-    "tax_residency_change"
-  ];
-  const documents = [
-    "payroll",
-    "invoice",
-    "bank_statement",
-    "tax_draft",
-    "insurance",
-    "broker_statement"
-  ];
-  const chaosModes = [
-    "duplicate_document",
-    "incomplete_document",
-    "amount_mismatch",
-    "connector_disconnect",
-    "permission_revocation"
-  ];
+  const languages = normalizeLanguageLabels([
+    ...new Set(households.map((h) => h.language).filter(Boolean))
+  ]);
+  const lifeEvents = normalizeLifeEventLabels(
+    lifeEventsInput ??
+      population?.lifeEvents ??
+      population?.events?.map((event) => event?.type ?? event) ?? [
+        "job_change",
+        "birth",
+        "marriage",
+        "divorce",
+        "inheritance",
+        "tax_residency_change"
+      ]
+  );
+  const documents = normalizeDocumentLabels(
+    documentsInput ??
+      population?.documents ?? [
+        "payroll",
+        "invoice",
+        "bank_statement",
+        "tax_draft",
+        "insurance",
+        "broker_statement"
+      ]
+  );
+  const chaosModes = normalizeChaosModeLabels(
+    chaosModesInput ??
+      population?.chaosModes ?? [
+        "duplicate_document",
+        "incomplete_document",
+        "amount_mismatch",
+        "connector_disconnect",
+        "permission_revocation"
+      ]
+  );
 
   const modelRoute = selectModelForTask({
     text: "Planifica la delegación longitudinal del piloto Life Lab 20 hogares 30 días",
@@ -350,7 +464,10 @@ export async function planLifeLabPilot({
     pii: false,
     households,
     householdCount: households.length,
-    days: PILOT_HORIZON_DAYS,
+    populationSource: population == null ? "ll03_fallback_blueprints" : "ll01_manifest",
+    populationId: population?.id ?? null,
+    seed: population?.seed ?? null,
+    days: population?.days ?? PILOT_HORIZON_DAYS,
     languages,
     lifeEvents,
     documents,

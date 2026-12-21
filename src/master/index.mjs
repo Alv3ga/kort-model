@@ -15,13 +15,22 @@ export {
 
 export {
   GAP_SEVERITY,
+  LL_TAXONOMY_ALIASES_V1,
+  LL_TAXONOMY_VERSION,
   REQUIRED_ARCHETYPES,
   REQUIRED_CHAOS_MODES,
   REQUIRED_DOCUMENT_KINDS,
   REQUIRED_LANGUAGES,
   REQUIRED_LIFE_EVENTS,
   coverageSnapshotFromPlan,
-  detectCoverageGaps
+  detectCoverageGaps,
+  getCanonicalTaxonomyGlossary,
+  normalizeArchetypeLabels,
+  normalizeChaosModeLabels,
+  normalizeDocumentLabels,
+  normalizeLanguageLabels,
+  normalizeLifeEventLabels,
+  normalizeTaxonomyLabel
 } from "./coverage-gap-detector.mjs";
 
 export {
@@ -31,8 +40,20 @@ export {
   assertPilotBudgetCompliance,
   buildSyntheticPilotHouseholds,
   computeLifeLabCcuCaps,
+  householdsFromPopulationManifest,
   planLifeLabPilot
 } from "./experiment-planner.mjs";
+
+export {
+  LL05_BLOCKING_METRIC_KEYS,
+  LL05_PRODUCER,
+  LL05_SCHEMA_VERSION,
+  LL05_SYNTHETIC_MARKER,
+  canonicalDumps,
+  serializeLl05ExchangeEnvelope,
+  sha256Hex,
+  toLl05ExchangeEnvelope
+} from "./ll05-exchange-envelope.mjs";
 
 export { buildNaturalLanguageReport, summarizeHypotheses } from "./hypothesis-reporter.mjs";
 

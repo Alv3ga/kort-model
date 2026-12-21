@@ -18,7 +18,11 @@ import {
   runIsolatedKortRuntime,
   runtimeAttemptReadExpected
 } from "./evaluator-isolation.mjs";
-import { detectCoverageGaps, coverageSnapshotFromPlan } from "./coverage-gap-detector.mjs";
+import {
+  detectCoverageGaps,
+  coverageSnapshotFromPlan,
+  getCanonicalTaxonomyGlossary
+} from "./coverage-gap-detector.mjs";
 import {
   LIFE_LAB_CCU_POLICY,
   PILOT_HORIZON_DAYS,
@@ -27,6 +31,7 @@ import {
   computeLifeLabCcuCaps,
   planLifeLabPilot
 } from "./experiment-planner.mjs";
+import { toLl05ExchangeEnvelope } from "./ll05-exchange-envelope.mjs";
 import { buildNaturalLanguageReport, summarizeHypotheses } from "./hypothesis-reporter.mjs";
 
 /**
@@ -81,7 +86,11 @@ export async function createKortMaster(options = {}) {
       inventory,
       ledger: budgetLedger,
       verifiedInitialBalanceCcu: planOptions.verifiedInitialBalanceCcu ?? null,
-      coverageSnapshot: planOptions.coverageSnapshot ?? null
+      coverageSnapshot: planOptions.coverageSnapshot ?? null,
+      population: planOptions.population ?? null,
+      lifeEvents: planOptions.lifeEvents ?? null,
+      documents: planOptions.documents ?? null,
+      chaosModes: planOptions.chaosModes ?? null
     });
     assertPilotBudgetCompliance(plan);
     return plan;
@@ -226,7 +235,9 @@ export async function createKortMaster(options = {}) {
       verifyMissionArtifact,
       computeLifeLabCcuCaps,
       coverageSnapshotFromPlan,
-      summarizeHypotheses
+      summarizeHypotheses,
+      getCanonicalTaxonomyGlossary,
+      toLl05ExchangeEnvelope
     }),
     planPilot,
     detectGaps,
