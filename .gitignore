@@ -9,6 +9,7 @@ clave.dpapi
 *.key
 *.pem
 __pycache__/
+.pytest_cache/
 .venv/
 .DS_Store
 apps/desktop-windows/node_modules/
