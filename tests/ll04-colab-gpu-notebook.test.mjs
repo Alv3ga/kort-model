@@ -107,6 +107,11 @@ test("[LL04-GPU-COLAB] el notebook es nbformat 4, pide GPU y no trae puntuacione
   assert.match(joined, /UNLOAD_KEEP_ALIVE = 0/);
   assert.match(joined, /keep_alive: 0/);
   assert.match(joined, /http:\/\/127\.0\.0\.1:11434\/api\/tags/);
+  assert.match(joined, /apt-get -qq update && apt-get -qq install -y zstd pciutils/);
+  assert.match(joined, /curl -fsSL https:\/\/ollama\.com\/install\.sh \| sh/);
+  assert.match(joined, /capture_output=True/);
+  assert.match(joined, /últimas 40 líneas/);
+  assert.doesNotMatch(joined, /subprocess\.check_call\(\["bash", "-lc", "curl -fsSL https:\/\/ollama\.com\/install\.sh \| sh"\]\)/);
   assert.match(joined, /ll04_gpu_bakeoff_report\.json/);
   assert.match(joined, /ll04_gpu_bakeoff_report\.md/);
   assert.match(joined, /google\.colab\.files\.download|files\.download/);
@@ -153,6 +158,28 @@ test("[LL04-GPU-COLAB] cada celda de código tiene sintaxis Python válida", () 
     { input: readFileSync(NOTEBOOK, "utf8"), encoding: "utf8" }
   );
   assert.match(parsed, /^4\n6\n/);
+});
+
+test("[LL04-GPU-COLAB] la celda 3 imprime stdout y stderr si la instalación falla", () => {
+  const cell = sourceOf(codeCells()[2]);
+  const start = cell.indexOf("def tail_lines");
+  const end = cell.indexOf('if shutil.which("nvidia-smi")');
+  assert.equal(start >= 0 && end > start, true);
+  const helpers = cell.slice(start, end);
+  const script = [
+    "import subprocess",
+    helpers,
+    "try:",
+    "    run_visible(['bash', '-lc', 'echo out-line; echo err-line >&2; exit 7'], 'prueba')",
+    "except SystemExit as exc:",
+    "    print('EXIT', exc)",
+    ""
+  ].join("\n");
+  const output = execFileSync("python3", ["-c", script], { encoding: "utf8" });
+  assert.match(output, /prueba falló con código 7/);
+  assert.match(output, /out-line/);
+  assert.match(output, /err-line/);
+  assert.match(output, /EXIT prueba falló/);
 });
 
 test("[LL04-GPU-COLAB] sin nvidia-smi la celda 1 se detiene en español", () => {
