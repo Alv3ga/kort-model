@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertLoopback, ollamaChat } from "../src/ollama-client.mjs";
+import { assertLoopback, listOllamaTags, ollamaChat } from "../src/ollama-client.mjs";
 
 test("rechaza cualquier destino que no sea el loopback de Ollama", () => {
   assert.equal(assertLoopback("http://127.0.0.1:11434"), "http://127.0.0.1:11434");
@@ -29,4 +29,17 @@ test("pide el chat local sin razonamiento y devuelve solo el texto", async () =>
   assert.equal(body.think, false);
   assert.equal(body.stream, false);
   assert.equal(text, "hola");
+});
+
+test("lista modelos instalados solo en el loopback de Ollama", async () => {
+  const models = await listOllamaTags({
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "http://127.0.0.1:11434/api/tags");
+      assert.equal(options.method, "GET");
+      assert.equal(options.redirect, "error");
+      return { ok: true, json: async () => ({ models: [{ name: "qwen3.5:4b", size: 1 }] }) };
+    }
+  });
+  assert.equal(models[0].name, "qwen3.5:4b");
+  await assert.rejects(() => listOllamaTags({ endpoint: "http://localhost:11434" }), /127\.0\.0\.1/);
 });

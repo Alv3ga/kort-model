@@ -13,6 +13,31 @@ export function assertLoopback(endpoint = ENDPOINT) {
   return endpoint;
 }
 
+export const OLLAMA_TAGS_TIMEOUT_MS = 2500;
+
+/**
+ * Lista modelos instalados en Ollama loopback. Cualquier fallo (red, timeout,
+ * HTTP, JSON inválido) se propaga al llamador para que falle cerrado.
+ */
+export async function listOllamaTags({
+  endpoint = ENDPOINT,
+  fetchImpl = fetch,
+  timeoutMs = OLLAMA_TAGS_TIMEOUT_MS
+} = {}) {
+  assertLoopback(endpoint);
+  const response = await fetchImpl(endpoint + "/api/tags", {
+    method: "GET",
+    redirect: "error",
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!response.ok) throw new Error("Ollama HTTP " + response.status);
+  const tags = await response.json();
+  if (!tags || typeof tags !== "object" || !Array.isArray(tags.models)) {
+    throw new Error("Ollama /api/tags no devolvió una lista de modelos");
+  }
+  return tags.models;
+}
+
 export async function ollamaChat({
   model,
   messages,
@@ -23,6 +48,7 @@ export async function ollamaChat({
   assertLoopback(endpoint);
   const response = await fetchImpl(endpoint + "/api/chat", {
     method: "POST",
+    redirect: "error",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model,
