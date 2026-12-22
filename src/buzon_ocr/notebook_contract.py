@@ -52,6 +52,52 @@ FORBIDDEN_SNIPPETS = (
     "import openai",
     "import anthropic",
 )
+REQUIRED_SNIPPETS_V2 = (
+    "nvidia-smi",
+    "feat/kort-buzon-ocr-benchmark-v2",
+    "ollama",
+    "gemma3:4b",
+    "qwen2.5vl:3b",
+    "MAX_DOCS_PER_MODEL",
+    "MAX_MINUTES_PER_MODEL",
+    "keep_alive",
+    "SIN_DATO",
+    "exact_amount_accuracy",
+    "zero_hallucination_rate",
+    "sin_dato_recall",
+    "json_valid_rate",
+    "mobile_photo_accuracy",
+    "silent_error_rate",
+    "human_review_catch_rate",
+    "latency_ms",
+    "vram_peak_mb",
+    "kort_buzon_ocr_benchmark_v2.json",
+    "kort_buzon_ocr_benchmark_v2.md",
+    "files.download",
+    "/tmp/kort_buzon_synth_v2",
+    "write_suite_v2",
+    "synthetic_only",
+    "paid_api_invoked",
+    "E08-P2",
+    "NO-GO",
+    "zstd",
+    "pciutils",
+    "fonts-dejavu-core",
+    "tesseract-ocr",
+    "tesseract-ocr-spa",
+    "tesseract-ocr-fra",
+    "tesseract-ocr-nld",
+    "capture_output=True",
+    "/api/tags",
+    "models_from_tags_payload",
+    "pull_failure_detail",
+    "registry_miss_detail",
+    "match_registry",
+    "vlm_v1_raw",
+    "vlm_v2_deterministic",
+    "ocr_plus_vlm_v2",
+    "ollama ps",
+)
 
 
 def load_notebook(path: Path) -> dict:
@@ -91,6 +137,40 @@ def check_notebook(path: Path) -> list[str]:
             problems.append(f"celda de código {index} no es Python: {error}")
     text = path.read_text(encoding="utf-8")
     for snippet in REQUIRED_SNIPPETS:
+        if snippet not in text:
+            problems.append(f"falta {snippet}")
+    folded = text.casefold()
+    for snippet in FORBIDDEN_SNIPPETS:
+        if snippet.casefold() in folded:
+            problems.append(f"contiene un elemento prohibido: {snippet}")
+    if "sintétic" not in folded and "sintetic" not in folded:
+        problems.append("el texto no explica que los documentos son sintéticos")
+    if "t4" not in folded:
+        problems.append("falta la duración orientativa en T4/L4")
+    return problems
+
+
+def check_notebook_v2(path: Path) -> list[str]:
+    problems: list[str] = []
+    try:
+        notebook = load_notebook(path)
+    except json.JSONDecodeError as error:
+        return [f"JSON inválido: {error}"]
+    if notebook.get("nbformat") != 4:
+        problems.append("nbformat distinto de 4")
+    if not isinstance(notebook.get("cells"), list) or not notebook["cells"]:
+        problems.append("el notebook no tiene celdas")
+        return problems
+    sources = code_cells(notebook)
+    if len(sources) < 6:
+        problems.append(f"se esperaban al menos 6 celdas de código y hay {len(sources)}")
+    for index, source in enumerate(sources, start=1):
+        try:
+            ast.parse(source)
+        except SyntaxError as error:
+            problems.append(f"celda de código {index} no es Python: {error}")
+    text = path.read_text(encoding="utf-8")
+    for snippet in REQUIRED_SNIPPETS_V2:
         if snippet not in text:
             problems.append(f"falta {snippet}")
     folded = text.casefold()

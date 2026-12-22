@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from buzon_ocr.constants import LOCALES
+from buzon_ocr.constants import LOCALES_V2
 
 _AMOUNT_TOKEN = re.compile(r"[+-]?(?:\d{1,3}(?:[.\u00a0]\d{3})+|\d+),\d{2}\s?\u20ac")
 _NUMERIC_TOKEN = re.compile(
@@ -43,7 +43,7 @@ def format_eur(cents: int, locale: str) -> str:
     """Formatea céntimos con coma decimal. ES/NL usan punto de miles; FR, espacio fino."""
     if isinstance(cents, bool) or not isinstance(cents, int):
         raise TypeError("cents debe ser int")
-    if locale not in LOCALES:
+    if locale not in LOCALES_V2:
         raise ValueError(f"locale no soportado: {locale}")
     sign = "-" if cents < 0 else ""
     euros, rem = divmod(abs(cents), 100)
