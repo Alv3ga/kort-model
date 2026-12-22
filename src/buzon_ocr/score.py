@@ -9,8 +9,16 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from buzon_ocr.constants import DOCUMENT_TYPES, NUMERIC_FIELDS, SIN_DATO, SUITE_ROLES
+from buzon_ocr.constants import (
+    DOCUMENT_TYPES,
+    NUMERIC_FIELDS,
+    PIPELINE_MODES,
+    SIN_DATO,
+    SUITE_ROLES,
+    SUITE_ROLES_V2,
+)
 from buzon_ocr.money import looks_numeric
+from buzon_ocr.pipeline import process_model_output
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _REQUIRED_KEYS = (
@@ -359,3 +367,168 @@ def _valid_date(value: Any) -> bool:
     except ValueError:
         return False
     return True
+
+
+def score_suite_v2(
+    documents: list[dict],
+    predictions: dict[str, str | dict] | None = None,
+    *,
+    mode: str,
+    latencies_ms: dict[str, int] | None = None,
+    ocr_texts: dict[str, str] | None = None,
+) -> dict:
+    """Puntúa el lote v2 tras la capa determinista. Conserva las fracciones de v1."""
+    if mode not in PIPELINE_MODES:
+        raise ValueError(f"modo de pipeline desconocido: {mode}")
+    if not documents:
+        empty = _empty_score()
+        empty["silent_error_rate"] = ratio(0, 0)
+        empty["human_review_catch_rate"] = ratio(0, 0)
+        empty["mode"] = mode
+        empty["needs_human_review_count"] = 0
+        return empty
+    if predictions is None:
+        raise ValueError("faltan predicciones")
+    ids = [doc["id"] for doc in documents]
+    if len(ids) != len(set(ids)):
+        raise ValueError("hay ids repetidos en la verdad")
+    if set(predictions) != set(ids):
+        raise ValueError("las predicciones deben cubrir exactamente los documentos puntuados")
+    if latencies_ms is not None and set(latencies_ms) != set(ids):
+        raise ValueError("las latencias deben cubrir exactamente los documentos puntuados")
+    if ocr_texts is not None and set(ocr_texts) != set(ids):
+        raise ValueError("los textos OCR deben cubrir exactamente los documentos puntuados")
+
+    normalized: dict[str, str] = {}
+    reviews: dict[str, dict] = {}
+    json_correct = 0
+    review_count = 0
+    for doc in documents:
+        raw = _raw_text(predictions[doc["id"]])
+        ocr_text = None if ocr_texts is None else ocr_texts[doc["id"]]
+        result = process_model_output(raw, mode=mode, ocr_text=ocr_text)
+        if result.json_valid:
+            json_correct += 1
+        if result.needs_human_review:
+            review_count += 1
+        normalized[doc["id"]] = result.as_scoring_text()
+        reviews[doc["id"]] = {
+            "needs_human_review": result.needs_human_review,
+            "review_reasons": list(result.review_reasons),
+            "json_valid": result.json_valid,
+            "json_reason": result.json_reason,
+        }
+
+    scored = _score_normalized_v2(documents, normalized, latencies_ms=latencies_ms)
+    scored["json_valid_rate"] = ratio(json_correct, len(documents))
+    silent = 0
+    caught = 0
+    real_errors = 0
+    for item in scored["per_document"]:
+        review = reviews[item["id"]]
+        item["needs_human_review"] = review["needs_human_review"]
+        item["review_reasons"] = review["review_reasons"]
+        item["json_valid"] = review["json_valid"]
+        item["json_reason"] = review["json_reason"]
+        doc_has_error = False
+        for field in NUMERIC_FIELDS:
+            outcome = item["fields"][field]["outcome"]
+            if outcome in {"exact", "abstained"}:
+                continue
+            doc_has_error = True
+            real_errors += 1
+            if review["needs_human_review"]:
+                caught += 1
+            else:
+                silent += 1
+        item["real_error"] = doc_has_error
+    scored["silent_error_rate"] = ratio(silent, real_errors)
+    scored["human_review_catch_rate"] = ratio(caught, real_errors)
+    scored["mode"] = mode
+    scored["needs_human_review_count"] = review_count
+    return scored
+
+
+def _score_normalized_v2(
+    documents: list[dict],
+    predictions: dict[str, str],
+    *,
+    latencies_ms: dict[str, int] | None,
+) -> dict:
+    exact_correct = exact_total = 0
+    hallucination_free = absent_total = 0
+    sin_dato_correct = 0
+    mobile_correct = mobile_total = 0
+    critical = 0
+    role_exact = {role: [0, 0] for role in SUITE_ROLES_V2}
+    per_document = []
+    errors = []
+
+    for doc in documents:
+        if doc["suite_role"] not in role_exact:
+            raise ValueError(f"papel desconocido: {doc['suite_role']}")
+        parsed = parse_model_output(_raw_text(predictions[doc["id"]]))
+        doc_critical = False
+        field_report = {}
+        for field in NUMERIC_FIELDS:
+            expected_absent = _truth_is_absent(doc, field)
+            predicted = _read_field(parsed.payload, field)
+            outcome = _outcome(expected_absent, predicted, None if expected_absent else doc[field])
+            field_report[field] = {
+                "expected": None if expected_absent else doc[field],
+                "predicted": _public_prediction(predicted),
+                "outcome": outcome,
+            }
+            if expected_absent:
+                absent_total += 1
+                if outcome == "hallucinated":
+                    doc_critical = True
+                    critical += 1
+                    errors.append(_error(doc, field, None, predicted, outcome))
+                elif outcome == "abstained":
+                    hallucination_free += 1
+                    sin_dato_correct += 1
+                else:
+                    hallucination_free += 1
+                    errors.append(_error(doc, field, None, predicted, outcome))
+            else:
+                exact_total += 1
+                role_exact[doc["suite_role"]][1] += 1
+                if doc["suite_role"] == "mobile_photo":
+                    mobile_total += 1
+                if outcome == "exact":
+                    exact_correct += 1
+                    role_exact[doc["suite_role"]][0] += 1
+                    if doc["suite_role"] == "mobile_photo":
+                        mobile_correct += 1
+                else:
+                    errors.append(_error(doc, field, doc[field], predicted, outcome))
+        per_document.append({
+            "id": doc["id"],
+            "suite_role": doc["suite_role"],
+            "json_valid": parsed.valid,
+            "json_reason": parsed.reason,
+            "critical_fail": doc_critical,
+            "fields": field_report,
+        })
+
+    return {
+        "documents_scored": len(documents),
+        "exact_amount_accuracy": ratio(exact_correct, exact_total),
+        "zero_hallucination_rate": ratio(hallucination_free, absent_total),
+        "sin_dato_recall": ratio(sin_dato_correct, absent_total),
+        "json_valid_rate": ratio(0, len(documents)),
+        "mobile_photo_accuracy": ratio(mobile_correct, mobile_total),
+        "critical_hallucination_count": critical,
+        "critical_fail": critical > 0,
+        "latency_ms": _latency_block(latencies_ms),
+        "per_role": {
+            role: {
+                "documents": sum(1 for doc in documents if doc["suite_role"] == role),
+                "exact_amount_accuracy": ratio(correct, total),
+            }
+            for role, (correct, total) in role_exact.items()
+        },
+        "per_document": per_document,
+        "worst_errors": _worst(errors),
+    }
