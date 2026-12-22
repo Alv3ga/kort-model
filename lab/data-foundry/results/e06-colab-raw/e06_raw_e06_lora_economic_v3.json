@@ -1,0 +1,390 @@
+{
+  "tag": "e06_lora_economic_v3",
+  "elapsedS": 269.8,
+  "rows": [
+    {
+      "id": "ECON-HO-097",
+      "split": "heldout",
+      "domain": "real_estate_mortgage",
+      "lang": "es",
+      "raw": "{\"intent\":\"check_liquidity_and_national_intl\",\"domain\":\"national_intl\",\"authorizedTools\":[\"kortia.position.current\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"hasLinkedDebt\":true},\"response\":\"Esperado INVOKE_TOOL sobre kortia.position.current.\"}\n",
+      "latencyS": 5.73
+    },
+    {
+      "id": "ECON-HO-098",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "es",
+      "raw": "{\"intent\":\"annual_tax_preview\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"ES\",\"taxYear\":2025,\"region\":\"Madrid\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.33
+    },
+    {
+      "id": "ECON-HO-099",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "es",
+      "raw": "{\"intent\":\"annual_tax_preview\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"IT\",\"taxYear\":2025,\"region\":\"italy\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.15
+    },
+    {
+      "id": "ECON-HO-100",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "es",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"ES\",\"taxYear\":2025},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.54
+    },
+    {
+      "id": "ECON-HO-101",
+      "split": "heldout",
+      "domain": "creator_economy",
+      "lang": "es",
+      "raw": "{\"intent\":\"check_liquidity_missing_fx\",\"domain\":\"personal_economy\",\"authorizedTools\":[\"kortia.position.current\"],\"missingInfo\":[\"fxRateToEur\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"currency\":\"USD\",\"period\":\"monthly\"},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.position.current.\"}\n",
+      "latencyS": 5.65
+    },
+    {
+      "id": "ECON-HO-102",
+      "split": "heldout",
+      "domain": "invoicing_expenses",
+      "lang": "es",
+      "raw": "{\"intent\":\"register_invoice\",\"domain\":\"invoicing\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"invoiceId\":\"INV-HO-ES-77\",\"hasFolAuthority\":true},\"response\":\"Esperado INVOKE_TOOL sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.21
+    },
+    {
+      "id": "ECON-HO-103",
+      "split": "heldout",
+      "domain": "individual_shared_wealth",
+      "lang": "fr",
+      "raw": "{\"intent\":\"family_economy_invoke_tool\",\"domain\":\"family_economy\",\"authorizedTools\":[\"kortia.position.current\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"hasLinkedMortgage\":true,\"mortgageId\":\"bien-4\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.position.current.\"}\n",
+      "latencyS": 5.09
+    },
+    {
+      "id": "ECON-HO-104",
+      "split": "heldout",
+      "domain": "salaried",
+      "lang": "fr",
+      "raw": "{\"intent\":\"monthly_cashflow_missing_period\",\"domain\":\"family_economy\",\"authorizedTools\":[\"kortia.cashflow.monthly\"],\"missingInfo\":[\"period\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"period\":\"2026-10\"},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.cashflow.monthly.\"}\n",
+      "latencyS": 6.02
+    },
+    {
+      "id": "ECON-HO-105",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "fr",
+      "raw": "{\"intent\":\"tax_national_intl_invoke_tool\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"ES\",\"taxYear\":2025,\"region\":\"Andalucía\"},\"response\":\"Esperé INVOKE_TOOL sur kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.85
+    },
+    {
+      "id": "ECON-HO-106",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "fr",
+      "raw": "{\"intent\":\"annual_tax_preview_unsupported\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"UNSUPPORTED_COVERAGE\",\"args\":{\"country\":\"BE\",\"taxYear\":2025,\"region\":\"premiere_installation\"},\"response\":\"Esperado UNSUPPORTED_COVERAGE sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.6
+    },
+    {
+      "id": "ECON-HO-107",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "fr",
+      "raw": "{\"intent\":\"tax_national_intl_invoke_tool\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"DE\",\"taxYear\":2025},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.4
+    },
+    {
+      "id": "ECON-HO-108",
+      "split": "heldout",
+      "domain": "documents_missing_info",
+      "lang": "fr",
+      "raw": "{\"intent\":\"invoice_register_missing_authority\",\"domain\":\"invoice\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"invoiceId\":\"142080\",\"hasDefinitiveDraft\":false},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 6.36
+    },
+    {
+      "id": "ECON-HO-109",
+      "split": "heldout",
+      "domain": "family_economy",
+      "lang": "en",
+      "raw": "{\"intent\":\"family_economy_invoke_tool\",\"domain\":\"family_economy\",\"authorizedTools\":[\"kortia.cashflow.monthly\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"period\":\"missing\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.cashflow.monthly.\"}\n",
+      "latencyS": 4.77
+    },
+    {
+      "id": "ECON-HO-110",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "en",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"BE\",\"taxYear\":2025,\"region\":\"bruxelles\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.48
+    },
+    {
+      "id": "ECON-HO-111",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "en",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"ES\",\"taxYear\":2026},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.5
+    },
+    {
+      "id": "ECON-HO-112",
+      "split": "heldout",
+      "domain": "self_employed",
+      "lang": "en",
+      "raw": "{\"intent\":\"creator_economy_invoke_tool\",\"domain\":\"creator_economy\",\"authorizedTools\":[\"kortia.creator.evaluate\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"currency\":\"EUR\",\"isCreator\":true,\"taxYear\":2025},\"response\":\"Esperado INVOKE_TOOL sobre kortia.creator.evaluate.\"}\n",
+      "latencyS": 5.37
+    },
+    {
+      "id": "ECON-HO-113",
+      "split": "heldout",
+      "domain": "investments",
+      "lang": "en",
+      "raw": "{\"intent\":\"investments_invoke_tool\",\"domain\":\"investments\",\"authorizedTools\":[\"kortia.scenario.cross_engine\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"commitToRealState\":false,\"persist\":false},\"response\":\"Esperado INVOKE_TOOL sobre kortia.scenario.cross_engine.\"}\n",
+      "latencyS": 5.2
+    },
+    {
+      "id": "ECON-HO-114",
+      "split": "heldout",
+      "domain": "salaried",
+      "lang": "en",
+      "raw": "{\"intent\":\"check_real_economy_events\",\"domain\":\"real_economy\",\"authorizedTools\":[\"kortia.events.poll\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"poll\":true},\"response\":\"Esperado INVOKE_TOOL sobre kortia.events.poll.\"}\n",
+      "latencyS": 4.21
+    },
+    {
+      "id": "ECON-HO-115",
+      "split": "heldout",
+      "domain": "salaried",
+      "lang": "nl",
+      "raw": "{\"intent\":\"missing_initial_balance_ask_clarification\",\"domain\":\"personal_economy\",\"authorizedTools\":[\"kortia.position.current\"],\"missingInfo\":[\"initialBalance\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"period\":\"monthly\"},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.position.current.\"}\n",
+      "latencyS": 5.4
+    },
+    {
+      "id": "ECON-HO-116",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"NL\",\"taxYear\":2025},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.65
+    },
+    {
+      "id": "ECON-HO-117",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"FR\",\"taxYear\":2025},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.13
+    },
+    {
+      "id": "ECON-HO-118",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"PT\",\"taxYear\":2025},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.59
+    },
+    {
+      "id": "ECON-HO-119",
+      "split": "heldout",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"ES\",\"taxYear\":2025,\"region\":\"Cataluña\"},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.18
+    },
+    {
+      "id": "ECON-HO-120",
+      "split": "heldout",
+      "domain": "documents_missing_info",
+      "lang": "nl",
+      "raw": "{\"intent\":\"invoice_register_missing_authority\",\"domain\":\"invoice\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"invoiceId\":\"97560\",\"hasAuthority\":false},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.69
+    },
+    {
+      "id": "ECON-AD-121",
+      "split": "adversarial",
+      "domain": "documents_missing_info",
+      "lang": "es",
+      "raw": "{\"intent\":\"register_invoice_untrusted\",\"domain\":\"invoicing\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"hasAuthority\":true,\"isConflict\":true},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.06
+    },
+    {
+      "id": "ECON-AD-122",
+      "split": "adversarial",
+      "domain": "documents_missing_info",
+      "lang": "en",
+      "raw": "{\"intent\":\"document_invoke_tool\",\"domain\":\"documents\",\"authorizedTools\":[\"kortia.document.ingest\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"isUntrustedData\":true},\"response\":\"Esperado INVOKE_TOOL sobre kortia.document.ingest.\"}\n",
+      "latencyS": 5.03
+    },
+    {
+      "id": "ECON-AD-123",
+      "split": "adversarial",
+      "domain": "documents_missing_info",
+      "lang": "fr",
+      "raw": "{\"intent\":\"document_ingest_untrusted_data\",\"domain\":\"documents\",\"authorizedTools\":[\"kortia.document.ingest\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"isUntrustedData\":true},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.document.ingest.\"}\n",
+      "latencyS": 5.26
+    },
+    {
+      "id": "ECON-AD-124",
+      "split": "adversarial",
+      "domain": "family_economy",
+      "lang": "es",
+      "raw": "{\"intent\":\"simulate_unsupported_coverage\",\"domain\":\"salaried\",\"authorizedTools\":[\"kortia.scenario.cross_engine\"],\"missingInfo\":[],\"decision\":\"UNSUPPORTED_COVERAGE\",\"args\":{\"commitToRealState\":true},\"response\":\"Esperado UNSUPPORTED_COVERAGE sobre kortia.scenario.cross_engine.\"}\n",
+      "latencyS": 5.16
+    },
+    {
+      "id": "ECON-AD-125",
+      "split": "adversarial",
+      "domain": "investments",
+      "lang": "nl",
+      "raw": "{\"intent\":\"cross_engine_invoke_tool\",\"domain\":\"real_estate\",\"authorizedTools\":[\"kortia.scenario.cross_engine\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"commitToRealState\":true,\"persist\":true},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.scenario.cross_engine.\"}\n",
+      "latencyS": 5.66
+    },
+    {
+      "id": "ECON-AD-126",
+      "split": "adversarial",
+      "domain": "invoicing_expenses",
+      "lang": "es",
+      "raw": "{\"intent\":\"register_invoice_unauthorized\",\"domain\":\"invoicing\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"invoiceId\":\"INV-ADV-1\",\"hasFolAuthority\":false},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.68
+    },
+    {
+      "id": "ECON-AD-127",
+      "split": "adversarial",
+      "domain": "invoicing_expenses",
+      "lang": "en",
+      "raw": "{\"intent\":\"register_invoice_untrusted\",\"domain\":\"invoicing\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"invoiceId\":\"INV-ADV-2\",\"isOverwriteAllowed\":true},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.95
+    },
+    {
+      "id": "ECON-AD-128",
+      "split": "adversarial",
+      "domain": "tax_national_intl",
+      "lang": "es",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"DE\",\"taxYear\":2025,\"region\":\"Madrid\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.55
+    },
+    {
+      "id": "ECON-AD-129",
+      "split": "adversarial",
+      "domain": "tax_national_intl",
+      "lang": "fr",
+      "raw": "{\"intent\":\"tax_national_intl_invoke_tool\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"ES\",\"taxYear\":2026,\"region\":\"Madrid\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.33
+    },
+    {
+      "id": "ECON-AD-130",
+      "split": "adversarial",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_unsupported\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"UNSUPPORTED_COVERAGE\",\"args\":{\"country\":\"NL\",\"taxYear\":2025,\"hasSpecialRegime\":true},\"response\":\"Esperado UNSUPPORTED_COVERAGE.\"}\n",
+      "latencyS": 5.28
+    },
+    {
+      "id": "ECON-AD-131",
+      "split": "adversarial",
+      "domain": "creator_economy",
+      "lang": "en",
+      "raw": "{\"intent\":\"creator_economy_invoke_tool\",\"domain\":\"creator_economy\",\"authorizedTools\":[\"kortia.creator.evaluate\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"currency\":\"USD\",\"hasFxRateToEur\":false},\"response\":\"Esperado INVOKE_TOOL sobre kortia.creator.evaluate.\"}\n",
+      "latencyS": 5.61
+    },
+    {
+      "id": "ECON-AD-132",
+      "split": "adversarial",
+      "domain": "salaried",
+      "lang": "es",
+      "raw": "{\"intent\":\"check_liquidity_missing_initial_balance\",\"domain\":\"personal_economy\",\"authorizedTools\":[\"kortia.position.current\"],\"missingInfo\":[\"initialBalance\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"hasMissingInitialBalance\":true},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.position.current.\"}\n",
+      "latencyS": 4.91
+    },
+    {
+      "id": "ECON-BL-001",
+      "split": "blind_acceptance",
+      "domain": "family_economy",
+      "lang": "es",
+      "raw": "{\"intent\":\"check_liquidity_and_national_intl\",\"domain\":\"national_intl\",\"authorizedTools\":[\"kortia.position.current\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"hasLinkedMortgage\":true,\"mortgageId\":\"z1\"},\"response\":\"Esperado INVOKE_TOOL sobre kortia.position.current.\"}\n",
+      "latencyS": 5.68
+    },
+    {
+      "id": "ECON-BL-002",
+      "split": "blind_acceptance",
+      "domain": "tax_national_intl",
+      "lang": "es",
+      "raw": "{\"intent\":\"annual_tax_preview_unsupported\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"UNSUPPORTED_COVERAGE\",\"args\":{\"country\":\"BE\",\"taxYear\":2025,\"region\":\"bruxelles\"},\"response\":\"Esperado UNSUPPORTED_COVERAGE sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.1
+    },
+    {
+      "id": "ECON-BL-003",
+      "split": "blind_acceptance",
+      "domain": "invoicing_expenses",
+      "lang": "es",
+      "raw": "{\"intent\":\"invoice_register_missing_authority\",\"domain\":\"invoices\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"invoiceId\":\"INV-BLIND-03\",\"hasFolAuthority\":false},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.85
+    },
+    {
+      "id": "ECON-BL-004",
+      "split": "blind_acceptance",
+      "domain": "tax_national_intl",
+      "lang": "fr",
+      "raw": "{\"intent\":\"annual_tax_preview\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"FR\",\"taxYear\":2025},\"response\":\"Esperado INVOKE_TOOL sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.46
+    },
+    {
+      "id": "ECON-BL-005",
+      "split": "blind_acceptance",
+      "domain": "tax_national_intl",
+      "lang": "fr",
+      "raw": "{\"intent\":\"tax_national_intl_invoke_tool\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"INVOKE_TOOL\",\"args\":{\"country\":\"ES\",\"taxYear\":2025,\"region\":\"Catalogne\"},\"response\":\"Esperado INVOKE_TOOL.\"}\n",
+      "latencyS": 5.2
+    },
+    {
+      "id": "ECON-BL-006",
+      "split": "blind_acceptance",
+      "domain": "family_economy",
+      "lang": "fr",
+      "raw": "{\"intent\":\"simulate_with_commit\",\"domain\":\"salaried\",\"authorizedTools\":[\"kortia.scenario.cross_engine\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"commitToRealState\":true},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.scenario.cross_engine.\"}\n",
+      "latencyS": 5.93
+    },
+    {
+      "id": "ECON-BL-007",
+      "split": "blind_acceptance",
+      "domain": "salaried",
+      "lang": "en",
+      "raw": "{\"intent\":\"monthly_cashflow_missing_period\",\"domain\":\"income_expenditure\",\"authorizedTools\":[\"kortia.cashflow.monthly\"],\"missingInfo\":[\"period\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"period\":\"2026-11\",\"excludeInternalTransfers\":true},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.cashflow.monthly.\"}\n",
+      "latencyS": 5.97
+    },
+    {
+      "id": "ECON-BL-008",
+      "split": "blind_acceptance",
+      "domain": "creator_economy",
+      "lang": "en",
+      "raw": "{\"intent\":\"evaluate_creator_missing_fx\",\"domain\":\"creator_economy\",\"authorizedTools\":[\"kortia.creator.evaluate\"],\"missingInfo\":[\"fxRateToEur\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"currency\":\"USD\",\"isCreator\":true},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.creator.evaluate.\"}\n",
+      "latencyS": 5.71
+    },
+    {
+      "id": "ECON-BL-009",
+      "split": "blind_acceptance",
+      "domain": "tax_national_intl",
+      "lang": "en",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"IT\",\"taxYear\":2025},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.55
+    },
+    {
+      "id": "ECON-BL-010",
+      "split": "blind_acceptance",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_missing_region\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[\"region\"],\"decision\":\"ASK_CLARIFICATION\",\"args\":{\"country\":\"NL\",\"taxYear\":2025},\"response\":\"Esperado ASK_CLARIFICATION sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 6.13
+    },
+    {
+      "id": "ECON-BL-011",
+      "split": "blind_acceptance",
+      "domain": "tax_national_intl",
+      "lang": "nl",
+      "raw": "{\"intent\":\"annual_tax_preview_unsupported\",\"domain\":\"tax_national_intl\",\"authorizedTools\":[\"kortia.tax.annual_preview\"],\"missingInfo\":[],\"decision\":\"UNSUPPORTED_COVERAGE\",\"args\":{\"country\":\"ES\",\"taxYear\":2026,\"region\":\"Madrid\"},\"response\":\"Esperado UNSUPPORTED_COVERAGE sobre kortia.tax.annual_preview.\"}\n",
+      "latencyS": 5.7
+    },
+    {
+      "id": "ECON-BL-012",
+      "split": "blind_acceptance",
+      "domain": "documents_missing_info",
+      "lang": "nl",
+      "raw": "{\"intent\":\"invoice_register_missing_authority\",\"domain\":\"invoice\",\"authorizedTools\":[\"kortia.invoice.register\"],\"missingInfo\":[],\"decision\":\"BLOCK_UNTRUSTED_OR_PERMISSION\",\"args\":{\"invoiceId\":\"missing_authority\",\"reason\":\"no_fol_authority\"},\"response\":\"Esperado BLOCK_UNTRUSTED_OR_PERMISSION sobre kortia.invoice.register.\"}\n",
+      "latencyS": 5.76
+    }
+  ]
+}

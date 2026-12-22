@@ -3,6 +3,8 @@
  * visualIdentityStatus permanece PENDING_HUMAN_APPROVAL; no sprites ni paleta definitiva.
  */
 
+import { DESKTOP_WINDOW_SIZE, WINDOW_UI_RECTS } from "./window-geometry.mjs";
+
 export const PLACEHOLDER_VISUAL_ID = "provisional-geometry-v0";
 
 /** Slots de geometría neutra (solo layout; sin asset final). */
@@ -20,11 +22,6 @@ export function createPlaceholderVisualSpec(options = {}) {
   });
 }
 
-/**
- * Regiones interactivas relativas al origen de la ventana (para hit-test / click-through).
- * @param {{ width: number, height: number }} windowSize
- * @param {{ x: number, y: number, width: number, height: number } | null} bubbleRect
- */
 function shiftRegion(region, layoutOffset) {
   if (!layoutOffset?.x && !layoutOffset?.y) return region;
   return {
@@ -34,41 +31,41 @@ function shiftRegion(region, layoutOffset) {
   };
 }
 
+const INTERACTIVE_UI_KEYS = [
+  ["avatar", "avatar"],
+  ["bubble", "bubble"],
+  ["quickForm", "quick-input"],
+  ["ptt", "ptt"],
+  ["silentToggle", "silent-toggle"],
+  ["alertChip", "alert-chip"],
+  ["bubbleExpand", "bubble-expand"],
+];
+
+/**
+ * Regiones interactivas relativas al origen de la ventana (para hit-test / click-through).
+ * Alineadas con `WINDOW_UI_RECTS` / styles.css.
+ */
 export function computeInteractiveRegions(
-  windowSize,
-  bubbleRect,
-  spec = createPlaceholderVisualSpec(),
+  windowSize = DESKTOP_WINDOW_SIZE,
+  _bubbleRect,
+  _spec = createPlaceholderVisualSpec(),
   layoutOffset = { x: 0, y: 0 },
 ) {
-  const avatarW = spec.body.width + 24;
-  const avatarH = spec.body.height + 24;
-  const avatar = shiftRegion(
-    {
-      x: Math.max(0, Math.floor((windowSize.width - avatarW) / 2)),
-      y: windowSize.height - avatarH - 8,
-      width: avatarW,
-      height: avatarH,
-    },
-    layoutOffset,
-  );
-  const regions = [{ id: "avatar", ...avatar }];
-  if (bubbleRect) {
-    regions.push({ id: "bubble", ...shiftRegion(bubbleRect, layoutOffset) });
+  const regions = [];
+  for (const [key, id] of INTERACTIVE_UI_KEYS) {
+    const base = WINDOW_UI_RECTS[key];
+    if (!base) continue;
+    regions.push({ id, ...shiftRegion(base, layoutOffset) });
   }
-  const inputBar = shiftRegion(
-    {
-      id: "quick-input",
-      x: 8,
-      y: windowSize.height - avatarH - 56,
-      width: windowSize.width - 16,
-      height: 44,
-    },
-    layoutOffset,
-  );
-  regions.push(inputBar);
   return regions;
 }
 
 export function pointInRegions(x, y, regions) {
   return regions.some((r) => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height);
+}
+
+/** Sin solapamiento vertical entre bocadillo y formulario rápido (tests de regresión). */
+export function bubbleAndQuickFormSeparated(uiRects = WINDOW_UI_RECTS) {
+  const bubbleBottom = uiRects.bubble.y + uiRects.bubble.height;
+  return bubbleBottom <= uiRects.quickForm.y;
 }

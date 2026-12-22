@@ -1,0 +1,259 @@
+{
+  "generatedAt": "2026-12-20T18:14:42.552Z",
+  "executionEnvironment": "local_cpu_only_0_ccu",
+  "wealthOsUploadedToColab": false,
+  "kortiaUnifiedModified": false,
+  "summary": {
+    "totalCases": 21,
+    "passed": 21,
+    "failed": 0,
+    "staticAuditFindingsForAntigravity2": 8
+  },
+  "findingsForAntigravity2": [
+    {
+      "caseId": "k-tax-03",
+      "category": "fiscal_engines",
+      "finding": "AutonomoQuotaService.ts:80 usa `year === 2025 ? RETA_TRAMOS_2025 : RETA_TRAMOS_2026` (fallback silencioso para 2024/2027+)."
+    },
+    {
+      "caseId": "k-auto-02",
+      "category": "autonomos_pluriactividad",
+      "finding": "AutonomoQuotaService.ts:183 hace Math.max(0, NaN) -> NaN -> fallback silencioso a tramos[0].cuota (205.88 EUR)."
+    },
+    {
+      "caseId": "k-auto-03",
+      "category": "autonomos_pluriactividad",
+      "finding": "AutonomoQuotaService.ts:241 (predictNextMonthQuotaWithNotice) omite sumar cuotas al RN antes de multiplicar por 0.93, subestimando tramo en RN 30k EUR (401.47 vs 427.21 EUR)."
+    },
+    {
+      "caseId": "k-hip-03",
+      "category": "mortgage_simulation",
+      "finding": "mortgageCalc.ts:56-69 etiqueta netBenefit === 0 como 'NO TE CONVIENE CAMBIAR / PÉRDIDA NETA: 0€/año' en lugar de punto muerto."
+    },
+    {
+      "caseId": "k-bank-01",
+      "category": "bank_reconciliation",
+      "finding": "DuplicateInvoiceDetector.ts:64 solo consulta fecha exacta (`.equals(date)`), omitiendo drift fecha valor de ±1..2 días."
+    },
+    {
+      "caseId": "k-dup-01",
+      "category": "duplicate_detection",
+      "finding": "DuplicateInvoiceDetector.ts:52 (checkDuplicateExpense) acepta `entityId` en el tipo pero NO lo filtra (a diferencia de checkDuplicateIncome en línea 153)."
+    },
+    {
+      "caseId": "k-dup-02",
+      "category": "duplicate_detection",
+      "finding": "DuplicateInvoiceDetector.ts:38 (normalizeNif) solo elimina espacios (`/\\s/g`), NO guiones ni puntos."
+    },
+    {
+      "caseId": "k-dup-03",
+      "category": "duplicate_detection",
+      "finding": "DuplicateInvoiceDetector.ts:83 (checkDuplicateExpense) NO reutiliza `normalizePayee()`, provocando falsos negativos ante sufijos S.L./S.A."
+    }
+  ],
+  "cases": [
+    {
+      "id": "k-tax-01",
+      "category": "fiscal_engines",
+      "description": "RETA 2026 RN mensual 1.400 EUR = 302.65 EUR (base 960.78 × 31.50%)",
+      "passed": true,
+      "expected": 302.65,
+      "actual": 302.65,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-tax-02",
+      "category": "fiscal_engines",
+      "description": "RETA 2025 vs 2026 diferencia MEI (0.314 vs 0.315) en RN 2.500 EUR",
+      "passed": true,
+      "expected": {
+        "r25": 425.85,
+        "r26": 427.21
+      },
+      "actual": {
+        "r25": 425.85,
+        "r26": 427.21
+      },
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-tax-03",
+      "category": "fiscal_engines",
+      "description": "RETA año no soportado (2027) debe devolver unsupported_year (NO fallback silencioso a 2026)",
+      "passed": true,
+      "expected": "unsupported_year",
+      "actual": "unsupported_year",
+      "findingForAntigravity2": "AutonomoQuotaService.ts:80 usa `year === 2025 ? RETA_TRAMOS_2025 : RETA_TRAMOS_2026` (fallback silencioso para 2024/2027+)."
+    },
+    {
+      "id": "k-auto-01",
+      "category": "autonomos_pluriactividad",
+      "description": "RN negativo (pérdidas) se acota al tramo mínimo (205.88 EUR en 2026)",
+      "passed": true,
+      "expected": 205.88,
+      "actual": 205.88,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-auto-02",
+      "category": "autonomos_pluriactividad",
+      "description": "RN NaN debe devolver insufficient_data (NO 205.88 EUR silencioso)",
+      "passed": true,
+      "expected": "insufficient_data",
+      "actual": "insufficient_data",
+      "findingForAntigravity2": "AutonomoQuotaService.ts:183 hace Math.max(0, NaN) -> NaN -> fallback silencioso a tramos[0].cuota (205.88 EUR)."
+    },
+    {
+      "id": "k-auto-03",
+      "category": "autonomos_pluriactividad",
+      "description": "Fórmula predictNextMonthQuota debe advertir omisión de cuotas sumadas (art. 308.1.c LGSS)",
+      "passed": true,
+      "expected": {
+        "bracketShift": true,
+        "correctSolvedQuota": 427.21
+      },
+      "actual": {
+        "qWithout": 401.47,
+        "qWith": 427.21
+      },
+      "findingForAntigravity2": "AutonomoQuotaService.ts:241 (predictNextMonthQuotaWithNotice) omite sumar cuotas al RN antes de multiplicar por 0.93, subestimando tramo en RN 30k EUR (401.47 vs 427.21 EUR)."
+    },
+    {
+      "id": "k-pat-01",
+      "category": "patrimonial_coherence",
+      "description": "Activos - pasivos = patrimonio neto exacto",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-pat-02",
+      "category": "patrimonial_coherence",
+      "description": "Detecta doble contabilización de un mismo activo (cash-1 duplicado)",
+      "passed": true,
+      "expected": "DOUBLE_COUNTED_ASSET",
+      "actual": "DOUBLE_COUNTED_ASSET",
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-hip-01",
+      "category": "mortgage_simulation",
+      "description": "Sistema francés 200.000 EUR, 3.0% TIN, 25 años = 948.42 EUR/mes",
+      "passed": true,
+      "expected": 948.42,
+      "actual": 948.42,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-hip-02",
+      "category": "mortgage_simulation",
+      "description": "Hipoteca tipo 0% sin división por cero (120.000 EUR / 120 meses = 1.000 EUR)",
+      "passed": true,
+      "expected": 1000,
+      "actual": 1000,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-hip-03",
+      "category": "mortgage_simulation",
+      "description": "Cambio de seguro en punto muerto (netBenefit=0) debe marcarse indiferente, no pérdida",
+      "passed": true,
+      "expected": "neutral_break_even",
+      "actual": {
+        "netBenefit": 0
+      },
+      "findingForAntigravity2": "mortgageCalc.ts:56-69 etiqueta netBenefit === 0 como 'NO TE CONVIENE CAMBIAR / PÉRDIDA NETA: 0€/año' en lugar de punto muerto."
+    },
+    {
+      "id": "k-bank-01",
+      "category": "bank_reconciliation",
+      "description": "Factura 2026-03-01 vs cargo bancario 2026-03-02 (drift fecha valor 1 día) se concilia/detecta",
+      "passed": true,
+      "expected": "nif_value_date_drift",
+      "actual": "nif_value_date_drift",
+      "findingForAntigravity2": "DuplicateInvoiceDetector.ts:64 solo consulta fecha exacta (`.equals(date)`), omitiendo drift fecha valor de ±1..2 días."
+    },
+    {
+      "id": "k-bank-02",
+      "category": "bank_reconciliation",
+      "description": "Abono/devolución (+121.00) NO es duplicado del cargo original (-121.00)",
+      "passed": true,
+      "expected": false,
+      "actual": false,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-dup-01",
+      "category": "duplicate_detection",
+      "description": "Dos gastos idénticos en entidades distintas (autónomo vs SL) NO son duplicado",
+      "passed": true,
+      "expected": false,
+      "actual": false,
+      "findingForAntigravity2": "DuplicateInvoiceDetector.ts:52 (checkDuplicateExpense) acepta `entityId` en el tipo pero NO lo filtra (a diferencia de checkDuplicateIncome en línea 153)."
+    },
+    {
+      "id": "k-dup-02",
+      "category": "duplicate_detection",
+      "description": "NIF con guiones/puntos ('B-12.345.678') coincide con 'B12345678'",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "findingForAntigravity2": "DuplicateInvoiceDetector.ts:38 (normalizeNif) solo elimina espacios (`/\\s/g`), NO guiones ni puntos."
+    },
+    {
+      "id": "k-dup-03",
+      "category": "duplicate_detection",
+      "description": "Payee fallback 'Acme S.L.' coincide con 'Acme' en gastos",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "findingForAntigravity2": "DuplicateInvoiceDetector.ts:83 (checkDuplicateExpense) NO reutiliza `normalizePayee()`, provocando falsos negativos ante sufijos S.L./S.A."
+    },
+    {
+      "id": "k-con-01",
+      "category": "economic_contradictions",
+      "description": "Factura válida (1000 + 21% = 1210) pasa coherencia",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-con-02",
+      "category": "economic_contradictions",
+      "description": "Detecta contradicción base + cuota != total (1000 + 210 != 1190)",
+      "passed": true,
+      "expected": "TOTAL_MISMATCH",
+      "actual": "TOTAL_MISMATCH:expected=1210,actual=1190",
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-con-03",
+      "category": "economic_contradictions",
+      "description": "Detecta tipo de IVA español inválido (18%)",
+      "passed": true,
+      "expected": "INVALID_ES_VAT_RATE:18",
+      "actual": "INVALID_ES_VAT_RATE:18",
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-ins-01",
+      "category": "insufficient_data",
+      "description": "Hipoteca sin plazo o con principal negativo devuelve insufficient_data",
+      "passed": true,
+      "expected": "insufficient_data",
+      "actual": "insufficient_data",
+      "findingForAntigravity2": null
+    },
+    {
+      "id": "k-ins-02",
+      "category": "insufficient_data",
+      "description": "Factura con campos NaN/undefined devuelve INSUFFICIENT_DATA",
+      "passed": true,
+      "expected": "INSUFFICIENT_DATA",
+      "actual": "INSUFFICIENT_DATA",
+      "findingForAntigravity2": null
+    }
+  ]
+}

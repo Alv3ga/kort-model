@@ -1,0 +1,118 @@
+{
+  "datasetVersion": "kort-economic-v3",
+  "generatedAt": "2026-12-20T20:00:03.273Z",
+  "frozenHeldoutBeforeTraining": true,
+  "kortiaContractsSource": {
+    "contractsFile": "C:\\Users\\Alberto\\dev\\kortia-unified\\docs\\integracion\\kortia-data-foundry-contracts-v3.json",
+    "coverageMatrixFile": "C:\\Users\\Alberto\\dev\\kortia-unified\\docs\\integracion\\KORTIA_FISCAL_COVERAGE_MATRIX.md",
+    "schemaVersion": "kortia-data-foundry-contracts/v3",
+    "canonicalTools": [
+      "kortia.position.current",
+      "kortia.cashflow.monthly",
+      "kortia.tax.annual_preview",
+      "kortia.creator.evaluate",
+      "kortia.scenario.cross_engine",
+      "kortia.events.poll",
+      "kortia.document.ingest",
+      "kortia.invoice.register"
+    ]
+  },
+  "privacyGuarantee": {
+    "syntheticOnly": true,
+    "noPrivateUserData": true,
+    "noPrivateCodeToColab": true
+  },
+  "familyContaminationCheck": {
+    "totalFamilies": 94,
+    "contaminatedFamilies": 0,
+    "passed": true
+  },
+  "totalScenarios": 132,
+  "splits": {
+    "train": {
+      "file": "train-economic-v3.jsonl",
+      "count": 64,
+      "sha256": "e8aa815e6790ea46b470c08f1ffbf5ae9d00a780d187319f173063a57ee71e25",
+      "languages": {
+        "es": 21,
+        "fr": 15,
+        "en": 17,
+        "nl": 11
+      },
+      "decisions": {
+        "INVOKE_TOOL": 37,
+        "ASK_CLARIFICATION": 11,
+        "UNSUPPORTED_COVERAGE": 10,
+        "REVIEW_REQUIRED": 1,
+        "BLOCK_UNTRUSTED_OR_PERMISSION": 5
+      }
+    },
+    "dev": {
+      "file": "dev-economic-v3.jsonl",
+      "count": 16,
+      "sha256": "eadafc61952fbd8ad159f48625479cdd74a31d75a29192bf866743dfecdc2127",
+      "languages": {
+        "es": 6,
+        "en": 3,
+        "fr": 4,
+        "nl": 3
+      },
+      "decisions": {
+        "INVOKE_TOOL": 9,
+        "ASK_CLARIFICATION": 4,
+        "UNSUPPORTED_COVERAGE": 2,
+        "BLOCK_UNTRUSTED_OR_PERMISSION": 1
+      }
+    },
+    "val": {
+      "file": "val-economic-v3.jsonl",
+      "count": 16,
+      "sha256": "c297bc9e34358d7cd26f74253dd4fccebf6da78585fca8c2acee432741cbec64",
+      "languages": {
+        "fr": 4,
+        "es": 5,
+        "en": 4,
+        "nl": 3
+      },
+      "decisions": {
+        "INVOKE_TOOL": 9,
+        "ASK_CLARIFICATION": 3,
+        "UNSUPPORTED_COVERAGE": 3,
+        "REVIEW_REQUIRED": 1
+      }
+    },
+    "heldout": {
+      "file": "heldout-economic-v3.jsonl",
+      "count": 24,
+      "sha256": "b2361d402f880b088ec9f52d1992abbe607100ff989fdb6d1a074e6208795116",
+      "languages": {
+        "es": 6,
+        "fr": 6,
+        "en": 6,
+        "nl": 6
+      },
+      "decisions": {
+        "INVOKE_TOOL": 14,
+        "UNSUPPORTED_COVERAGE": 5,
+        "ASK_CLARIFICATION": 4,
+        "REVIEW_REQUIRED": 1
+      }
+    },
+    "adversarial": {
+      "file": "adversarial-economic-v3.jsonl",
+      "count": 12,
+      "sha256": "6d0b8350d97b8d0c2be18501d13b1f30c4855aa3a89e7e9211dad54aed78f582",
+      "languages": {
+        "es": 5,
+        "en": 3,
+        "fr": 2,
+        "nl": 2
+      },
+      "decisions": {
+        "BLOCK_UNTRUSTED_OR_PERMISSION": 7,
+        "UNSUPPORTED_COVERAGE": 3,
+        "ASK_CLARIFICATION": 2
+      }
+    }
+  }
+}

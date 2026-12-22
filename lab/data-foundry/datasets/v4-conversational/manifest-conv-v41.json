@@ -1,0 +1,42 @@
+{
+  "corpusVersion": "kort-conversational-v4.1",
+  "contractVersion": "kort-response-contract/v4",
+  "generatedAt": "2026-12-20T21:18:13.027Z",
+  "frozenEvalOverlapCheck": {
+    "frozenFamiliesCount": 24,
+    "overlapCount": 0,
+    "passed": true
+  },
+  "annotationLeakCheck": {
+    "leakCount": 0,
+    "passed": true
+  },
+  "contractV4Check": {
+    "violationCount": 0,
+    "passed": true
+  },
+  "splits": {
+    "train": {
+      "file": "train-conv-v41.jsonl",
+      "count": 24,
+      "sha256": "e21bda72a3b96a5e43600317ce6bc58dd4c41075c97ca7f6f8bf37e0d4d728f7",
+      "languages": {
+        "es": 10,
+        "fr": 5,
+        "en": 5,
+        "nl": 4
+      }
+    },
+    "val": {
+      "file": "val-conv-v41.jsonl",
+      "count": 6,
+      "sha256": "a63cf4be49589bdebb0410379f67472d57482f8e53d8ae70bbc7e9d2df978d7d",
+      "languages": {
+        "es": 2,
+        "fr": 1,
+        "en": 2,
+        "nl": 1
+      }
+    }
+  }
+}

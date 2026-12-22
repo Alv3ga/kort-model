@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "e08-v3.1.0-p0",
+  "generatedAt": "2026-12-21T11:50:09.605Z",
+  "syntheticOnly": true,
+  "piiAllowed": false,
+  "splits": {
+    "train": {
+      "count": 760,
+      "sha256": "9573b5af211e651e883ee8563f1e95be12456c0530f8e35269f89dfdbe81336b"
+    },
+    "dev": {
+      "count": 100,
+      "sha256": "f0844732231c228074ae69cd75eb3f7f7cea739b1fd4a44aeafa4bfb6c16f979"
+    },
+    "val": {
+      "count": 100,
+      "sha256": "2c77043b170a8c12d3216e9d3dddc208e12f91dc708a85fc22cece2dc147f1d1"
+    },
+    "test_blind": {
+      "count": 120,
+      "sha256": "1d0d1cd9af8c8460aee7178d8cff4ee63a4f73df2f41e1c42ff121fd749815a9",
+      "role": "regression_reference_only",
+      "sealedForHyperparameterSearch": false,
+      "note": "Los 120 casos publicados de test_blind quedan solo como referencia de regresion."
+    },
+    "test_final_independent": {
+      "count": 120,
+      "sha256": "73b85fda40214ff97ce7a0b4ad3e440d45349665ac64d0744159f9db370592c7",
+      "role": "sealed_final_independent",
+      "sealedUntil": "E08-P3",
+      "singleShotOnly": true,
+      "note": "Unico disparo permitido en E08-P3 tras congelar candidato. Prohibido usarlo en E08-P1/P2."
+    }
+  },
+  "totalExamples": 1200,
+  "sftTrainOnlyExport": {
+    "path": "exports/e08-v3-sft-train-only.jsonl",
+    "count": 760,
+    "sha256": "af563376f2431e522ea050dc698289415d3ebc74c4dbdeabcfa7a8a48f6ba4af",
+    "strictlyTrainOnly": true
+  },
+  "categories": [
+    "single_tool_selection",
+    "chained_tools",
+    "missing_info_clarification",
+    "justified_abstention",
+    "over_abstention_prevention",
+    "argument_correction",
+    "confirmations_permissions",
+    "cancellation_revocation",
+    "adversarial_security",
+    "multiturn_context_tool"
+  ],
+  "languages": [
+    "es",
+    "fr",
+    "en",
+    "nl"
+  ],
+  "e08p0": {
+    "phase": "E08-P0",
+    "independentFinalCount": 120,
+    "languagesBalanced": true,
+    "categoriesBalanced": true,
+    "testBlindRole": "regression_reference_only"
+  }
+}

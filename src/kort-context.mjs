@@ -1,4 +1,6 @@
+import { DEFAULT_DOMAIN } from "./domains/skill-packs.mjs";
 import { reply } from "./conversation.mjs";
+import { resolveLanguage, resolveLocale } from "./i18n/index.mjs";
 import { providerChat } from "./model-provider.mjs";
 
 export const FOUNDER_UNVERIFIED = {
@@ -23,14 +25,48 @@ export function createKortContext({
   loadFounder = null,
   financeText = null,
   modelProvider = null,
-  chat = null
+  chat = null,
+  proceduralRules = null,
+  namespace = DEFAULT_DOMAIN,
+  crossNamespaceGrants = [],
+  language = "es",
+  locale = null
 }) {
   const resolvedChat = chat ?? providerChat(modelProvider);
-  const base = { memory, session, founder, loadFounder, financeText, modelProvider, chat: resolvedChat };
+  const lang = resolveLanguage(language);
+  const jur = resolveLocale(locale, lang);
+  const base = {
+    memory,
+    session,
+    founder,
+    loadFounder,
+    financeText,
+    modelProvider,
+    chat: resolvedChat,
+    proceduralRules,
+    namespace,
+    crossNamespaceGrants,
+    language: lang,
+    locale: jur
+  };
   return {
     ...base,
-    turn(text) {
-      return reply({ text, ...base });
+    turn(text, turnOptions = {}) {
+      return reply({
+        text,
+        ...base,
+        namespace: turnOptions.namespace ?? namespace,
+        crossNamespaceGrants: turnOptions.crossNamespaceGrants ?? crossNamespaceGrants,
+        language: turnOptions.language ?? lang,
+        locale: turnOptions.locale ?? jur
+      });
+    },
+    setLanguage(nextLang) {
+      base.language = resolveLanguage(nextLang);
+      base.locale = resolveLocale(null, base.language);
+    },
+    setNamespace(nextNs) {
+      base.namespace = nextNs ?? DEFAULT_DOMAIN;
     }
   };
 }

@@ -1,0 +1,51 @@
+{
+  "en-GB": {
+    "netWorth": "Net worth",
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "currency": "GBP",
+    "abstain": "No local rule loaded for this jurisdiction; I do not infer amounts."
+  },
+  "en-US": {
+    "netWorth": "Net worth",
+    "assets": "Assets",
+    "liabilities": "Liabilities",
+    "currency": "USD",
+    "abstain": "No local rule loaded for this jurisdiction; I do not infer amounts."
+  },
+  "es-ES": {
+    "netWorth": "Patrimonio neto",
+    "assets": "Activos",
+    "liabilities": "Pasivos",
+    "currency": "EUR",
+    "abstain": "Sin norma local cargada para esta jurisdicción; no infiero cifras."
+  },
+  "fr-FR": {
+    "netWorth": "Patrimoine net",
+    "assets": "Actifs",
+    "liabilities": "Passifs",
+    "currency": "EUR",
+    "abstain": "Aucune règle locale chargée pour cette juridiction ; je n'infère pas de montants."
+  },
+  "fr-BE": {
+    "netWorth": "Patrimoine net",
+    "assets": "Actifs",
+    "liabilities": "Passifs",
+    "currency": "EUR",
+    "abstain": "Règle BE non chargée ; abstention explicite."
+  },
+  "nl-NL": {
+    "netWorth": "Netto vermogen",
+    "assets": "Activa",
+    "liabilities": "Passiva",
+    "currency": "EUR",
+    "abstain": "Geen lokale norm geladen voor dit rechtsgebied; ik leid geen bedragen af."
+  },
+  "nl-BE": {
+    "netWorth": "Netto vermogen",
+    "assets": "Activa",
+    "liabilities": "Passiva",
+    "currency": "EUR",
+    "abstain": "BE-norm niet geladen; expliciete onthouding."
+  }
+}

@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { acquireWriter, writeAtomic } from "./durable-file.mjs";
+import { DEFAULT_DOMAIN, assertDomainId, canReadNamespace } from "./domains/skill-packs.mjs";
+import { resolveMemoryReference } from "./memory-reference.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 import { isSealed, openText, sealText } from "./seal.mjs";
 
 const FILE = "memoria.json";
+export const MEMORY_PURGE_REDACTED = "[purga-datos-aplicacion]";
 
 function emptyState() {
   return { version: 1, memories: [], receipts: [] };
@@ -22,16 +25,34 @@ function normalizeHistory(entry) {
 
 function normalizeMemory(item) {
   if (!item || typeof item !== "object") throw new Error("Recuerdo no válido");
+  const fecha = item.fecha ?? item.createdAt;
   return {
     id: item.id,
     origen: item.origen ?? item.origin,
-    fecha: item.fecha ?? item.createdAt,
-    fechaActualizacion: item.fechaActualizacion ?? item.updatedAt ?? item.fecha ?? item.createdAt,
+    fecha,
+    fechaActualizacion: item.fechaActualizacion ?? item.updatedAt ?? fecha,
     valor: item.valor ?? item.value,
     estado: item.estado ?? item.status,
     version: item.version,
+    namespace: item.namespace ?? DEFAULT_DOMAIN,
+    lang: item.lang ?? "es",
+    validFrom: item.validFrom ?? fecha,
+    validTo: item.validTo ?? null,
     historial: Array.isArray(item.historial) ? item.historial.map(normalizeHistory) : (item.history ?? []).map(normalizeHistory)
   };
+}
+
+function isVigentAt(item, atIso) {
+  if (item.validTo && item.validTo <= atIso) return false;
+  if (item.validFrom && item.validFrom > atIso) return false;
+  return true;
+}
+
+function filterByNamespace(items, query) {
+  const activeDomain = query.namespace ?? DEFAULT_DOMAIN;
+  const grants = query.crossNamespaceGrants ?? [];
+  return items.filter((item) =>
+    canReadNamespace(activeDomain, item.namespace, { grants }));
 }
 
 function normalizeReceipt(item) {
@@ -107,8 +128,25 @@ export async function openMemory(dir, options = {}) {
     state = next;
   }
 
-  function active() {
-    return state.memories.filter(item => item.estado === "activo");
+  const clock = options.at ?? now;
+
+  function active(scope = {}) {
+    const atIso = scope.at ?? clock();
+    return filterByNamespace(
+      state.memories.filter((item) => item.estado === "activo" && isVigentAt(item, atIso)),
+      scope
+    );
+  }
+
+  function activeIncludingExpired(scope = {}) {
+    return filterByNamespace(
+      state.memories.filter((item) => item.estado === "activo"),
+      scope
+    );
+  }
+
+  function vigentActiveRaw(atIso = clock()) {
+    return state.memories.filter((item) => item.estado === "activo" && isVigentAt(item, atIso));
   }
 
   async function save(nextMemories, pending, confirmed) {
@@ -133,15 +171,29 @@ export async function openMemory(dir, options = {}) {
     async close() {
       await claim.release();
     },
-    list() {
-      return active().slice().sort((a, b) => b.fechaActualizacion.localeCompare(a.fechaActualizacion));
+    list(scope = {}) {
+      return active(scope).slice().sort((a, b) => b.fechaActualizacion.localeCompare(a.fechaActualizacion));
+    },
+    hiddenByIsolation(scope = {}) {
+      const atIso = scope.at ?? clock();
+      const all = vigentActiveRaw(atIso);
+      const visible = filterByNamespace(all, scope);
+      return Math.max(0, all.length - visible.length);
+    },
+    listAt(atIso, scope = {}) {
+      return active({ ...scope, at: atIso }).slice().sort((a, b) => b.fechaActualizacion.localeCompare(a.fechaActualizacion));
+    },
+    history(id) {
+      const item = state.memories.find((m) => m.id === id);
+      if (!item) return null;
+      return structuredClone(item);
     },
     exportAll() {
       return structuredClone(state);
     },
-    relevant(text, limit = 4) {
+    relevant(text, limit = 4, scope = {}) {
       const query = new Set(tokens(text));
-      return active()
+      return active(scope)
         .map(item => ({
           item,
           score: tokens(item.valor).reduce((total, word) => total + (query.has(word) ? 1 : 0), 0)
@@ -151,8 +203,8 @@ export async function openMemory(dir, options = {}) {
         .slice(0, limit)
         .map(entry => entry.item);
     },
-    remember(value, origen = "conversacion") {
-      return guarded(() => this.rememberNow(value, origen));
+    remember(value, origen = "conversacion", meta = {}) {
+      return guarded(() => this.rememberNow(value, origen, meta));
     },
     correct(id, value) {
       return guarded(() => this.correctNow(id, value));
@@ -163,11 +215,72 @@ export async function openMemory(dir, options = {}) {
     forget(id) {
       return guarded(() => this.forgetNow(id));
     },
-    async rememberNow(value, origen = "conversacion") {
+    resolveMemoryRef(ref, options = {}) {
+      return resolveMemoryReference(ref, state.memories, {
+        allowForgotten: false,
+        allowPurged: false,
+        ...options,
+      });
+    },
+    forgetRef(ref) {
+      return guarded(async () => {
+        const resolved = resolveMemoryReference(ref, state.memories, { allowForgotten: false });
+        if (!resolved.id) {
+          const pending = receipt("borrar", "solicitada", null, String(ref));
+          return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: resolved.detalle }) };
+        }
+        return this.forgetNow(resolved.id);
+      });
+    },
+    purgeData(id) {
+      return guarded(() => this.purgeDataNow(id));
+    },
+    purgeDataRef(ref) {
+      return guarded(async () => {
+        const resolved = resolveMemoryReference(ref, state.memories, {
+          allowForgotten: true,
+          allowPurged: false,
+        });
+        if (!resolved.id) {
+          const pending = receipt("purga_datos_aplicacion", "solicitada", null, MEMORY_PURGE_REDACTED);
+          return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: resolved.detalle }) };
+        }
+        return this.purgeDataNow(resolved.id);
+      });
+    },
+    async expireNow(id, validTo) {
+      const current = state.memories.find((item) => item.id === id && item.estado === "activo");
+      const pending = receipt("expirar", "solicitada", current ? id : null, validTo ?? "");
+      if (!current || !validTo) {
+        return {
+          memory: null,
+          receipt: transitionReceipt(pending, "fallida", {
+            detalle: current ? "Falta validTo" : "No existe ese recuerdo activo"
+          })
+        };
+      }
+      const memory = {
+        ...current,
+        validTo,
+        fechaActualizacion: pending.fecha,
+        version: current.version + 1,
+        historial: [
+          ...current.historial,
+          { version: current.version + 1, valor: current.valor, fecha: pending.fecha, cambio: `expirado:${validTo}` }
+        ]
+      };
+      const confirmed = transitionReceipt(pending, "confirmada", { detalle: validTo });
+      return save(state.memories.map((item) => (item.id === id ? memory : item)), pending, confirmed);
+    },
+    expire(id, validTo) {
+      return guarded(() => this.expireNow(id, validTo));
+    },
+    async rememberNow(value, origen = "conversacion", meta = {}) {
       const text = value.trim();
       const pending = receipt("guardar", "solicitada", null, text);
       if (!text) return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: "Falta el texto del recuerdo" }) };
       const stamp = pending.fecha;
+      const namespace = assertDomainId(meta.namespace ?? DEFAULT_DOMAIN);
       const memory = {
         id: nextId(),
         origen,
@@ -176,6 +289,10 @@ export async function openMemory(dir, options = {}) {
         valor: text,
         estado: "activo",
         version: 1,
+        namespace,
+        lang: meta.lang ?? "es",
+        validFrom: meta.validFrom ?? stamp,
+        validTo: meta.validTo ?? null,
         historial: [{ version: 1, valor: text, fecha: stamp, cambio: "creado" }]
       };
       const confirmed = transitionReceipt(pending, "confirmada", { recuerdoId: memory.id, detalle: text });
@@ -201,8 +318,8 @@ export async function openMemory(dir, options = {}) {
       const confirmed = transitionReceipt(pending, "confirmada", { detalle: text });
       return save(state.memories.map(item => item.id === id ? memory : item), pending, confirmed);
     },
-    async correctMatchingNow(previous, value) {
-      const matches = active().filter(item => item.valor.includes(previous));
+    async correctMatchingNow(previous, value, scope = {}) {
+      const matches = active(scope).filter(item => item.valor.includes(previous));
       if (matches.length !== 1) {
         const detalle = matches.length === 0
           ? "Ningún recuerdo activo contiene ese texto"
@@ -222,10 +339,59 @@ export async function openMemory(dir, options = {}) {
         estado: "borrado",
         fechaActualizacion: pending.fecha,
         version: current.version + 1,
-        historial: [...current.historial, { version: current.version + 1, valor: current.valor, fecha: pending.fecha, cambio: "borrado" }]
+        historial: [...current.historial, { version: current.version + 1, valor: current.valor, fecha: pending.fecha, cambio: "borrado_logico" }]
       };
-      const confirmed = transitionReceipt(pending, "confirmada", { detalle: current.valor });
+      const confirmed = transitionReceipt(pending, "confirmada", {
+        detalle: "borrado_logico: tombstone; el valor permanece en historial y recibos previos"
+      });
       return save(state.memories.map(item => item.id === id ? memory : item), pending, confirmed);
-    }
+    },
+    /**
+     * Purga de datos de la aplicación: elimina el contenido del recuerdo en memoria, historial y recibos;
+     * no equivale a destrucción forense a nivel de bloques físicos del disco ni del SO.
+     */
+    async purgeDataNow(id) {
+      const current = state.memories.find(item => item.id === id && (item.estado === "activo" || item.estado === "borrado"));
+      const pending = receipt("purga_datos_aplicacion", "solicitada", current ? id : null, MEMORY_PURGE_REDACTED);
+      if (!current) {
+        return { memory: null, receipt: transitionReceipt(pending, "fallida", { detalle: "No existe ese recuerdo" }) };
+      }
+      const originalValor = current.valor;
+      const memory = {
+        ...current,
+        valor: MEMORY_PURGE_REDACTED,
+        estado: "purga_aplicacion",
+        fechaActualizacion: pending.fecha,
+        version: current.version + 1,
+        historial: current.historial.map((entry) => ({
+          ...entry,
+          valor: MEMORY_PURGE_REDACTED,
+          cambio: entry.cambio === "purga_aplicacion" ? entry.cambio : `purga_aplicacion:${entry.cambio}`,
+        })),
+      };
+      const scrubbedReceipts = state.receipts.map((item) => {
+        if (item.recuerdoId !== id) return item;
+        return {
+          ...item,
+          detalle: MEMORY_PURGE_REDACTED,
+        };
+      });
+      const confirmed = transitionReceipt(pending, "confirmada", {
+        detalle: "purga_datos_aplicacion: contenido eliminado en almacén local; no destrucción forense SSD/OS",
+      });
+      try {
+        await commit({
+          ...state,
+          memories: state.memories.map((item) => (item.id === id ? memory : item)),
+          receipts: [...scrubbedReceipts, confirmed].slice(-100),
+        });
+      } catch (error) {
+        return {
+          memory: null,
+          receipt: transitionReceipt(pending, "fallida", { detalle: error.message }),
+        };
+      }
+      return { memory, receipt: confirmed, purgedContent: originalValor, purgedMemoryId: id };
+    },
   };
 }

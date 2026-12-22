@@ -1,3 +1,4 @@
+import { createAttentionBudget } from "./attention-budget.mjs";
 import { createDedupRegistry } from "./dedup.mjs";
 import { createPreferenceStore } from "./preference-store.mjs";
 
@@ -19,6 +20,7 @@ function meetsThreshold(priority, minPriority) {
 export function createProactivityEngine(options = {}) {
   const preferences = createPreferenceStore(options.preferences);
   const dedup = createDedupRegistry(options.dedup);
+  const attention = options.attentionBudget === false ? null : createAttentionBudget(options.attentionBudget);
   let mode = options.mode ?? "available";
   let snoozeUntil = 0;
 
@@ -47,6 +49,7 @@ export function createProactivityEngine(options = {}) {
       return mode;
     },
     preferences,
+    attention,
     ingestSignals({ classifiedEmails = [], calendarConflicts = [], pendingThreads = [] }) {
       const now = options.now?.() ?? Date.now();
       if (snoozeUntil > now) return [];
@@ -93,7 +96,15 @@ export function createProactivityEngine(options = {}) {
         });
       }
 
-      return alerts.filter(a => dedup.shouldEmit(a, options.now?.() ?? Date.now()));
+      const deduped = alerts.filter(a => dedup.shouldEmit(a, options.now?.() ?? Date.now()));
+      if (!attention) return deduped;
+      return deduped.filter(a => {
+        const gate = attention.shouldEmitSpontaneous(a);
+        return gate.allow;
+      });
+    },
+    flushAttentionDigest() {
+      return attention?.flushBatchDigest() ?? { alerts: [], receipt: null };
     },
     buildDailySummary({ classifiedEmails, events, conflicts }) {
       const professional = classifiedEmails.filter(e => e.context === "professional");

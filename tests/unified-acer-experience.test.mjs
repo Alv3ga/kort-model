@@ -69,7 +69,7 @@ test("(a) Founder: cinco preguntas vía controlador + puente unificado", async (
   const memory = await openMemory(dir);
   const session = await openSession(dir);
   const founder = freshStatus();
-  const bridge = await createUnifiedAcerBridge();
+  const bridge = await createUnifiedAcerBridge({ allowSyntheticFixtureAlerts: true });
   const ctrl = createCompanionController({
     companionOptions: { monitors: monitorFixture() },
     unifiedBridge: bridge,
@@ -126,7 +126,7 @@ test("(a) Founder: cinco preguntas vía controlador + puente unificado", async (
 });
 
 test("(b) alertas personal → bocadillo respetando focus/rest/available", async () => {
-  const bridge = await createUnifiedAcerBridge();
+  const bridge = await createUnifiedAcerBridge({ allowSyntheticFixtureAlerts: true });
   const ctrl = createCompanionController({
     companionOptions: { monitors: monitorFixture(), notifications: { minIntervalMs: 0 } },
     unifiedBridge: bridge,
@@ -191,7 +191,7 @@ test("(c) untrusted_data y bloqueo sin recibo verificable", async () => {
   assert.equal(verifyActionReceipt(receipt), true);
   assert.throws(() => assertExternalMutationAllowed(receipt));
 
-  const bridge = await createUnifiedAcerBridge();
+  const bridge = await createUnifiedAcerBridge({ allowSyntheticFixtureAlerts: true });
   const ctrl = createCompanionController({
     companionOptions: { monitors: monitorFixture() },
     unifiedBridge: bridge

@@ -6,7 +6,8 @@ export function presentTurn(result) {
     texto: result.text,
     recibo: result.receipt,
     modelo: result.modelUsed,
-    fallo: result.failed
+    fallo: result.failed,
+    ...(result.mission ? { mision: result.mission } : {})
   };
 }
 
@@ -113,6 +114,22 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
           return send(400, denied("Lectura no válida."));
         }
       }
+      if (request.method === "GET" && url.pathname === "/misiones") {
+        if (!handle.listMissions) return send(404, denied("Ruta no disponible."));
+        return send(200, await exclusive(() => handle.listMissions()));
+      }
+      if (request.method === "POST" && url.pathname === "/misiones/aprobar") {
+        if (!handle.approveMission) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.approveMission(payload)));
+      }
+      if (request.method === "POST" && url.pathname === "/misiones/cancelar") {
+        if (!handle.cancelMission) return send(404, denied("Ruta no disponible."));
+        if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
+        const payload = await readBody(request, 8192);
+        return send(200, await exclusive(() => handle.cancelMission(payload)));
+      }
       if (request.method === "POST" && url.pathname === "/conversar") {
         if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));
         const chunks = [];
@@ -131,7 +148,12 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
         if (!payload || typeof payload.texto !== "string" || !payload.texto.trim()) {
           return send(400, denied("Falta el texto."));
         }
-        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto))));
+        const turnOptions = {
+          language: payload.idioma ?? payload.language,
+          locale: payload.locale,
+          idioma: payload.idioma
+        };
+        return send(200, presentTurn(await exclusive(() => handle.turn(payload.texto, turnOptions))));
       }
       return send(404, denied("Ruta no disponible."));
     } catch (error) {

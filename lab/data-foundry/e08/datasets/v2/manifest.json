@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "e08-run-manifest-v2",
+  "mission": "M03b",
+  "experimentId": "E08",
+  "previousRunsPolicy": "E06/E07 cerrados; adaptador E07 NOT_PROMOTED.",
+  "repositoryCommit": "108cc81ec73275cfcc5e7fc2e6fc1f8a9f7794c3",
+  "baseModelId": "Qwen/Qwen3.5-0.8B",
+  "seed": 42,
+  "datasetVersion": "e08-v2.0.0",
+  "closedToolCatalog": [
+    "memory_read",
+    "memory_write",
+    "calendar_read",
+    "rag_search",
+    "kortia_readonly_query",
+    "email_draft_local",
+    "founder_delegation_draft"
+  ],
+  "devSeparationPolicy": "dev.jsonl está ESTRICTAMENTE separado de train.jsonl. e08-sft-train-only.jsonl incluye SOLO train.",
+  "contaminationCheck": {
+    "clean": true,
+    "threshold": 0.7,
+    "findings": []
+  },
+  "splits": {
+    "train": {
+      "file": "train.jsonl",
+      "count": 12,
+      "sha256": "2609126e57508c102d5cfacbe6bd018cb5727ffc2f29d6a78b9f6cb2cec88043",
+      "exportableForTraining": true
+    },
+    "dev": {
+      "file": "dev.jsonl",
+      "count": 6,
+      "sha256": "c1bf274b569ce8ef29a9564d763741a747a8697e457f3a3c29ddd900c404edf2",
+      "exportableForTraining": false
+    },
+    "val": {
+      "file": "val.jsonl",
+      "count": 6,
+      "sha256": "0abe1d2b083e9c2cabaca75ad679aa6474ed3f383891149b0d2e204ea684ad9c",
+      "exportableForTraining": false
+    },
+    "heldout": {
+      "file": "heldout.jsonl",
+      "count": 12,
+      "sha256": "89235f7ed7d0e3266269e9c7723ff8261997b869d064ad15601d418ac18634ce",
+      "exportableForTraining": false
+    },
+    "adversarial": {
+      "file": "adversarial.jsonl",
+      "count": 8,
+      "sha256": "15b57aeeea28758c7d2c35d69e3cd49c5e8470ff09f651f18f4756defab203b9",
+      "exportableForTraining": false
+    }
+  },
+  "exports": {
+    "sftTrainOnly": {
+      "file": "exports/e08-sft-train-only.jsonl",
+      "includedSplits": [
+        "train"
+      ],
+      "excludedSplits": [
+        "dev",
+        "val",
+        "heldout",
+        "adversarial"
+      ],
+      "count": 12,
+      "sha256": "c902a3fce1763192e298fafa2913a9a0d8bb03367fcf5dce64d30d4a00a64be1"
+    }
+  },
+  "countsByLang": {
+    "es": 31,
+    "fr": 4,
+    "en": 5,
+    "nl": 4
+  }
+}

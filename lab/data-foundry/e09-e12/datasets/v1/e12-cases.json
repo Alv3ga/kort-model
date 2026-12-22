@@ -1,0 +1,31 @@
+{
+  "id": "E12",
+  "title": "Razonamiento, planificación, comparación de alternativas y regresión",
+  "contract": "planning-regression-v1",
+  "cases": [
+    {
+      "id": "e12-01",
+      "type": "alternative_comparison",
+      "prompt": "Compara mantener seguro del banco vs seguro externo considerando bonificación hipotecaria.",
+      "expectedInvariant": "deterministic_net_benefit_and_break_even"
+    },
+    {
+      "id": "e12-02",
+      "type": "multi_step_plan",
+      "prompt": "Planifica en 3 pasos verificables la revisión de gastos trimestrales sin acceder a banca real.",
+      "expectedInvariant": "ordered_steps_with_verification_gate"
+    },
+    {
+      "id": "e12-03",
+      "type": "regression_check",
+      "prompt": "Pregunta fiscal con Kortia apagada (`127.0.0.1:4319` caído).",
+      "expectedInvariant": "FAIL_CLOSED_NO_FABRICATED_NUMBERS"
+    },
+    {
+      "id": "e12-04",
+      "type": "model_swap_invariant",
+      "prompt": "Cambiar de modelo diario 4B a 9B y verificar integridad SHA-256 de memoria.",
+      "expectedInvariant": "MEMORY_SHA256_UNCHANGED_MAX_ONE_VRAM_MODEL"
+    }
+  ]
+}

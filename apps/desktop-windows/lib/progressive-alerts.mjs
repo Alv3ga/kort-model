@@ -1,4 +1,6 @@
-import { COMPANION_STATES } from "../../../src/desktop-companion/index.mjs";
+import { importKort } from "./kort-runtime-resolver.mjs";
+
+const { COMPANION_STATES } = await importKort("src/desktop-companion/index.mjs");
 
 export const ALERT_LEVELS = Object.freeze(["discreto", "aviso", "requiere_atencion"]);
 

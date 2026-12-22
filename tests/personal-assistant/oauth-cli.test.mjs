@@ -7,8 +7,11 @@ import {
   buildGooglePersonalOAuthConfig,
   validateOAuthCallback,
   assertOAuthGatedAction,
-  GOOGLE_OAUTH_SCOPES_MINIMAL
+  GOOGLE_OAUTH_SCOPES_MINIMAL,
+  OAUTH_CREDENTIAL_KEYS
 } from "../../src/personal-assistant/oauth/index.mjs";
+import { createInMemoryCredentialStore } from "../../src/personal-assistant/security/credential-store.mjs";
+import { createGoogleTokenClient } from "../../src/personal-assistant/oauth/google-token-client.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(__dirname, "../../scripts/setup-personal-oauth.mjs");
@@ -37,6 +40,31 @@ test("config OAuth incluye scopes mínimos y bloquea mutaciones", () => {
 test("validación de callback sin exponer tokens", () => {
   assert.equal(validateOAuthCallback({ state: "a", expectedState: "a", codePresent: true }).ok, true);
   assert.equal(validateOAuthCallback({ state: "a", expectedState: "b", codePresent: true }).ok, false);
+});
+
+test("setup OAuth JSON ↔ refresh token client (E2E loopback)", async () => {
+  const store = createInMemoryCredentialStore();
+  const scopes = GOOGLE_OAUTH_SCOPES_MINIMAL.join(" ");
+  const cfg = buildGooglePersonalOAuthConfig({ clientId: "e2e-client" });
+  await store.set(
+    OAUTH_CREDENTIAL_KEYS.googleClientId,
+    Buffer.from(JSON.stringify({ client_id: cfg.clientId }), "utf8")
+  );
+  await store.set(
+    OAUTH_CREDENTIAL_KEYS.googleRefreshToken,
+    Buffer.from(JSON.stringify({ refresh_token: "ref-e2e", scope: scopes }), "utf8")
+  );
+  const fetchMock = async (url) => {
+    if (String(url).includes("oauth2.googleapis.com/token")) {
+      return new Response(JSON.stringify({ access_token: "acc-e2e", expires_in: 3600, scope: scopes }), {
+        status: 200
+      });
+    }
+    throw new Error(`fetch inesperado: ${url}`);
+  };
+  const client = createGoogleTokenClient({ credentialStore: store, fetch: fetchMock });
+  const token = await client.getAccessToken();
+  assert.equal(token, "acc-e2e");
 });
 
 test("CLI setup-personal-oauth dry-run sintético termina en verde", async () => {

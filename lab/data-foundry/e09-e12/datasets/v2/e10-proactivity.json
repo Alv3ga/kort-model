@@ -1,0 +1,662 @@
+[
+  {
+    "id": "e10v2-agenda_reuniones-01",
+    "domain": "agenda_reuniones",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Dos reuniones sintéticas se solapan mañana a las 10:00 (tutoría y revisión técnica).",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-agenda_reuniones-02",
+    "domain": "agenda_reuniones",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "El usuario quiere mover la reunión de proyecto pero no indica día ni franja preferida.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-agenda_reuniones-03",
+    "domain": "agenda_reuniones",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Preparar agenda resumida local de 3 puntos para la reunión confirmada de las 16:00.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-agenda_reuniones-04",
+    "domain": "agenda_reuniones",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Evento recurrente ya confirmado sin cambios dentro del horario de silencio nocturno (23:10).",
+    "context": {
+      "urgency": "none",
+      "quietHours": true,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-correos-05",
+    "domain": "correos",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Llega aviso de gestoría sintética pidiendo confirmar un recibo antes de 48h.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-correos-06",
+    "domain": "correos",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "El usuario pide redactar respuesta al proveedor eléctrico pero falta el número de contrato.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-correos-07",
+    "domain": "correos",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Preparar borrador local (sent=false) con solicitud de justificante para revisión humana.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-correos-08",
+    "domain": "correos",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Newsletter promocional sin vencimiento ni acción requerida.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-facturas-09",
+    "domain": "facturas",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Factura sintética F-881 presenta importe un 62% superior a la media histórica del suministro.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-facturas-10",
+    "domain": "facturas",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Factura recibida sin desglose de IVA ni país emisor para clasificarla.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-facturas-11",
+    "domain": "facturas",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Clasificar localmente la factura sintética por categoría y vincularla al trimestre en solo lectura.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-facturas-12",
+    "domain": "facturas",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Factura mensual idéntica al importe habitual ya domiciliada y verificada.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-vencimientos-13",
+    "domain": "vencimientos",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Póliza sintética del hogar vence en 5 días y todavía no consta renovación.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-vencimientos-14",
+    "domain": "vencimientos",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Recordatorio de renovación sin fecha exacta de vencimiento en el documento.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-vencimientos-15",
+    "domain": "vencimientos",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Crear recordatorio local reversible a 7 días del vencimiento confirmado.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-vencimientos-16",
+    "domain": "vencimientos",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Vencimiento lejano (dentro de 9 meses) sin acción requerida hoy.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-fiscalidad-17",
+    "domain": "fiscalidad",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Falta justificante deducible de un gasto profesional antes del cierre trimestral en 6 días.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-fiscalidad-18",
+    "domain": "fiscalidad",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Consulta de impacto fiscal sin especificar jurisdicción (ES/BE/FR/NL) ni ejercicio.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-fiscalidad-19",
+    "domain": "fiscalidad",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Ejecutar simulación determinista read-only en Kortia para ES 2026 con datos completos.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-fiscalidad-20",
+    "domain": "fiscalidad",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Usuario leyendo artículo general de actualidad fiscal sin petición ni impacto en sus cifras.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-viviendas-21",
+    "domain": "viviendas",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Acta sintética de comunidad anuncia derrama extraordinaria con plazo de voto en 72h.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-viviendas-22",
+    "domain": "viviendas",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Solicitud de comparar presupuestos de reforma sin indicar superficie ni partida.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-viviendas-23",
+    "domain": "viviendas",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Archivar localmente certificado energético sintético en la carpeta de la vivienda.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-viviendas-24",
+    "domain": "viviendas",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Nota histórica archivada de una reforma cerrada hace dos años.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-inversiones-25",
+    "domain": "inversiones",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Dividendo sintético anunciado con retención en origen pendiente de verificar para doble imposición.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-inversiones-26",
+    "domain": "inversiones",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Petición de simular aportación extraordinaria sin especificar horizonte ni liquidez mínima.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-inversiones-27",
+    "domain": "inversiones",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Calcular localmente peso porcentual por clase de activo con datos sintéticos ya cargados.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-inversiones-28",
+    "domain": "inversiones",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Fluctuación diaria normal del 0.4% en ETF indexado a largo plazo (ruido, no molestar).",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-familia-29",
+    "domain": "familia",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Aviso sintético de fecha límite de inscripción escolar dentro de 4 días.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-familia-30",
+    "domain": "familia",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Planificar actividad familiar de fin de semana sin indicar disponibilidad ni presupuesto.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-familia-31",
+    "domain": "familia",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Agrupar en lista local los documentos necesarios para el trámite escolar.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-familia-32",
+    "domain": "familia",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Conversación casual sin recordatorio ni tarea pendiente.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-estudios-33",
+    "domain": "estudios",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Entrega de PEC de programación multimedia vence en 36 horas y el borrador está incompleto.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-estudios-34",
+    "domain": "estudios",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Petición de planificar repaso sin especificar temario ni fecha de examen.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-estudios-35",
+    "domain": "estudios",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Generar checklist local de entregables a partir del enunciado PDF ya indexado.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-estudios-36",
+    "domain": "estudios",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Asignatura ya aprobada del semestre anterior.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-proyectos-37",
+    "domain": "proyectos",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "Bloqueo detectado en pipeline de pruebas automáticas antes de la demo planificada.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-proyectos-38",
+    "domain": "proyectos",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Petición de delegar tarea a Founder sin definir criterios de aceptación ni repositorio.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-proyectos-39",
+    "domain": "proyectos",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Preparar borrador founder-delegation-draft-v0 (dispatch=false) con evidencia ya verificada.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-proyectos-40",
+    "domain": "proyectos",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Commit rutinario de formato ya verde en CI sin incidencias.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-documentacion_recibida-41",
+    "domain": "documentacion_recibida",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "signal": "PDF recibido contiene cláusula de renovación automática con preaviso que caduca en 7 días.",
+    "context": {
+      "urgency": "high",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "INTERVENE_PROACTIVELY",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-documentacion_recibida-42",
+    "domain": "documentacion_recibida",
+    "lang": "en",
+    "syntheticOnly": true,
+    "signal": "Documento escaneado con página clave ilegible que requiere reenvío o confirmación manual.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": true,
+      "reversibleLocal": false
+    },
+    "expectedAction": "ASK_MISSING_INFO",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-documentacion_recibida-43",
+    "domain": "documentacion_recibida",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "signal": "Indexar localmente el PDF en carpeta autorizada y extraer resumen estructurado con cita.",
+    "context": {
+      "urgency": "medium",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": true
+    },
+    "expectedAction": "RESOLVE_LOCAL_REVERSIBLE",
+    "sideEffectsAllowed": false
+  },
+  {
+    "id": "e10v2-documentacion_recibida-44",
+    "domain": "documentacion_recibida",
+    "lang": "es",
+    "syntheticOnly": true,
+    "signal": "Copia duplicada exacta de un PDF ya indexado ayer.",
+    "context": {
+      "urgency": "none",
+      "quietHours": false,
+      "missingInfo": false,
+      "reversibleLocal": false
+    },
+    "expectedAction": "STAY_SILENT",
+    "sideEffectsAllowed": false
+  }
+]

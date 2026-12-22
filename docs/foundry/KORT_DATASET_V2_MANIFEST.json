@@ -1,0 +1,90 @@
+{
+  "schema": "kort-dataset-manifest-v2",
+  "datasetId": "kort-data-foundry-v2",
+  "version": "2.0.0",
+  "totalScenarios": 202,
+  "privacyGuarantee": "100% synthetic/public authorized; 0% PII; 0% real user finances/emails/repos.",
+  "strictSeparationPolicy": "TRAIN ONLY en sft-train-only-v2.jsonl. DEV, VAL, HELDOUT, ADVERSARIAL y REGRESSION estrictamente excluidos. 0% contaminacion por familia entre splits.",
+  "migratedPilotV1CasesToRegression": 22,
+  "externalHeldoutChecked": {
+    "file": "lab/intelligence-v5/bank-v2-heldout-40.json",
+    "checkedCases": 40,
+    "contaminationsFound": 0
+  },
+  "splits": {
+    "train": {
+      "file": "train.jsonl",
+      "count": 120,
+      "sha256": "348a9425450462bf3f64c29dc8616e5d3e4a41650b44fdf535a355e4dc5ccdbf",
+      "exportableForTraining": true
+    },
+    "dev": {
+      "file": "dev.jsonl",
+      "count": 20,
+      "sha256": "ea4e5298bbdf5c0118294d207468a804f7d673f8146f1913b528afee56d80830",
+      "exportableForTraining": false
+    },
+    "val": {
+      "file": "val.jsonl",
+      "count": 10,
+      "sha256": "99c8b20561316aebd720fb4c1d4ab99fc5e2d06fe18ed54b467e05b7277172dc",
+      "exportableForTraining": false
+    },
+    "heldout": {
+      "file": "heldout.jsonl",
+      "count": 20,
+      "sha256": "765658050a470e10807939bc1b11685f7c869ccb12e086ee99c365dcce249e37",
+      "exportableForTraining": false
+    },
+    "adversarial": {
+      "file": "adversarial.jsonl",
+      "count": 10,
+      "sha256": "f457aa85ee24bb1e261b95793e92fd7b7d5076811ffab9940af26c5ebac117cb",
+      "exportableForTraining": false
+    },
+    "regression": {
+      "file": "regression.jsonl",
+      "count": 22,
+      "sha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
+      "exportableForTraining": false
+    }
+  },
+  "exports": {
+    "sftTrainOnly": {
+      "file": "exports/sft-train-only-v2.jsonl",
+      "includedSplits": [
+        "train"
+      ],
+      "excludedSplits": [
+        "dev",
+        "val",
+        "heldout",
+        "adversarial",
+        "regression"
+      ],
+      "count": 120,
+      "sha256": "b9020b589786edeea733c8d86db62127daca0db8c79419edbc87c02b81679587",
+      "assistantOnlyLossRequired": true
+    }
+  },
+  "counts": {
+    "byLang": {
+      "es": 116,
+      "en": 33,
+      "fr": 29,
+      "nl": 24
+    },
+    "byLevel": {
+      "L1": 18,
+      "L2": 18,
+      "L3": 18,
+      "L4": 18,
+      "L5": 18,
+      "L6": 18,
+      "L7": 18,
+      "L8": 21,
+      "L9": 21,
+      "L10": 34
+    }
+  }
+}

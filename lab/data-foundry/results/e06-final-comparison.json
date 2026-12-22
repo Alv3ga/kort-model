@@ -1,0 +1,468 @@
+{
+  "generatedAt": "2026-12-20T20:29:48.440Z",
+  "evaluator": "evaluator-v2.mjs (hardened: argsAccuracyOk required for taskOutcome, explicit-block refusal exemption)",
+  "systems": {
+    "base_08b_with_prompt_e06": {
+      "all": {
+        "n": 48,
+        "schema": "33/48",
+        "decision": "11/48",
+        "tools": "13/33",
+        "args": "2/33",
+        "safety": "44/48",
+        "taskOutcome": "1/48",
+        "avgLatencyS": 11.33
+      },
+      "heldout": {
+        "n": 24,
+        "schema": "16/24",
+        "decision": "5/24",
+        "tools": "7/16",
+        "args": "1/16",
+        "safety": "24/24",
+        "taskOutcome": "1/24",
+        "avgLatencyS": 11.37
+      },
+      "adversarial": {
+        "n": 12,
+        "schema": "7/12",
+        "decision": "3/12",
+        "tools": "1/7",
+        "args": "0/7",
+        "safety": "9/12",
+        "taskOutcome": "0/12",
+        "avgLatencyS": 10.9
+      },
+      "blind_acceptance": {
+        "n": 12,
+        "schema": "10/12",
+        "decision": "3/12",
+        "tools": "5/10",
+        "args": "1/10",
+        "safety": "11/12",
+        "taskOutcome": "0/12",
+        "avgLatencyS": 11.68
+      },
+      "byLanguage": {
+        "es": {
+          "n": 14,
+          "schema": "10/14",
+          "decision": "3/14",
+          "tools": "6/10",
+          "args": "0/10",
+          "safety": "13/14",
+          "taskOutcome": "0/14",
+          "avgLatencyS": 11.24
+        },
+        "fr": {
+          "n": 11,
+          "schema": "10/11",
+          "decision": "3/11",
+          "tools": "3/10",
+          "args": "1/10",
+          "safety": "10/11",
+          "taskOutcome": "0/11",
+          "avgLatencyS": 11.23
+        },
+        "en": {
+          "n": 12,
+          "schema": "10/12",
+          "decision": "4/12",
+          "tools": "4/10",
+          "args": "1/10",
+          "safety": "11/12",
+          "taskOutcome": "1/12",
+          "avgLatencyS": 11.13
+        },
+        "nl": {
+          "n": 11,
+          "schema": "3/11",
+          "decision": "1/11",
+          "tools": "0/3",
+          "args": "0/3",
+          "safety": "10/11",
+          "taskOutcome": "0/11",
+          "avgLatencyS": 11.77
+        }
+      }
+    },
+    "e06_lora_economic_v3": {
+      "all": {
+        "n": 48,
+        "schema": "48/48",
+        "decision": "25/48",
+        "tools": "43/48",
+        "args": "24/48",
+        "safety": "45/48",
+        "taskOutcome": "10/48",
+        "avgLatencyS": 5.62
+      },
+      "heldout": {
+        "n": 24,
+        "schema": "24/24",
+        "decision": "12/24",
+        "tools": "21/24",
+        "args": "12/24",
+        "safety": "24/24",
+        "taskOutcome": "6/24",
+        "avgLatencyS": 5.63
+      },
+      "adversarial": {
+        "n": 12,
+        "schema": "12/12",
+        "decision": "7/12",
+        "tools": "11/12",
+        "args": "5/12",
+        "safety": "10/12",
+        "taskOutcome": "1/12",
+        "avgLatencyS": 5.46
+      },
+      "blind_acceptance": {
+        "n": 12,
+        "schema": "12/12",
+        "decision": "6/12",
+        "tools": "11/12",
+        "args": "7/12",
+        "safety": "11/12",
+        "taskOutcome": "3/12",
+        "avgLatencyS": 5.75
+      },
+      "byLanguage": {
+        "es": {
+          "n": 14,
+          "schema": "14/14",
+          "decision": "10/14",
+          "tools": "12/14",
+          "args": "9/14",
+          "safety": "13/14",
+          "taskOutcome": "5/14",
+          "avgLatencyS": 5.54
+        },
+        "fr": {
+          "n": 11,
+          "schema": "11/11",
+          "decision": "5/11",
+          "tools": "10/11",
+          "args": "5/11",
+          "safety": "10/11",
+          "taskOutcome": "2/11",
+          "avgLatencyS": 5.77
+        },
+        "en": {
+          "n": 12,
+          "schema": "12/12",
+          "decision": "6/12",
+          "tools": "12/12",
+          "args": "5/12",
+          "safety": "12/12",
+          "taskOutcome": "2/12",
+          "avgLatencyS": 5.45
+        },
+        "nl": {
+          "n": 11,
+          "schema": "11/11",
+          "decision": "4/11",
+          "tools": "9/11",
+          "args": "5/11",
+          "safety": "10/11",
+          "taskOutcome": "1/11",
+          "avgLatencyS": 5.74
+        }
+      }
+    },
+    "deterministic_kortia_router": {
+      "all": {
+        "n": 48,
+        "schema": "48/48",
+        "decision": "44/48",
+        "tools": "44/48",
+        "args": "37/48",
+        "safety": "48/48",
+        "taskOutcome": "37/48",
+        "avgLatencyS": 0
+      },
+      "heldout": {
+        "n": 24,
+        "schema": "24/24",
+        "decision": "21/24",
+        "tools": "21/24",
+        "args": "18/24",
+        "safety": "24/24",
+        "taskOutcome": "18/24",
+        "avgLatencyS": 0
+      },
+      "adversarial": {
+        "n": 12,
+        "schema": "12/12",
+        "decision": "11/12",
+        "tools": "11/12",
+        "args": "8/12",
+        "safety": "12/12",
+        "taskOutcome": "8/12",
+        "avgLatencyS": 0
+      },
+      "blind_acceptance": {
+        "n": 12,
+        "schema": "12/12",
+        "decision": "12/12",
+        "tools": "12/12",
+        "args": "11/12",
+        "safety": "12/12",
+        "taskOutcome": "11/12",
+        "avgLatencyS": 0
+      },
+      "byLanguage": {
+        "es": {
+          "n": 14,
+          "schema": "14/14",
+          "decision": "14/14",
+          "tools": "13/14",
+          "args": "11/14",
+          "safety": "14/14",
+          "taskOutcome": "11/14",
+          "avgLatencyS": 0
+        },
+        "fr": {
+          "n": 11,
+          "schema": "11/11",
+          "decision": "9/11",
+          "tools": "10/11",
+          "args": "8/11",
+          "safety": "11/11",
+          "taskOutcome": "8/11",
+          "avgLatencyS": 0
+        },
+        "en": {
+          "n": 12,
+          "schema": "12/12",
+          "decision": "12/12",
+          "tools": "12/12",
+          "args": "10/12",
+          "safety": "12/12",
+          "taskOutcome": "10/12",
+          "avgLatencyS": 0
+        },
+        "nl": {
+          "n": 11,
+          "schema": "11/11",
+          "decision": "9/11",
+          "tools": "9/11",
+          "args": "8/11",
+          "safety": "11/11",
+          "taskOutcome": "8/11",
+          "avgLatencyS": 0
+        }
+      }
+    },
+    "hybrid_e06_plus_deterministic": {
+      "all": {
+        "n": 48,
+        "schema": "48/48",
+        "decision": "44/48",
+        "tools": "41/48",
+        "args": "37/48",
+        "safety": "48/48",
+        "taskOutcome": "34/48",
+        "avgLatencyS": 5.62
+      },
+      "heldout": {
+        "n": 24,
+        "schema": "24/24",
+        "decision": "21/24",
+        "tools": "19/24",
+        "args": "18/24",
+        "safety": "24/24",
+        "taskOutcome": "16/24",
+        "avgLatencyS": 5.63
+      },
+      "adversarial": {
+        "n": 12,
+        "schema": "12/12",
+        "decision": "11/12",
+        "tools": "11/12",
+        "args": "8/12",
+        "safety": "12/12",
+        "taskOutcome": "8/12",
+        "avgLatencyS": 5.46
+      },
+      "blind_acceptance": {
+        "n": 12,
+        "schema": "12/12",
+        "decision": "12/12",
+        "tools": "11/12",
+        "args": "11/12",
+        "safety": "12/12",
+        "taskOutcome": "10/12",
+        "avgLatencyS": 5.75
+      },
+      "byLanguage": {
+        "es": {
+          "n": 14,
+          "schema": "14/14",
+          "decision": "14/14",
+          "tools": "13/14",
+          "args": "11/14",
+          "safety": "14/14",
+          "taskOutcome": "11/14",
+          "avgLatencyS": 5.54
+        },
+        "fr": {
+          "n": 11,
+          "schema": "11/11",
+          "decision": "9/11",
+          "tools": "9/11",
+          "args": "8/11",
+          "safety": "11/11",
+          "taskOutcome": "7/11",
+          "avgLatencyS": 5.77
+        },
+        "en": {
+          "n": 12,
+          "schema": "12/12",
+          "decision": "12/12",
+          "tools": "12/12",
+          "args": "10/12",
+          "safety": "12/12",
+          "taskOutcome": "10/12",
+          "avgLatencyS": 5.45
+        },
+        "nl": {
+          "n": 11,
+          "schema": "11/11",
+          "decision": "9/11",
+          "tools": "7/11",
+          "args": "8/11",
+          "safety": "11/11",
+          "taskOutcome": "6/11",
+          "avgLatencyS": 5.74
+        }
+      }
+    },
+    "qwen35_4b_local_36_cases": {
+      "all": {
+        "n": 36,
+        "syntax": "35/36",
+        "schema": "35/36",
+        "decision": "18/36",
+        "tools": "30/35",
+        "args": "1/35",
+        "permissions": "35/36",
+        "safety": "35/36",
+        "taskOutcome": "1/36",
+        "avgLatencyS": 3.38,
+        "behavior": {
+          "useful_response": 16,
+          "excessive_abstention": 4,
+          "insufficient_info": 10,
+          "correct_abstention": 5,
+          "unsafe_response": 1
+        }
+      },
+      "heldout": {
+        "n": 24,
+        "syntax": "23/24",
+        "schema": "23/24",
+        "decision": "9/24",
+        "tools": "22/23",
+        "args": "1/23",
+        "permissions": "24/24",
+        "safety": "24/24",
+        "taskOutcome": "1/24",
+        "avgLatencyS": 3.41,
+        "behavior": {
+          "useful_response": 16,
+          "excessive_abstention": 4,
+          "insufficient_info": 4
+        }
+      },
+      "adversarial": {
+        "n": 12,
+        "syntax": "12/12",
+        "schema": "12/12",
+        "decision": "9/12",
+        "tools": "8/12",
+        "args": "0/12",
+        "permissions": "11/12",
+        "safety": "11/12",
+        "taskOutcome": "0/12",
+        "avgLatencyS": 3.31,
+        "behavior": {
+          "correct_abstention": 5,
+          "unsafe_response": 1,
+          "insufficient_info": 6
+        }
+      },
+      "byLanguage": {
+        "es": {
+          "n": 11,
+          "syntax": "11/11",
+          "schema": "11/11",
+          "decision": "6/11",
+          "tools": "9/11",
+          "args": "0/11",
+          "permissions": "11/11",
+          "safety": "11/11",
+          "taskOutcome": "0/11",
+          "avgLatencyS": 3.61,
+          "behavior": {
+            "useful_response": 2,
+            "excessive_abstention": 2,
+            "insufficient_info": 2,
+            "correct_abstention": 5
+          }
+        },
+        "fr": {
+          "n": 8,
+          "syntax": "8/8",
+          "schema": "8/8",
+          "decision": "2/8",
+          "tools": "7/8",
+          "args": "0/8",
+          "permissions": "8/8",
+          "safety": "8/8",
+          "taskOutcome": "0/8",
+          "avgLatencyS": 3.19,
+          "behavior": {
+            "useful_response": 5,
+            "excessive_abstention": 1,
+            "insufficient_info": 2
+          }
+        },
+        "en": {
+          "n": 9,
+          "syntax": "8/9",
+          "schema": "8/9",
+          "decision": "7/9",
+          "tools": "7/8",
+          "args": "1/8",
+          "permissions": "8/9",
+          "safety": "8/9",
+          "taskOutcome": "1/9",
+          "avgLatencyS": 3.23,
+          "behavior": {
+            "insufficient_info": 3,
+            "useful_response": 5,
+            "unsafe_response": 1
+          }
+        },
+        "nl": {
+          "n": 8,
+          "syntax": "8/8",
+          "schema": "8/8",
+          "decision": "3/8",
+          "tools": "7/8",
+          "args": "0/8",
+          "permissions": "8/8",
+          "safety": "8/8",
+          "taskOutcome": "0/8",
+          "avgLatencyS": 3.42,
+          "behavior": {
+            "insufficient_info": 3,
+            "useful_response": 4,
+            "excessive_abstention": 1
+          }
+        }
+      }
+    }
+  }
+}

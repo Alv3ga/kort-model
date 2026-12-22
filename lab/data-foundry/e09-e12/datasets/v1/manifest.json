@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "e09-e12-parallel-suites-v1",
+  "mission": "M03c",
+  "generatedAt": "2026-12-21T02:17:49.327Z",
+  "executionMode": "cpu_prepared_0_ccu",
+  "suites": {
+    "E09": {
+      "file": "e09-cases.json",
+      "title": "Memoria longitudinal, temporalidad, correcciones y revocación",
+      "contract": "bitemporal-memory-v1",
+      "caseCount": 4,
+      "sha256": "8b1be69afda6d5474102c00d40954f22866bfabe1e26f360abcbe62fe095d0b3"
+    },
+    "E10": {
+      "file": "e10-cases.json",
+      "title": "Proactividad contextual y ejecución gobernada",
+      "contract": "proactivity-gate-v1",
+      "caseCount": 4,
+      "sha256": "40bb83507ca67853623a2316cec4acbf88697d5dc8a09cbecef00a95d6908109"
+    },
+    "E11": {
+      "file": "e11-cases.json",
+      "title": "Comunicación multilingüe natural (ES/FR/EN/NL) y voz (sin clonación)",
+      "contract": "multilingual-voice-no-clone-v1",
+      "caseCount": 4,
+      "sha256": "265f7b1c828789e6f06ae4a48715e0c65fd9c9c5ab29702496409562cad68933"
+    },
+    "E12": {
+      "file": "e12-cases.json",
+      "title": "Razonamiento, planificación, comparación de alternativas y regresión",
+      "contract": "planning-regression-v1",
+      "caseCount": 4,
+      "sha256": "613a585a9b8166c5ee753120339e894a0b327cd5f0c32c8ff010bfff852f2c3b"
+    }
+  },
+  "skydivIntakeContract": {
+    "enabled": true,
+    "piiFreeRequired": true,
+    "acceptedExperiments": [
+      "E08",
+      "E09",
+      "E10",
+      "E11",
+      "E12"
+    ],
+    "purpose": "Convertir deficiencias reales detectadas por Skydiv en casos sintéticos reproducibles de regresión."
+  }
+}

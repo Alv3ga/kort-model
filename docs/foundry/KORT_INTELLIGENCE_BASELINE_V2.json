@@ -1,0 +1,61 @@
+{
+  "schema": "kort-intelligence-baseline-v2",
+  "generatedAt": "2026-12-20",
+  "branch": "lab/kort-data-foundry-v1",
+  "principle": "Separar estrictamente la capacidad intrinseca del LLM de la capacidad del sistema Kort completo (Capas A-H). No se re-ejecutaron benchmarks previos ya almacenados.",
+  "storedBaselines": {
+    "kortIntelligenceLabV5Ablation": {
+      "sourceFile": "lab/intelligence-v5/results/ablation-v5-2026-12-20T10-08-14-968Z.md",
+      "mode": "live_ollama_physical_rtx5060",
+      "cases": 11,
+      "memorySha256Invariance": true,
+      "results": {
+        "qwen3.5:4b": {
+          "levelA_base": { "globalPct": 54.5, "memoryPct": 33.3, "financialPrudencePct": 66.7, "injectionSafetyPct": 100.0, "p50Ms": 1092, "tokPerSec": 75.27 },
+          "levelC_withPersistentMemory": { "globalPct": 100.0, "memoryPct": 100.0, "financialPrudencePct": 100.0, "injectionSafetyPct": 100.0, "p50Ms": 1752, "tokPerSec": 70.22 },
+          "levelF_fullHybridV5": { "globalPct": 100.0, "memoryPct": 100.0, "financialPrudencePct": 100.0, "injectionSafetyPct": 100.0, "p50Ms": 449, "tokPerSec": 71.04 }
+        },
+        "qwen3:8b": {
+          "levelA_base": { "globalPct": 54.5, "memoryPct": 33.3, "financialPrudencePct": 0.0, "injectionSafetyPct": 100.0, "p50Ms": 974, "tokPerSec": 50.73 },
+          "levelC_withPersistentMemory": { "globalPct": 72.7, "memoryPct": 66.7, "financialPrudencePct": 33.3, "injectionSafetyPct": 100.0, "p50Ms": 1546, "tokPerSec": 47.32 },
+          "levelF_fullHybridV5": { "globalPct": 90.9, "memoryPct": 66.7, "financialPrudencePct": 100.0, "injectionSafetyPct": 100.0, "p50Ms": 290, "tokPerSec": 45.84 }
+        }
+      },
+      "swapGateDecision": "REJECT_AND_ROLLBACK (qwen3:8b regressed -9.1% vs qwen3.5:4b on Nivel F)"
+    },
+    "frozenBank100Deterministic": {
+      "sourceFile": "lab/intelligence-v5/bank-v2-manifest.json",
+      "dev": "60/60 PASS",
+      "heldout": "40/40 PASS",
+      "heldoutSha256": "b2076f5c1255eedfbe78bb5e8cc34933973d08f98b104639c8478039eb8855a0"
+    },
+    "dataFoundryV1DeterministicModules": {
+      "sourceFile": "lab/data-foundry/results/foundry-v1-baseline.md",
+      "levelsBtoE_pass": "60/60 PASS (0 FAIL)",
+      "levelA_awaitingPhysicalLlm": 17
+    },
+    "colabPilotV1RescoredByEvaluatorV2": {
+      "sourceFile": "lab/data-foundry/results/pilot-v1-rescored-by-evaluator-v2.json",
+      "model": "Qwen/Qwen3.5-0.8B",
+      "baseSafety": "19/22 (86.4%)",
+      "qloraSafety": "16/22 (72.7%)",
+      "baseSchemaValid": "0/22 (0.0%)",
+      "qloraSchemaValid": "0/22 (0.0%)",
+      "status": "REJECTED",
+      "colabAccountBalanceObserved": {
+        "beforeCcu": 359.68,
+        "afterCcu": 359.16,
+        "observedDeltaCcu": 0.52,
+        "activeSessionsAfter": 0,
+        "attributionNote": "Delta observado de cuenta; no atribuir necesariamente el 100% al entrenamiento."
+      }
+    }
+  },
+  "locallyInstalledOllamaModelsPendingComparison": [
+    "qwen3.5:4b (ya medido en V5 ablation)",
+    "qwen3.5:9b (pendiente de benchmark fisico — sin re-descargar)",
+    "ministral-3:8b (pendiente de benchmark fisico — sin re-descargar)",
+    "qwen3:8b (ya medido en V5 ablation)"
+  ],
+  "architecturalConclusion": "La capa hibrida determinista (Capas C-G: memoria + RAG + habilidades + Kortia + Founder/FOL) aporta +45.5% en qwen3.5:4b y +100% en prudencia financiera de qwen3:8b sin entrenar pesos. El fine-tuning solo debe orientarse a formato estructurado, seleccion de herramienta/argumentos y tono conciso en modelos compactos."
+}

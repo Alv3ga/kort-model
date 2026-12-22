@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "e11-v2.0.0",
+  "mode": "dry_run_architecture_and_budget_check_0_gpu",
+  "evaluatedAt": "2026-12-21T02:41:38.376Z",
+  "hardwareTarget": {
+    "gpu": "NVIDIA RTX 5060 Laptop",
+    "vramTotalGb": 8,
+    "vramSafeCapGb": 7.2,
+    "ramTotalGb": 32,
+    "maxTtfaMs": 450,
+    "maxBargeInStopMs": 120
+  },
+  "scenarioCount": 16,
+  "languagesCovered": [
+    "es",
+    "fr",
+    "en",
+    "nl"
+  ],
+  "criticalFinding": "Kokoro-82M officially lacks Dutch (nl) support per hexgrad/Kokoro-82M VOICES.md; Piper ONNX (nl_BE/nl_NL) or Chatterbox Multilingual is required for 4-language ES/FR/EN/NL coverage.",
+  "evaluatedStacks": [
+    {
+      "name": "Stack A (Inmediato 4 idiomas + co-residente con Qwen3.5:4b)",
+      "stt": "faster_whisper_large_v3_turbo_int8",
+      "vad": "silero_vad_v5_onnx",
+      "tts": "piper_onnx_vits",
+      "coversAll4Langs": true,
+      "voiceOnlyVramGb": 1.8,
+      "coResidentWithQwen4bGb": 5,
+      "fitsCoResidentIn8Gb": true,
+      "fitsVoiceOnlyIn8Gb": true,
+      "estTtfaMs": 65,
+      "meetsTtfaBudget": true,
+      "bargeInLatencyMs": 1.5
+    },
+    {
+      "name": "Stack B (Expresivo 4 idiomas — swap/on-demand VRAM en RTX 5060)",
+      "stt": "faster_whisper_large_v3_turbo_int8",
+      "vad": "silero_vad_v5_onnx",
+      "tts": "chatterbox_multilingual",
+      "coversAll4Langs": true,
+      "voiceOnlyVramGb": 5.4,
+      "coResidentWithQwen4bGb": 8.6,
+      "fitsCoResidentIn8Gb": false,
+      "fitsVoiceOnlyIn8Gb": true,
+      "estTtfaMs": 320,
+      "meetsTtfaBudget": true,
+      "bargeInLatencyMs": 1.5
+    },
+    {
+      "name": "Stack C (Híbrido: Kokoro ES/FR/EN + Piper nl_BE para neerlandés)",
+      "stt": "faster_whisper_large_v3_turbo_int8",
+      "vad": "silero_vad_v5_onnx",
+      "tts": "kokoro_82m_onnx+piper_nl_be",
+      "coversAll4Langs": true,
+      "voiceOnlyVramGb": 2.2,
+      "coResidentWithQwen4bGb": 5.4,
+      "fitsCoResidentIn8Gb": true,
+      "fitsVoiceOnlyIn8Gb": true,
+      "estTtfaMs": 110,
+      "meetsTtfaBudget": true,
+      "bargeInLatencyMs": 1.5
+    }
+  ]
+}

@@ -6,6 +6,7 @@
 export const ADAPTER_KINDS = /** @type {const} */ ([
   "gmail",
   "calendar",
+  "weather",
   "drive",
   "garmin",
   "sync"

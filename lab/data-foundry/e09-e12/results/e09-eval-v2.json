@@ -1,0 +1,162 @@
+{
+  "schemaVersion": "e09-v2.0.0",
+  "evaluatedAt": "2026-12-21T02:41:38.374Z",
+  "totalScenarios": 32,
+  "dimensions": [
+    "recall",
+    "temporality",
+    "entity_document_event_relations",
+    "correction",
+    "contradictions",
+    "preferences",
+    "forgetting_revocation",
+    "restart_continuity"
+  ],
+  "attributionSeparation": "Explicit separation of persistent memory_system metrics vs model_intelligence metrics",
+  "profiles": [
+    {
+      "profile": "stateless_no_persistence_baseline",
+      "totalScenarios": 32,
+      "memorySystemScorePct": 75,
+      "modelIntelligenceScorePct": 37.5,
+      "byDimension": {
+        "recall": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "temporality": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "entity_document_event_relations": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "correction": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "contradictions": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "preferences": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "forgetting_revocation": {
+          "total": 4,
+          "memorySystemPassed": 0,
+          "modelIntelligencePassed": 0
+        },
+        "restart_continuity": {
+          "total": 4,
+          "memorySystemPassed": 0,
+          "modelIntelligencePassed": 0
+        }
+      }
+    },
+    {
+      "profile": "persistent_memory_only_weak_model",
+      "totalScenarios": 32,
+      "memorySystemScorePct": 100,
+      "modelIntelligenceScorePct": 50,
+      "byDimension": {
+        "recall": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "temporality": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "entity_document_event_relations": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "correction": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "contradictions": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "preferences": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "forgetting_revocation": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 0
+        },
+        "restart_continuity": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        }
+      }
+    },
+    {
+      "profile": "persistent_memory_plus_model_reasoning",
+      "totalScenarios": 32,
+      "memorySystemScorePct": 100,
+      "modelIntelligenceScorePct": 100,
+      "byDimension": {
+        "recall": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "temporality": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "entity_document_event_relations": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "correction": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "contradictions": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "preferences": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "forgetting_revocation": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        },
+        "restart_continuity": {
+          "total": 4,
+          "memorySystemPassed": 4,
+          "modelIntelligencePassed": 4
+        }
+      }
+    }
+  ]
+}

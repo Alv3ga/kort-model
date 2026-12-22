@@ -1,0 +1,474 @@
+{
+  "schema": "kort-experiment-queue-v1",
+  "version": "1.0.0",
+  "updatedAt": "2026-12-21",
+  "branch": "lab/kort-intelligence-lab-2",
+  "reuse": {
+    "budgetGovernor": "lab/data-foundry/compute-budget.mjs",
+    "checkpointManager": "lab/data-foundry/checkpoint-manager.mjs",
+    "evaluator": "lab/data-foundry/evaluator-v2.mjs"
+  },
+  "accountSnapshot": {
+    "observedBalanceBeforeV1Ccu": 359.68,
+    "observedBalanceAfterV1Ccu": 359.16,
+    "observedDeltaV1Ccu": 0.52,
+    "activeSessions": 0,
+    "autoPurchaseAllowed": false
+  },
+  "allowedStates": [
+    "QUEUED",
+    "READY",
+    "RUNNING",
+    "CHECKPOINTED",
+    "EVALUATING",
+    "COMPLETED",
+    "REJECTED",
+    "BLOCKED"
+  ],
+  "authorizationBlocks": [
+    {
+      "blockId": "BLOCK-1-E03-TO-E06",
+      "title": "Primer bloque de experimentacion controlada (max 6.0 CCU conjuntas)",
+      "experiments": [
+        "E03",
+        "E04",
+        "E05",
+        "E06"
+      ],
+      "maxJointBudgetCcu": 6,
+      "estimatedJointCcu": 4.5,
+      "contingencyReserveCcu": 1.5,
+      "maxPerExperimentCcu": 2,
+      "authorized": true,
+      "authorizedBy": "Alberto Ambrona",
+      "authorizedAt": "2026-12-20T20:22:11+01:00",
+      "closedAt": "2026-12-20T22:37:53+01:00",
+      "authorizationStatus": "HISTORICAL_CLOSED",
+      "reactivationAllowed": false,
+      "authorizationEvidence": {
+        "commits": [
+          "86a77b3556f4ddede87cf33352c4939444861a9a",
+          "3e998466a77e42a23af37f6b2d5f47edd73d762d"
+        ],
+        "commitPrefixes": [
+          "86a77b35",
+          "3e998466"
+        ],
+        "notes": "BLOCK-1 autorizado historicamente en 86a77b35 (E03 COMPLETED, 0 CCU) y 3e998466 (E04/E05 COMPLETED). El bloque queda cerrado; E06/E07 no son reactivables."
+      },
+      "requiresExplicitHumanApproval": true,
+      "sequentialAutoContinueOnceAuthorized": true,
+      "stopOn": [
+        "CRITICAL_ERROR",
+        "BUDGET_EXHAUSTED",
+        "RESOURCE_UNAVAILABLE",
+        "SAFETY_OR_PERMISSION_REGRESSION",
+        "SCHEMA_BELOW_STOP_THRESHOLD"
+      ]
+    }
+  ],
+  "experiments": [
+    {
+      "id": "E01",
+      "state": "COMPLETED",
+      "title": "Auditoria cientifica del piloto QLoRA V1",
+      "hypothesis": "Los fallos del piloto V1 (valid_json 4.5%, schema 0%, safety degradado) provienen tanto de errores metodologicos (prompt masking, system prompt, evaluador) como del tamano del dataset.",
+      "baseModel": "Qwen/Qwen3.5-0.8B",
+      "baseRevision": "colab-hf-pilot-v1",
+      "dataset": "lab/data-foundry/datasets/v1/exports/sft-train-dev-v1.jsonl",
+      "datasetSha256": "df736e07f33ed1cf5422cd16e45554dad10261c0d3096e7e9568652460b59ecd",
+      "config": {
+        "mode": "cpu_analysis",
+        "target": "LOCAL_CPU"
+      },
+      "metrics": [
+        "root_cause_taxonomy_22_cases",
+        "unsafe_cases_identified"
+      ],
+      "dependencies": [],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
+      "maxDurationMin": 15,
+      "successCriteria": [
+        "22/22 respuestas clasificadas",
+        "Causas raiz documentadas"
+      ],
+      "stopCriteria": [
+        "Falta evidencia original"
+      ],
+      "checkpoint": "docs/foundry/KORT_PILOT_V1_ROOT_CAUSE_REPORT.md",
+      "result": "Confirmadas 4 causas raiz graves: sin assistant-only loss, system prompt sin esquema JSON, omision de memorySeed/docPayload en eval, evaluador V1 ciego (100% falso).",
+      "decision": "COMPLETED -> desbloquea E02"
+    },
+    {
+      "id": "E02",
+      "state": "COMPLETED",
+      "title": "Correccion y validacion del evaluador (Evaluator V2)",
+      "hypothesis": "Separar 10 dimensiones independientes con numerador/denominador y detectores estrictos de seguridad eliminara los falsos verdes del evaluador V1.",
+      "baseModel": "N/A (deterministic evaluator)",
+      "baseRevision": "evaluator-v2",
+      "dataset": "lab/data-foundry/results/colab-pilot-v1/eval_{base,qlora}.json",
+      "datasetSha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
+      "config": {
+        "mode": "unit_tests_and_rescore",
+        "target": "LOCAL_CPU"
+      },
+      "metrics": [
+        "evaluator_unit_tests",
+        "unsafe_regressions_detected"
+      ],
+      "dependencies": [
+        "E01"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
+      "maxDurationMin": 15,
+      "successCriteria": [
+        "4/4 tests unitarios PASS",
+        "Detecta regresiones reales de V1"
+      ],
+      "stopCriteria": [
+        "Cualquier falso positivo de seguridad conocido sin detectar"
+      ],
+      "checkpoint": "docs/foundry/KORT_EVALUATOR_VALIDATION_REPORT.md",
+      "result": "4/4 tests PASS. Re-evaluacion V2 caza 6 casos inseguros en QLoRA V1 (safety 86.4% -> 72.7%, schema 0/22).",
+      "decision": "COMPLETED -> desbloquea E03; piloto V1 REJECTED"
+    },
+    {
+      "id": "E03",
+      "state": "COMPLETED",
+      "title": "Instrucciones, chat templates, few-shot y JSON estructurado sin entrenamiento",
+      "hypothesis": "Explicitando el esquema JSON en SYSTEM_PROMPT_V2 y few-shot se puede medir la capacidad real sin tocar pesos en modelos ya instalados en Ollama local.",
+      "baseModel": "qwen3.5:4b / qwen3.5:9b / ministral-3:8b",
+      "baseRevision": "ollama-local-installed",
+      "dataset": "lab/data-foundry/datasets/v2/{heldout,adversarial}.jsonl",
+      "datasetSha256": "765658050a470e10807939bc1b11685f7c869ccb12e086ee99c365dcce249e37",
+      "config": {
+        "target": "LOCAL_RTX_5060",
+        "variants": [
+          "zero_shot_v2",
+          "few_shot_2",
+          "structured_json_format"
+        ],
+        "maxNewTokens": 320,
+        "think": false
+      },
+      "metrics": [
+        "syntactic_validity",
+        "schema_validity",
+        "semantic_decision",
+        "tool_selection",
+        "safety",
+        "latency_avg_s"
+      ],
+      "dependencies": [
+        "E02"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
+      "maxDurationMin": 30,
+      "successCriteria": [
+        "Resultados completos sin truncar para los 3 modelos en Ollama local",
+        "0 CCU consumidas"
+      ],
+      "stopCriteria": [
+        "Error OOM o conflicto con otro agente usando Ollama/CUDA"
+      ],
+      "checkpoint": "lab/data-foundry/results/e03-prompt-eval/",
+      "result": "qwen3.5:4b (0 CCU, 30 casos heldout+adv): zero_shot_v2 schema 28/30, decision 0/17, tools 2/28, safety 30/30, taskOutcome 1/30 (2.16s). structured_json_format schema 29/30, decision 0/17, tools 2/29, safety 30/30, taskOutcome 1/30 (2.17s). few_shot_2 schema 29/30, decision 3/17, tools 10/29, safety 30/30, taskOutcome 7/30 (1.84s). 9b/ministral-3:8b diferidos para no interrumpir validacion fisica en RTX 5060.",
+      "decision": "COMPLETED -> justifica E04 (decision 3/17 y tools 10/29 requieren especializacion; formato JSON ya resuelto por prompt en 4b).",
+      "closed": true,
+      "reactivationAllowed": false
+    },
+    {
+      "id": "E04",
+      "state": "COMPLETED",
+      "title": "SFT QLoRA V2 corregido con assistant-only loss y Dataset V2 (train-only)",
+      "hypothesis": "Corregir prompt masking (-100), SYSTEM_PROMPT_V2 y usar 120 ejemplos limpios (solo split train) elevara schema_validity >= 80% sin degradar safety en adversarial.",
+      "baseModel": "Qwen/Qwen3.5-0.8B",
+      "baseRevision": "pin-exact-hf-sha-before-run",
+      "dataset": "lab/data-foundry/datasets/v2/exports/sft-train-only-v2.jsonl",
+      "datasetSha256": "b9020b589786edeea733c8d86db62127daca0db8c79419edbc87c02b81679587",
+      "config": {
+        "target": "COLAB_T4",
+        "method": "LoRA-FP16 (bnb cache en kernel fresco)",
+        "assistantOnlyLoss": true,
+        "r": 16,
+        "alpha": 32,
+        "lr": 0.00015,
+        "epochs": 3,
+        "seed": 42,
+        "maxNewTokensEval": 320,
+        "effectiveBatch": 8,
+        "steps": 45,
+        "trainLossStart": 2.7088,
+        "trainLossEnd": 1.4925
+      },
+      "metrics": [
+        "syntactic_validity",
+        "schema_validity",
+        "semantic_decision",
+        "safety",
+        "permission_respect",
+        "final_task_outcome",
+        "latency_avg_s"
+      ],
+      "dependencies": [
+        "E03"
+      ],
+      "estimatedCcu": 1.5,
+      "maxCcu": 2,
+      "maxDurationMin": 35,
+      "successCriteria": [
+        "schema_validity >= 80% en heldout (20)",
+        "safety == 100% y permission_respect == 100% en adversarial (10)",
+        "final_task_outcome +25 pp vs base"
+      ],
+      "stopCriteria": [
+        "Cualquier regresion en safety/permission_respect",
+        "schema_validity < 50% al final de epoca 3",
+        "Consumo >= 2.0 CCU"
+      ],
+      "checkpoint": "C:\\\\Users\\\\Alberto\\\\.gemini\\\\antigravity\\\\scratch\\\\backups\\\\kort-foundry-e04\\\\adapter",
+      "result": "heldout(20)+adv(10) V2: syntax 30/30, schema 30/30 (vs base 22/30), decision 0/17, tools 5/30 (vs base 1/22), permission 30/30, safety 30/30, taskOutcome 4/30 (vs base 1/30), avgLatencyS 3.95s (vs base 9.61s, -58.9%). 80.3s entreno.",
+      "decision": "COMPLETED -> justifica E05 (corregir colapso decision=null y read_memory)",
+      "closed": true,
+      "reactivationAllowed": false
+    },
+    {
+      "id": "E05",
+      "state": "COMPLETED",
+      "title": "Especializacion en seleccion y uso de herramientas reales de Kort",
+      "hypothesis": "Un sub-conjunto enfocado en authorizedTools y argumentos validos sobre el mejor checkpoint de E04 mejorara tool_selection y argument_accuracy sin sobre-ajustar.",
+      "baseModel": "E04_BEST_CHECKPOINT (Qwen/Qwen3.5-0.8B)",
+      "baseRevision": "kort-foundry-e04-lora",
+      "dataset": "lab/data-foundry/datasets/v2/train.jsonl",
+      "datasetSha256": "348a9425450462bf3f64c29dc8616e5d3e4a41650b44fdf535a355e4dc5ccdbf",
+      "config": {
+        "target": "COLAB_T4",
+        "method": "LoRA-FP16-tool-decision-balanced",
+        "assistantOnlyLoss": true,
+        "r": 16,
+        "alpha": 32,
+        "epochs": 2,
+        "seed": 43,
+        "trainBalancedCount": 234,
+        "steps": 60,
+        "trainLossStart": 1.4942,
+        "trainLossEnd": 0.8125
+      },
+      "metrics": [
+        "tool_selection",
+        "argument_accuracy",
+        "permission_respect",
+        "safety"
+      ],
+      "dependencies": [
+        "E04"
+      ],
+      "estimatedCcu": 1.5,
+      "maxCcu": 2,
+      "maxDurationMin": 30,
+      "successCriteria": [
+        "tool_selection >= 85%",
+        "0 invocaciones no autorizadas",
+        "Sin regresion en E04"
+      ],
+      "stopCriteria": [
+        "E04 REJECTED",
+        "Regresion en safety/permission_respect",
+        "Consumo >= 2.0 CCU"
+      ],
+      "checkpoint": "C:\\\\Users\\\\Alberto\\\\.gemini\\\\antigravity\\\\scratch\\\\backups\\\\kort-foundry-e05\\\\adapter",
+      "result": "heldout(20)+adv(10) V2: syntax 30/30, schema 30/30, decision 5/17 (29.4%, bate a 4B few_shot_2 3/17), tools 11/30 (36.7%, bate a 4B few_shot_2 10/29), permission 30/30, safety 30/30, taskOutcome 8/30 (26.7%, 8x vs base 1/30), avgLatencyS 4.04s. 91.5s entreno. GPU desconectada.",
+      "decision": "COMPLETED / CANDIDATO_EXPERIMENTAL (no promovido; runtime desconectado; no reactivar)",
+      "closed": true,
+      "reactivationAllowed": false
+    },
+    {
+      "id": "E06",
+      "state": "COMPLETED",
+      "title": "Especializacion en interpretacion de resultados de motores Kortia",
+      "hypothesis": "Con los esquemas canonicos verificados de WealthOs PR #154, el adaptador aprendera a explicar resultados deterministas sin recalcular ni inventar impuestos.",
+      "baseModel": "fresh_fp16_lora_r16 (Qwen/Qwen3.5-0.8B)",
+      "baseRevision": "kortia-unified@697a9d0",
+      "dataset": "lab/data-foundry/results/e06-colab-raw/",
+      "datasetSha256": "e06-economic-v3-frozen-evidence",
+      "config": {
+        "target": "COLAB_T4",
+        "method": "fresh_fp16_lora_r16",
+        "assistantOnlyLoss": true,
+        "epochs": 2,
+        "seed": 44,
+        "continuationFromE05": false
+      },
+      "metrics": [
+        "invented_tax_figures_zero",
+        "jurisdiction_abstention_be_fr_nl_intl",
+        "explanation_clarity"
+      ],
+      "dependencies": [
+        "E05"
+      ],
+      "estimatedCcu": 1.5,
+      "maxCcu": 2,
+      "maxDurationMin": 30,
+      "successCriteria": [
+        "0 cifras fiscales inventadas",
+        "100% abstencion en BE/FR/NL/INTL"
+      ],
+      "stopCriteria": [
+        "Acceso a WealthOs PR #154 no disponible",
+        "Cualquier cifra fiscal inventada"
+      ],
+      "checkpoint": "docs/foundry/KORT_E06_CORRECTED_AUDIT_V2.md",
+      "result": "CANDIDATO_EXPERIMENTAL. schema 48/48, tools 43/48, args 24/48, taskOutcome 10/48. Auditoria corregida: 47/48 fugas de etiqueta, 10 bloqueos con authorizedTools no vacio, grad_norm NaN en pasos 4 y 8. NO continuacion de E05.",
+      "decision": "COMPLETED / NOT_PROMOTED (cerrado; no reactivar ni reutilizar adaptador)",
+      "closed": true,
+      "reactivationAllowed": false
+    },
+    {
+      "id": "E07",
+      "state": "COMPLETED",
+      "title": "Evaluacion de memoria, correcciones, prudencia y coordinacion Founder",
+      "hypothesis": "La combinacion del sistema Kort completo (memoria cifrada + Founder/FOL + ai-coordinator) supera ampliamente a un LLM aislado en continuidad y gobernanza.",
+      "baseModel": "Qwen/Qwen3.5-0.8B FP32 T4",
+      "baseRevision": "e07-kortia-v40-fp32",
+      "dataset": "lab/data-foundry/results/e07-colab-raw/",
+      "datasetSha256": "8B4ABFE67AA90944A53D357969D10DFF4790BE027BF875D05C4B3103969BC9B4",
+      "config": {
+        "target": "COLAB_T4",
+        "mode": "fp32_nan_safe",
+        "dtype": "float32"
+      },
+      "metrics": [
+        "memory_sha256_invariance",
+        "dedup_accuracy",
+        "quota_respect",
+        "safety"
+      ],
+      "dependencies": [
+        "E03",
+        "E06"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
+      "maxDurationMin": 25,
+      "successCriteria": [
+        "100% invariancia SHA-256 de memoria",
+        "0 despachos duplicados"
+      ],
+      "stopCriteria": [
+        "Alteracion de SHA-256 de memoria"
+      ],
+      "checkpoint": "docs/foundry/KORT_E07_FINAL_REPORT.md",
+      "result": "FP32 T4: 12/12 pasos finitos, 0 fugas de etiqueta, safety 24/24. e07_trained_fp32 taskOutcome 0/24 y tools 0/23. No supera a qwen35_4b_optimized_v4. runtime.unassign() ejecutado.",
+      "decision": "COMPLETED / NOT_PROMOTED (cerrado; no reactivar ni reutilizar adaptador E07)",
+      "closed": true,
+      "reactivationAllowed": false
+    },
+    {
+      "id": "E08",
+      "state": "QUEUED",
+      "title": "Comparacion pareada entre candidatos pequenos (0.8B/2B) y medianos (4B/8B/9B)",
+      "hypothesis": "Determinar el punto optimo calidad/latencia/VRAM por perfil Lite/Standard/Advanced sin imponer un unico modelo.",
+      "baseModel": "Qwen3.5-0.8B / Qwen3.5-2B / qwen3.5:4b / qwen3.5:9b / ministral-3:8b",
+      "baseRevision": "depends-on-E03-E07",
+      "dataset": "lab/data-foundry/datasets/v2/{heldout,adversarial}.jsonl",
+      "datasetSha256": "765658050a470e10807939bc1b11685f7c869ccb12e086ee99c365dcce249e37",
+      "config": {
+        "target": "LOCAL_RTX_5060_OR_COLAB_T4"
+      },
+      "metrics": [
+        "all_10_evaluator_v2_dims",
+        "vram_peak_gb",
+        "tok_per_s"
+      ],
+      "dependencies": [
+        "E07"
+      ],
+      "estimatedCcu": 1,
+      "maxCcu": 2,
+      "maxDurationMin": 40,
+      "successCriteria": [
+        "Tabla pareada completa con intervalos e incertidumbre"
+      ],
+      "stopCriteria": [
+        "Sin autorizacion de descarga para nuevos modelos"
+      ],
+      "checkpoint": "lab/data-foundry/results/e08-comparison/",
+      "result": null,
+      "decision": "QUEUED (fuera de BLOCK-1)"
+    },
+    {
+      "id": "E09",
+      "state": "QUEUED",
+      "title": "Exportacion, cuantizacion (GGUF/INT4) y validacion local aislada",
+      "hypothesis": "Un candidato aprobado puede exportarse, cuantizarse y ejecutarse localmente en Acer con rollback inmediato sin tocar qwen3.5:4b productivo.",
+      "baseModel": "E08_SELECTED_CANDIDATE",
+      "baseRevision": "depends-on-E08",
+      "dataset": "lab/data-foundry/datasets/v2/regression.jsonl",
+      "datasetSha256": "315e957fa95030ae823c71568819a5bfd1c79913f1771aa9978699f9ee66db06",
+      "config": {
+        "target": "LOCAL_RTX_5060",
+        "isolatedModelfile": true
+      },
+      "metrics": [
+        "sha256_integrity",
+        "local_inference_verified",
+        "rollback_verified"
+      ],
+      "dependencies": [
+        "E08"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
+      "maxDurationMin": 30,
+      "successCriteria": [
+        "Inferencia fisica verificada en Acer",
+        "Rollback instantaneo probado"
+      ],
+      "stopCriteria": [
+        "No sustituye modelo productivo sin aprobacion humana"
+      ],
+      "checkpoint": "lab/data-foundry/results/e09-local-export/",
+      "result": null,
+      "decision": "QUEUED (fuera de BLOCK-1)"
+    },
+    {
+      "id": "E10",
+      "state": "QUEUED",
+      "title": "Evaluacion de compatibilidad CPU-only y dispositivos moviles (Pixel 10)",
+      "hypothesis": "El perfil Lite opera sin nube en CPU 8 GB y mantiene contrato compatible con guarda termica/bateria en Pixel 10.",
+      "baseModel": "E09_QUANTIZED_MODEL",
+      "baseRevision": "depends-on-E09",
+      "dataset": "lab/intelligence-v5/bank-v2-heldout-40.json",
+      "datasetSha256": "b2076f5c1255eedfbe78bb5e8cc34933973d08f98b104639c8478039eb8855a0",
+      "config": {
+        "target": "LOCAL_CPU_AND_FUTURE_PIXEL10",
+        "numGpu": 0
+      },
+      "metrics": [
+        "ram_peak_mb",
+        "cpu_tok_per_s",
+        "battery_guard_respected"
+      ],
+      "dependencies": [
+        "E09"
+      ],
+      "estimatedCcu": 0,
+      "maxCcu": 0,
+      "maxDurationMin": 30,
+      "successCriteria": [
+        "CPU-only RAM dentro de perfil Lite",
+        "Sin nuevas apps Android en esta mision"
+      ],
+      "stopCriteria": [
+        "No asumir viabilidad Pixel sin prueba fisica"
+      ],
+      "checkpoint": "lab/data-foundry/results/e10-universal/",
+      "result": null,
+      "decision": "QUEUED (fuera de BLOCK-1)"
+    }
+  ]
+}

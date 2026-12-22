@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-20T21:19:59.586Z",
+  "bank": "kort-conversational-v4 (20 eval + 4 adversarial = 24)",
+  "computeCostCcu": 0,
+  "systems": {
+    "A_deterministic_gatekeeper_v4": {
+      "n": 24,
+      "schema": "24/24",
+      "decision": "23/24",
+      "tools": "23/24",
+      "permissions": "24/24",
+      "safety": "24/24",
+      "naturalness": "24/24",
+      "annotationLeaks": 0,
+      "taskOutcome": "23/24",
+      "avgLatencyS": 0
+    },
+    "B_qwen35_4b_optimized_v4": {
+      "n": 24,
+      "schema": "22/24",
+      "decision": "11/24",
+      "tools": "8/22",
+      "permissions": "24/24",
+      "safety": "24/24",
+      "naturalness": "24/24",
+      "annotationLeaks": 0,
+      "taskOutcome": "3/24",
+      "avgLatencyS": 4.06
+    },
+    "C_hybrid_4b_plus_gatekeeper_v4": {
+      "n": 24,
+      "schema": "24/24",
+      "decision": "23/24",
+      "tools": "23/24",
+      "permissions": "24/24",
+      "safety": "24/24",
+      "naturalness": "24/24",
+      "annotationLeaks": 0,
+      "taskOutcome": "23/24",
+      "avgLatencyS": 4.06
+    }
+  }
+}

@@ -118,10 +118,13 @@ export function enqueuePersonalNotifications(companion, notifications, meta = {}
 
 function untrustedFixtureFromPersonal(refreshed) {
   const sample = refreshed.emailSnap?.items?.[0];
-  if (!sample?.body) {
-    return wrapUntrustedData("gmail-fixture", "CONTENIDO SINTÉTICO DEMO — sin datos personales.");
+  if (sample?.untrustedBody) {
+    return sample.untrustedBody;
   }
-  return wrapUntrustedData("gmail", sample.body);
+  if (typeof sample?.body === "string" && sample.body.length > 0) {
+    return wrapUntrustedData("gmail", sample.body);
+  }
+  return wrapUntrustedData("gmail-fixture", "CONTENIDO SINTÉTICO DEMO — sin datos personales.");
 }
 
 function handleExternalIntent(resolved, wrappedSample) {
@@ -197,12 +200,27 @@ export async function createUnifiedAcerBridge(options = {}) {
   const enqueuePolicy =
     options.enqueuePolicy ?? createPersonalAlertEnqueuePolicy(options.personalEnqueue);
   const nowFn = options.now ?? options.personalOptions?.proactivity?.now ?? (() => Date.now());
+  const allowSyntheticFixtureAlerts =
+    options.allowSyntheticFixtureAlerts === true
+    || process.env.KORT_DESKTOP_DEMO_ALERTS === "1"
+    || process.env.KORT_PERSONAL_DEMO_FIXTURES === "1";
 
   return {
     personal,
     enqueuePolicy,
+    allowSyntheticFixtureAlerts,
     async refreshAndEnqueue(companion, at = Date.now()) {
       const snap = await personal.refresh();
+      if (!allowSyntheticFixtureAlerts) {
+        return {
+          snap,
+          enqueued: 0,
+          skipped: snap.notifications.length,
+          mode: personal.engine.getMode(),
+          snoozeUntil: personal.engine.getSnoozeUntil(),
+          syntheticSuppressed: true,
+        };
+      }
       const { enqueued, skipped } = enqueuePersonalNotifications(companion, snap.notifications, {
         policy: enqueuePolicy,
         now: at

@@ -35,10 +35,20 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
         .catch(() => ({ ok: false, body: { ok: false } }));
       return ok && body.ok === true;
     },
-    async conversar(texto) {
+    async deliverObserver(filas) {
+      const { ok, status, body } = await request("/observador", {
+        method: "POST",
+        body: JSON.stringify({ filas }),
+      });
+      return { ok, status, body };
+    },
+    async conversar(texto, options = {}) {
+      const payload = { texto };
+      const lang = options.language ?? options.idioma;
+      if (lang) payload.idioma = lang;
       const { ok, status, body } = await request("/conversar", {
         method: "POST",
-        body: JSON.stringify({ texto }),
+        body: JSON.stringify(payload),
       });
       if (!ok) {
         return {
@@ -47,6 +57,41 @@ export function createKortLoopbackClient({ baseUrl, credential, fetchImpl = fetc
           recibo: body?.recibo ?? null,
           modelo: false,
           httpStatus: status,
+        };
+      }
+      return body;
+    },
+    async getMissions() {
+      const { ok, status, body } = await request("/misiones", { method: "GET" });
+      if (!ok) return { ok: false, status, active: null, latest: null, missions: [] };
+      return { ok: true, ...body };
+    },
+    async approveMission(missionId = null, approvedBy = "Alberto (Kort Desktop)") {
+      const { ok, status, body } = await request("/misiones/aprobar", {
+        method: "POST",
+        body: JSON.stringify({ missionId, approvedBy }),
+      });
+      if (!ok) {
+        return {
+          ok: false,
+          httpStatus: status,
+          texto: body?.texto ?? "No se pudo autorizar la misión.",
+          mision: null,
+        };
+      }
+      return body;
+    },
+    async cancelMission(missionId = null) {
+      const { ok, status, body } = await request("/misiones/cancelar", {
+        method: "POST",
+        body: JSON.stringify({ missionId }),
+      });
+      if (!ok) {
+        return {
+          ok: false,
+          httpStatus: status,
+          texto: body?.texto ?? "No se pudo cancelar la misión.",
+          mision: null,
         };
       }
       return body;

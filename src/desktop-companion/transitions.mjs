@@ -5,10 +5,14 @@ import { COMPANION_STATES } from "./constants.mjs";
  * @type {Readonly<Record<string, readonly string[]>>}
  */
 export const VALID_TRANSITIONS = Object.freeze({
-  reposo: ["escucha", "notificacion"],
-  escucha: ["pensamiento", "regreso", "reposo"],
-  pensamiento: ["conversacion", "escucha", "regreso", "reposo"],
-  conversacion: ["escucha", "pensamiento", "regreso", "reposo"],
+  aparicion: ["reposo"],
+  reposo: ["escucha", "notificacion", "curiosidad", "aparicion"],
+  curiosidad: ["escucha", "reposo", "regreso"],
+  escucha: ["pensamiento", "regreso", "reposo", "recepcion_documento"],
+  recepcion_documento: ["pensamiento", "escucha", "reposo", "regreso"],
+  pensamiento: ["respuesta", "conversacion", "escucha", "regreso", "reposo"],
+  respuesta: ["conversacion", "escucha", "regreso", "reposo"],
+  conversacion: ["escucha", "pensamiento", "regreso", "reposo", "recepcion_documento"],
   notificacion: ["conversacion", "escucha", "regreso", "reposo"],
   regreso: ["reposo"],
 });
@@ -23,6 +27,9 @@ export const INVALID_TRANSITION_EXAMPLES = Object.freeze([
   ["regreso", "escucha"],
   ["regreso", "conversacion"],
   ["notificacion", "pensamiento"],
+  ["aparicion", "escucha"],
+  ["curiosidad", "pensamiento"],
+  ["recepcion_documento", "notificacion"],
 ]);
 
 export function isValidTransition(from, to) {

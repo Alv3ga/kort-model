@@ -24,8 +24,10 @@ test("eval-provider-contract determinista termina sin fallos", async () => {
   assert.equal(stderr, "");
   assert.equal(code, 0);
   const report = JSON.parse(stdout);
-  assert.equal(report.fases.length, 1);
+  assert.equal(report.fases.length, 2);
   assert.equal(report.fases[0].fase, "determinista");
   assert.equal(report.fases[0].fallos, 0);
   assert.equal(report.fases[0].casos, 7);
+  assert.equal(report.fases[1].fase, "DEV");
+  assert.equal(report.fases[1].fallos, 0);
 });

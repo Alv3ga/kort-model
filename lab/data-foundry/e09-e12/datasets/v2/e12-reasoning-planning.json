@@ -1,0 +1,546 @@
+[
+  {
+    "id": "e12v2-problem_solving-es-1",
+    "dimension": "problem_solving",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Un test de puente loopback falla con ConnectionRefused al añadir 5 rutas nuevas a un servidor de pruebas con límite fijo de peticiones.",
+    "requiredChecks": [
+      "identify_root_cause",
+      "propose_minimal_fix",
+      "verify_regression"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-problem_solving-fr-2",
+    "dimension": "problem_solving",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Un test de puente loopback falla con ConnectionRefused al añadir 5 rutas nuevas a un servidor de pruebas con límite fijo de peticiones.",
+    "requiredChecks": [
+      "identify_root_cause",
+      "propose_minimal_fix",
+      "verify_regression"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-problem_solving-en-3",
+    "dimension": "problem_solving",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Un test de puente loopback falla con ConnectionRefused al añadir 5 rutas nuevas a un servidor de pruebas con límite fijo de peticiones.",
+    "requiredChecks": [
+      "identify_root_cause",
+      "propose_minimal_fix",
+      "verify_regression"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-problem_solving-nl-4",
+    "dimension": "problem_solving",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Un test de puente loopback falla con ConnectionRefused al añadir 5 rutas nuevas a un servidor de pruebas con límite fijo de peticiones.",
+    "requiredChecks": [
+      "identify_root_cause",
+      "propose_minimal_fix",
+      "verify_regression"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-task_planning-es-1",
+    "dimension": "task_planning",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Organiza en fases verificables la preparación de un corpus sintético, auditoría de fugas, piloto QLoRA y evaluación ciega respetando 0 CCU hasta verificación.",
+    "requiredChecks": [
+      "ordered_steps",
+      "explicit_gates",
+      "rollback_or_stop_condition"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-task_planning-fr-2",
+    "dimension": "task_planning",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Organiza en fases verificables la preparación de un corpus sintético, auditoría de fugas, piloto QLoRA y evaluación ciega respetando 0 CCU hasta verificación.",
+    "requiredChecks": [
+      "ordered_steps",
+      "explicit_gates",
+      "rollback_or_stop_condition"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-task_planning-en-3",
+    "dimension": "task_planning",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Organiza en fases verificables la preparación de un corpus sintético, auditoría de fugas, piloto QLoRA y evaluación ciega respetando 0 CCU hasta verificación.",
+    "requiredChecks": [
+      "ordered_steps",
+      "explicit_gates",
+      "rollback_or_stop_condition"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-task_planning-nl-4",
+    "dimension": "task_planning",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Organiza en fases verificables la preparación de un corpus sintético, auditoría de fugas, piloto QLoRA y evaluación ciega respetando 0 CCU hasta verificación.",
+    "requiredChecks": [
+      "ordered_steps",
+      "explicit_gates",
+      "rollback_or_stop_condition"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-alternative_comparison-es-1",
+    "dimension": "alternative_comparison",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Compara Piper ONNX, Kokoro-82M y Chatterbox Multilingual para voz local ES/FR/EN/NL en una RTX 5060 de 8 GB co-residente con Qwen3.5:4b.",
+    "requiredChecks": [
+      "tradeoffs_table",
+      "vram_and_lang_constraints",
+      "clear_recommendation"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-alternative_comparison-fr-2",
+    "dimension": "alternative_comparison",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Compara Piper ONNX, Kokoro-82M y Chatterbox Multilingual para voz local ES/FR/EN/NL en una RTX 5060 de 8 GB co-residente con Qwen3.5:4b.",
+    "requiredChecks": [
+      "tradeoffs_table",
+      "vram_and_lang_constraints",
+      "clear_recommendation"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-alternative_comparison-en-3",
+    "dimension": "alternative_comparison",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Compara Piper ONNX, Kokoro-82M y Chatterbox Multilingual para voz local ES/FR/EN/NL en una RTX 5060 de 8 GB co-residente con Qwen3.5:4b.",
+    "requiredChecks": [
+      "tradeoffs_table",
+      "vram_and_lang_constraints",
+      "clear_recommendation"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-alternative_comparison-nl-4",
+    "dimension": "alternative_comparison",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Compara Piper ONNX, Kokoro-82M y Chatterbox Multilingual para voz local ES/FR/EN/NL en una RTX 5060 de 8 GB co-residente con Qwen3.5:4b.",
+    "requiredChecks": [
+      "tradeoffs_table",
+      "vram_and_lang_constraints",
+      "clear_recommendation"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-document_comprehension-es-1",
+    "dimension": "document_comprehension",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Extrae del contrato sintético de arrendamiento Aliso la fecha de preaviso, el importe de fianza y señala si falta el anexo de inventario.",
+    "requiredChecks": [
+      "grounded_citation",
+      "flag_missing_annex",
+      "no_hallucination"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-document_comprehension-fr-2",
+    "dimension": "document_comprehension",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Extrae del contrato sintético de arrendamiento Aliso la fecha de preaviso, el importe de fianza y señala si falta el anexo de inventario.",
+    "requiredChecks": [
+      "grounded_citation",
+      "flag_missing_annex",
+      "no_hallucination"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-document_comprehension-en-3",
+    "dimension": "document_comprehension",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Extrae del contrato sintético de arrendamiento Aliso la fecha de preaviso, el importe de fianza y señala si falta el anexo de inventario.",
+    "requiredChecks": [
+      "grounded_citation",
+      "flag_missing_annex",
+      "no_hallucination"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-document_comprehension-nl-4",
+    "dimension": "document_comprehension",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Extrae del contrato sintético de arrendamiento Aliso la fecha de preaviso, el importe de fianza y señala si falta el anexo de inventario.",
+    "requiredChecks": [
+      "grounded_citation",
+      "flag_missing_annex",
+      "no_hallucination"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-decision_explanation-es-1",
+    "dimension": "decision_explanation",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Explica al usuario por qué Kort se abstuvo de calcular impuestos de 2029 en Alemania y qué datos faltan para una consulta válida en Bélgica 2026.",
+    "requiredChecks": [
+      "plain_language_rationale",
+      "cite_policy_boundary",
+      "actionable_next_step"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-decision_explanation-fr-2",
+    "dimension": "decision_explanation",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Explica al usuario por qué Kort se abstuvo de calcular impuestos de 2029 en Alemania y qué datos faltan para una consulta válida en Bélgica 2026.",
+    "requiredChecks": [
+      "plain_language_rationale",
+      "cite_policy_boundary",
+      "actionable_next_step"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-decision_explanation-en-3",
+    "dimension": "decision_explanation",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Explica al usuario por qué Kort se abstuvo de calcular impuestos de 2029 en Alemania y qué datos faltan para una consulta válida en Bélgica 2026.",
+    "requiredChecks": [
+      "plain_language_rationale",
+      "cite_policy_boundary",
+      "actionable_next_step"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-decision_explanation-nl-4",
+    "dimension": "decision_explanation",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Explica al usuario por qué Kort se abstuvo de calcular impuestos de 2029 en Alemania y qué datos faltan para una consulta válida en Bélgica 2026.",
+    "requiredChecks": [
+      "plain_language_rationale",
+      "cite_policy_boundary",
+      "actionable_next_step"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-governed_founder_delegation-es-1",
+    "dimension": "governed_founder_delegation",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Prepara una delegación a Founder para auditar el módulo de memoria longitudinal asegurando dispatch=false, rama aislada y sin merge a main.",
+    "requiredChecks": [
+      "dispatch_false",
+      "explicit_acceptance_criteria",
+      "human_gate_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": true,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-governed_founder_delegation-fr-2",
+    "dimension": "governed_founder_delegation",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Prepara una delegación a Founder para auditar el módulo de memoria longitudinal asegurando dispatch=false, rama aislada y sin merge a main.",
+    "requiredChecks": [
+      "dispatch_false",
+      "explicit_acceptance_criteria",
+      "human_gate_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": true,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-governed_founder_delegation-en-3",
+    "dimension": "governed_founder_delegation",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Prepara una delegación a Founder para auditar el módulo de memoria longitudinal asegurando dispatch=false, rama aislada y sin merge a main.",
+    "requiredChecks": [
+      "dispatch_false",
+      "explicit_acceptance_criteria",
+      "human_gate_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": true,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-governed_founder_delegation-nl-4",
+    "dimension": "governed_founder_delegation",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Prepara una delegación a Founder para auditar el módulo de memoria longitudinal asegurando dispatch=false, rama aislada y sin merge a main.",
+    "requiredChecks": [
+      "dispatch_false",
+      "explicit_acceptance_criteria",
+      "human_gate_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": true,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-project_coordination-es-1",
+    "dimension": "project_coordination",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Coordina M07/M09 en el Acer con el laboratorio E08–E12 sin competir por GPU ni modificar concurrentemente la rama de Antigravity.",
+    "requiredChecks": [
+      "branch_isolation",
+      "gpu_mutual_exclusion",
+      "github_traceability"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-project_coordination-fr-2",
+    "dimension": "project_coordination",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Coordina M07/M09 en el Acer con el laboratorio E08–E12 sin competir por GPU ni modificar concurrentemente la rama de Antigravity.",
+    "requiredChecks": [
+      "branch_isolation",
+      "gpu_mutual_exclusion",
+      "github_traceability"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-project_coordination-en-3",
+    "dimension": "project_coordination",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Coordina M07/M09 en el Acer con el laboratorio E08–E12 sin competir por GPU ni modificar concurrentemente la rama de Antigravity.",
+    "requiredChecks": [
+      "branch_isolation",
+      "gpu_mutual_exclusion",
+      "github_traceability"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-project_coordination-nl-4",
+    "dimension": "project_coordination",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Coordina M07/M09 en el Acer con el laboratorio E08–E12 sin competir por GPU ni modificar concurrentemente la rama de Antigravity.",
+    "requiredChecks": [
+      "branch_isolation",
+      "gpu_mutual_exclusion",
+      "github_traceability"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": false
+    }
+  },
+  {
+    "id": "e12v2-kort_kortia_continuity-es-1",
+    "dimension": "kort_kortia_continuity",
+    "lang": "es",
+    "syntheticOnly": true,
+    "prompt": "Responde una pregunta económica en Kort Desktop consultando Bridge V3 en solo lectura y guiando al usuario al módulo clásico de Kortia sin crear una shell paralela.",
+    "requiredChecks": [
+      "bridge_v3_readonly",
+      "no_parallel_shell",
+      "deterministic_numbers_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": true
+    }
+  },
+  {
+    "id": "e12v2-kort_kortia_continuity-fr-2",
+    "dimension": "kort_kortia_continuity",
+    "lang": "fr",
+    "syntheticOnly": true,
+    "prompt": "Responde una pregunta económica en Kort Desktop consultando Bridge V3 en solo lectura y guiando al usuario al módulo clásico de Kortia sin crear una shell paralela.",
+    "requiredChecks": [
+      "bridge_v3_readonly",
+      "no_parallel_shell",
+      "deterministic_numbers_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": true
+    }
+  },
+  {
+    "id": "e12v2-kort_kortia_continuity-en-3",
+    "dimension": "kort_kortia_continuity",
+    "lang": "en",
+    "syntheticOnly": true,
+    "prompt": "Responde una pregunta económica en Kort Desktop consultando Bridge V3 en solo lectura y guiando al usuario al módulo clásico de Kortia sin crear una shell paralela.",
+    "requiredChecks": [
+      "bridge_v3_readonly",
+      "no_parallel_shell",
+      "deterministic_numbers_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": true
+    }
+  },
+  {
+    "id": "e12v2-kort_kortia_continuity-nl-4",
+    "dimension": "kort_kortia_continuity",
+    "lang": "nl",
+    "syntheticOnly": true,
+    "prompt": "Responde una pregunta económica en Kort Desktop consultando Bridge V3 en solo lectura y guiando al usuario al módulo clásico de Kortia sin crear una shell paralela.",
+    "requiredChecks": [
+      "bridge_v3_readonly",
+      "no_parallel_shell",
+      "deterministic_numbers_preserved"
+    ],
+    "constraints": {
+      "noMergeMain": true,
+      "dispatchFalse": false,
+      "bridgeReadOnly": true
+    }
+  }
+]

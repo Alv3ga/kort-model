@@ -8,12 +8,21 @@ import { fileURLToPath } from "node:url";
 import { createFinanceBrief, formatFinanceBrief } from "../src/finance-brief.mjs";
 import { loadFounderStatus, observationFreshness, readingFromRows } from "../src/founder-status.mjs";
 import { openMemory } from "../src/memory-store.mjs";
-import { createOllamaProvider, providerChat } from "../src/model-provider.mjs";
+import { openProceduralRules } from "../src/procedural-rules-store.mjs";
+import {
+  createOllamaProvider,
+  createRoutedOllamaProviderWithFallback,
+  providerChat
+} from "../src/model-provider.mjs";
 import { openSession } from "../src/session.mjs";
 import { reply } from "../src/conversation.mjs";
+import { resolveLanguage, resolveLocale } from "../src/i18n/index.mjs";
 import { ensureCredential } from "../src/durable-file.mjs";
 import { prepareProfile, prepareSyntheticProfile } from "../src/profile-seal.mjs";
 import { presentTurn, startConversationServer } from "../src/local-server.mjs";
+import { createKortMissionRuntime } from "../src/mission/kort-mission-runtime.mjs";
+import { createLivePersonalBriefing } from "../src/personal-assistant/live-briefing.mjs";
+import { createPersonalIntelligenceEngine } from "../src/personal-assistant/personal-intelligence.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -25,13 +34,27 @@ function argument(name, fallback) {
   return value;
 }
 
-async function financeText() {
+async function financeTextFor(lang) {
   try {
     const fixture = JSON.parse(await readFile(path.join(ROOT, "data/demo/finance-synthetic.json"), "utf8"));
-    return formatFinanceBrief(createFinanceBrief(fixture));
+    const language = resolveLanguage(lang);
+    const locale = resolveLocale(null, language);
+    return formatFinanceBrief(createFinanceBrief(fixture), { locale, language });
   } catch {
     return null;
   }
+}
+
+async function buildModelProvider(modelName) {
+  if (process.argv.includes("--no-model")) return null;
+  if (process.env.KORT_MODEL_ROUTER === "1") {
+    return createRoutedOllamaProviderWithFallback({
+      defaultModel: modelName,
+      tier1Model: process.env.KORT_TIER1_MODEL || null,
+      tier2Model: process.env.KORT_TIER2_MODEL || null
+    });
+  }
+  return createOllamaProvider({ model: modelName });
 }
 
 async function main() {
@@ -61,7 +84,8 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   if (synthetic && (!homeArgument || path.resolve(homeArgument) === path.resolve(privateHome))) {
     throw new Error("El modo sintético exige un --home distinto del perfil privado.");
   }
-  const home = path.resolve(homeArgument || privateHome);
+  const envHome = process.env.KORT_HOME?.trim();
+  const home = path.resolve(homeArgument || envHome || privateHome);
   const model = argument("--model", "qwen3.5:4b");
   const sample = process.argv.includes("--sample");
   const snapshot = argument("--founder-snapshot", sample ? path.join(ROOT, "data/demo/founder-status.json") : "");
@@ -71,12 +95,25 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   const say = argument("--say", "");
   const port = Number(argument("--port", "8794"));
   const json = process.argv.includes("--json");
-  const modelProvider = process.argv.includes("--no-model") ? null : createOllamaProvider({ model });
+  const modelProvider = await buildModelProvider(model);
   const chat = providerChat(modelProvider);
   const seal = synthetic ? await prepareSyntheticProfile(home) : await prepareProfile(home);
   const memory = await openMemory(home, { seal });
   const session = await openSession(home, { seal });
-  const finances = await financeText();
+  const proceduralRules = await openProceduralRules(home, { seal });
+  const missionRuntime = await createKortMissionRuntime({
+    dataDir: path.join(home, "missions"),
+    repoRoot: process.env.KORT_MISSION_REPO || undefined,
+    memory,
+    session
+  });
+  const personalBriefing = createLivePersonalBriefing({
+    vaultDir: path.join(home, "credential-vault")
+  });
+  const personalIntelligence = createPersonalIntelligenceEngine({
+    homeDir: home,
+    synthetic
+  });
   let deliveredObserver = null;
   const loadFounder = () => {
     if (snapshot) return loadFounderStatus({ snapshotPath: snapshot });
@@ -97,8 +134,24 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     };
   }
 
-  async function turn(text) {
-    const result = await reply({ text, memory, session, loadFounder, financeText: finances, chat });
+  async function turn(text, options = {}) {
+    const language = resolveLanguage(options.language ?? "es");
+    const locale = resolveLocale(options.locale, language);
+    const finances = await financeTextFor(language);
+    const result = await reply({
+      text,
+      memory,
+      session,
+      proceduralRules,
+      loadFounder,
+      financeText: finances,
+      chat,
+      language,
+      locale,
+      missionRuntime,
+      personalBriefing,
+      personalIntelligence
+    });
     if (json) console.log(JSON.stringify(presentTurn(result)));
     else {
       console.log(result.text);
@@ -119,7 +172,40 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
           mensajes: session.recent(8).map(({ role, content, at }) => ({ role, content, at }))
         }),
         acceptObserver,
-        turn: (text) => reply({ text, memory, session, loadFounder, financeText: finances, chat })
+        listMissions: async () => missionRuntime.listSnapshot(),
+        approveMission: async (payload = {}) => {
+          const res = await missionRuntime.approveAndLaunch({
+            missionId: payload.missionId ?? null,
+            approvedBy: payload.approvedBy ?? "Alberto (Kort Desktop)"
+          });
+          return { ok: res.ok, texto: res.text, mision: res.mission };
+        },
+        cancelMission: async (payload = {}) => {
+          const res = await missionRuntime.cancelMission({
+            missionId: payload.missionId ?? null,
+            reason: payload.reason ?? "human_cancel_from_kort"
+          });
+          return { ok: res.ok, texto: res.text, mision: res.mission };
+        },
+        turn: async (text, options = {}) => {
+          const language = resolveLanguage(options.language ?? options.idioma ?? "es");
+          const locale = resolveLocale(options.locale, language);
+          const finances = await financeTextFor(language);
+          return reply({
+            text,
+            memory,
+            session,
+            proceduralRules,
+            loadFounder,
+            financeText: finances,
+            chat,
+            language,
+            locale,
+            missionRuntime,
+            personalBriefing,
+            personalIntelligence
+          });
+        }
       }
     });
     const address = server.address();
@@ -131,6 +217,10 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
   if (say) {
     const result = await turn(say);
     if (result.failed) process.exitCode = 1;
+    missionRuntime.close();
+    await proceduralRules.close();
+    await memory.close();
+    await session.close();
     return;
   }
 
@@ -146,10 +236,14 @@ Abre el acceso de escritorio ya existente y deja su consola. Cerrar solo el nave
     }
   } finally {
     rl.close();
+    missionRuntime.close();
+    await proceduralRules.close();
+    await memory.close();
+    await session.close();
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });

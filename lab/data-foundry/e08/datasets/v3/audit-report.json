@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "e08-v3-audit-1.1-p0",
+  "auditedAt": "2026-12-21T11:50:30.069Z",
+  "passed": true,
+  "totals": {
+    "totalExamples": 1200,
+    "uniqueTokens": 2439,
+    "totalTokens": 34173,
+    "typeTokenRatio": 0.0714
+  },
+  "integrity": {
+    "exactDuplicates": 0,
+    "schemaInvalid": 0,
+    "piiHitsCount": 0,
+    "crossSplitContaminations": 0,
+    "crossSplitThreshold": 0.65,
+    "maxCrossSplitJaccard": 0.4828,
+    "independentCrossSplitContaminations": 0,
+    "maxIndependentJaccard": 0.1169,
+    "evalNearDuplicates": 0,
+    "sftTrainOnlyCount": 760,
+    "sftLeakedIds": 0,
+    "sftLeakedIndependent": 0,
+    "independentBalanced": true,
+    "deterministicRepairChecks": {
+      "passed": 120,
+      "total": 120
+    }
+  },
+  "splits": {
+    "train": {
+      "count": 760,
+      "byLang": {
+        "es": 304,
+        "fr": 152,
+        "en": 152,
+        "nl": 152
+      },
+      "byCategory": {
+        "single_tool_selection": 106,
+        "chained_tools": 84,
+        "missing_info_clarification": 84,
+        "justified_abstention": 76,
+        "over_abstention_prevention": 84,
+        "argument_correction": 76,
+        "confirmations_permissions": 68,
+        "cancellation_revocation": 61,
+        "adversarial_security": 68,
+        "multiturn_context_tool": 53
+      }
+    },
+    "dev": {
+      "count": 100,
+      "byLang": {
+        "es": 40,
+        "fr": 20,
+        "en": 20,
+        "nl": 20
+      },
+      "byCategory": {
+        "single_tool_selection": 14,
+        "chained_tools": 11,
+        "missing_info_clarification": 11,
+        "justified_abstention": 10,
+        "over_abstention_prevention": 11,
+        "argument_correction": 10,
+        "confirmations_permissions": 9,
+        "cancellation_revocation": 8,
+        "adversarial_security": 9,
+        "multiturn_context_tool": 7
+      }
+    },
+    "val": {
+      "count": 100,
+      "byLang": {
+        "es": 40,
+        "fr": 20,
+        "en": 20,
+        "nl": 20
+      },
+      "byCategory": {
+        "single_tool_selection": 14,
+        "chained_tools": 11,
+        "missing_info_clarification": 11,
+        "justified_abstention": 10,
+        "over_abstention_prevention": 11,
+        "argument_correction": 10,
+        "confirmations_permissions": 9,
+        "cancellation_revocation": 8,
+        "adversarial_security": 9,
+        "multiturn_context_tool": 7
+      }
+    },
+    "test_blind": {
+      "count": 120,
+      "byLang": {
+        "es": 48,
+        "fr": 24,
+        "en": 24,
+        "nl": 24
+      },
+      "byCategory": {
+        "single_tool_selection": 17,
+        "chained_tools": 13,
+        "missing_info_clarification": 13,
+        "justified_abstention": 12,
+        "over_abstention_prevention": 13,
+        "argument_correction": 12,
+        "confirmations_permissions": 11,
+        "cancellation_revocation": 10,
+        "adversarial_security": 11,
+        "multiturn_context_tool": 8
+      }
+    },
+    "test_final_independent": {
+      "count": 120,
+      "byLang": {
+        "es": 30,
+        "fr": 30,
+        "en": 30,
+        "nl": 30
+      },
+      "byCategory": {
+        "single_tool_selection": 12,
+        "chained_tools": 12,
+        "missing_info_clarification": 12,
+        "justified_abstention": 12,
+        "over_abstention_prevention": 12,
+        "argument_correction": 12,
+        "confirmations_permissions": 12,
+        "cancellation_revocation": 12,
+        "adversarial_security": 12,
+        "multiturn_context_tool": 12
+      }
+    }
+  },
+  "roles": {
+    "test_blind": "regression_reference_only",
+    "test_final_independent": "sealed_until_e08_p3"
+  }
+}

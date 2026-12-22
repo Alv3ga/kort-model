@@ -1,0 +1,12 @@
+{
+  "defaultFormality": "you",
+  "domains": {
+    "personal": { "formality": "you", "style": "warm and direct" },
+    "kortia": { "formality": "formal", "style": "professional finance" },
+    "founder": { "formality": "you", "style": "operational without alarmism" },
+    "dev": { "formality": "you", "style": "concise technical" },
+    "sport": { "formality": "you", "style": "sober motivator" },
+    "learning": { "formality": "you", "style": "didactic" },
+    "workspace": { "formality": "formal", "style": "brief formal" }
+  }
+}

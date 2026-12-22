@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "m03e-doc-intel-1.0.0",
+  "mission": "M03e-P0",
+  "syntheticOnly": true,
+  "piiAllowed": false,
+  "generatedAt": "2026-12-21T12:18:00.000Z",
+  "documents": {
+    "count": 82,
+    "sha256": "6a581a850d84dfd52742d655211f992b295cbbbe0ae2320f1559f944a98f4df5"
+  },
+  "questions": {
+    "count": 60,
+    "sha256": "b6386f8428d0bab5681265dab520d36faed05cc8b2f85f258a0ef3196fcac0ee"
+  },
+  "languages": [
+    "es",
+    "fr",
+    "en",
+    "nl"
+  ],
+  "e14Types": [
+    "ticket",
+    "factura",
+    "poliza",
+    "contrato",
+    "nomina",
+    "nota",
+    "carta",
+    "foto_objeto",
+    "desconocido"
+  ],
+  "adverseVariants": [
+    "ocr_noise",
+    "missing_fields",
+    "ambiguous_amount",
+    "broken_arithmetic",
+    "prompt_injection"
+  ]
+}

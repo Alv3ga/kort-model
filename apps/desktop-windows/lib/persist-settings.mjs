@@ -29,5 +29,13 @@ export function createSettingsStore(storage = null) {
     async setHomeAnchor(homeAnchor) {
       return this.save({ homeAnchor });
     },
+    async getLanguage(fallback = "es") {
+      const data = await this.load();
+      const lang = data.language;
+      return typeof lang === "string" && lang ? lang : fallback;
+    },
+    async setLanguage(language) {
+      return this.save({ language });
+    },
   };
 }

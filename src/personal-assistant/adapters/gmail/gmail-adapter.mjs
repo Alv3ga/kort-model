@@ -97,3 +97,40 @@ export async function createGmailAdapter(options = {}) {
 
   return adapter;
 }
+
+/**
+ * Adaptador Gmail con cliente HTTP readonly (modo live). Por defecto del repo: fixtures.
+ * @param {object} options
+ * @param {'fixture'|'live'} [options.mode]
+ */
+export async function createGmailAdapterFromConfig(options = {}) {
+  if (options.mode === "live") {
+    const { createGmailHttpReadonlyClient } = await import("./gmail-http-readonly.mjs");
+    const http = createGmailHttpReadonlyClient(options);
+    return {
+      kind: "gmail",
+      mode: "live",
+      http,
+      threads: [],
+      async readSnapshot() {
+        return http.listMessageSummaries(options.list ?? {});
+      },
+      filterByContext() {
+        return [];
+      },
+      listPendingReplies() {
+        return [];
+      },
+      listImportant() {
+        return [];
+      },
+      proposeActions() {
+        return [];
+      },
+      prepareReplyDraft() {
+        throw new Error("Borradores live no implementados en readonly HTTP");
+      }
+    };
+  }
+  return createGmailAdapter(options);
+}

@@ -1,21 +1,59 @@
+import {
+  FINANCE_PATTERNS,
+  FORGET_PATTERNS,
+  LIST_PATTERNS,
+  PURGE_PATTERNS,
+  REMEMBER_PATTERNS,
+  RULE_FORGET_PATTERNS,
+  RULE_LEARN_PATTERNS,
+  RULE_LIST_PATTERNS,
+  RULE_PURGE_PATTERNS
+} from "./i18n/intent-patterns.mjs";
+
 function match(text, pattern) {
   return text.match(pattern);
+}
+
+function matchAny(text, patterns) {
+  for (const pattern of patterns) {
+    const found = match(text, pattern);
+    if (found) return found;
+  }
+  return null;
 }
 
 export function interpret(input) {
   const text = input.trim().replace(/\s+/g, " ").replace(/^[¿¡]+/u, "").replace(/[.!?]+$/u, "");
   if (!text) return { kind: "chat", text: "" };
 
-  let found = match(text, /^(?:recuerda|guarda|anota)\s+(?:que\s+)?(.+)$/i);
+  let found = matchAny(text, REMEMBER_PATTERNS);
   if (found) return { kind: "remember", value: found[1].trim() };
 
-  if (/^(?:ens[eé]ñame lo que has guardado|qu[eé] has guardado|qu[eé] recuerdas|lista(?:r)? (?:los )?recuerdos|mu[eé]strame (?:los )?recuerdos)$/i.test(text)) {
-    return { kind: "list" };
+  for (const pattern of LIST_PATTERNS) {
+    if (pattern.test(text)) return { kind: "list" };
   }
-  if (/^exporta(?:r)?(?: la)? memoria$/i.test(text)) return { kind: "export" };
+  if (/^exporta(?:r)?(?: la)? memoria$/i.test(text) || /^export (?:my )?memory$/i.test(text)) {
+    return { kind: "export" };
+  }
 
-  found = match(text, /^(?:borra|olvida|elimina)\s+(?:el\s+)?recuerdo\s+(\S+)$/i);
-  if (found) return { kind: "forget", id: found[1] };
+  found = matchAny(text, FORGET_PATTERNS);
+  if (found) return { kind: "forget", ref: found[1].trim() };
+
+  found = matchAny(text, PURGE_PATTERNS);
+  if (found) return { kind: "purge", ref: found[1].trim() };
+
+  found = matchAny(text, RULE_LEARN_PATTERNS);
+  if (found) return { kind: "rule-learn", trigger: found[1].trim(), instruction: found[2].trim() };
+
+  for (const pattern of RULE_LIST_PATTERNS) {
+    if (pattern.test(text)) return { kind: "rule-list" };
+  }
+
+  found = matchAny(text, RULE_FORGET_PATTERNS);
+  if (found) return { kind: "rule-forget", ref: found[1].trim() };
+
+  found = matchAny(text, RULE_PURGE_PATTERNS);
+  if (found) return { kind: "rule-purge", ref: found[1].trim() };
 
   found = match(text, /^corrige\s+(?:el\s+)?recuerdo\s+(\S+)\s+(?:a|por|:)\s+(.+)$/i);
   if (found) return { kind: "correct", id: found[1], value: found[2].trim() };
@@ -29,8 +67,29 @@ export function interpret(input) {
   if (/^(?:borra|elimina|env[ií]a|manda)\b.*\b(?:correos?|emails?|gmail)\b/i.test(text)) {
     return { kind: "external" };
   }
-  if (/\b(?:demo financiera|patrimonio de la demo|resumen financiero)\b/i.test(text)) {
-    return { kind: "finance" };
+  if (/^(?:estado de (?:gmail|calendar|correo|agenda)|conectar (?:gmail|calendar|google))$/i.test(text)) {
+    return { kind: "personal-oauth-status" };
+  }
+  if (/^(?:resumen (?:del d[ií]a|diario)|qu[eé] tengo hoy|daily summary)$/i.test(text)) {
+    return { kind: "personal-daily-summary" };
+  }
+  if (/^(?:mi agenda|agenda de hoy|qu[eé] reuniones tengo|mis citas|my calendar)$/i.test(text)) {
+    return { kind: "personal-calendar" };
+  }
+  if (/^(?:correos pendientes|qu[eé] correos tengo|revisa mi correo|mis correos|pending emails)$/i.test(text)) {
+    return { kind: "personal-emails" };
+  }
+  if (/^(?:organiza mi d[ií]a|revisa mi d[ií]a|inteligencia personal|prueba personal|planifica mi d[ií]a)$/i.test(text)) {
+    return { kind: "personal-intelligence-check" };
+  }
+  if (/^(?:seguimientos activos|mis seguimientos|avisos activos)$/i.test(text)) {
+    return { kind: "personal-followups" };
+  }
+  if (/^(?:no vuelvas a avisarme de esto|silencia este aviso|no me vuelvas a avisar de esto)$/i.test(text)) {
+    return { kind: "personal-suppress-last" };
+  }
+  for (const pattern of FINANCE_PATTERNS) {
+    if (pattern.test(text)) return { kind: "finance" };
   }
   if (/(?:^|\s)(?:qu[eé] cambi[oó]|novedades|historial de proyectos)(?=\s|$)/iu.test(text)) return { kind: "changes" };
   if (/(?:^|\s)(?:qui[eé]n respondi[oó]|acuses?)(?=\s|$)/iu.test(text)) return { kind: "acks" };
@@ -68,6 +127,45 @@ export function interpret(input) {
   }
   if (/^(?:consulta proyectos|estado de proyectos founder|proyectos founder)$/i.test(text)) {
     return { kind: "founder-projects" };
+  }
+  found = match(
+    text,
+    /^(?:aprobar|autorizar|autorizo|apruebo|confirmo|approve)\s+(?:la\s+)?(?:misi[oó]n(?:\s+(msn_[a-f0-9]+))?|(msn_[a-f0-9]+))$/i
+  );
+  if (found) {
+    return { kind: "mission-approve", missionId: (found[1] ?? found[2] ?? "").trim() || null };
+  }
+  found = match(
+    text,
+    /^(?:cancelar|cancela|detener|det[eé]n|cancel)\s+(?:la\s+)?(?:misi[oó]n(?:\s+(msn_[a-f0-9]+))?|(msn_[a-f0-9]+))$/i
+  );
+  if (found) {
+    return { kind: "mission-cancel", missionId: (found[1] ?? found[2] ?? "").trim() || null };
+  }
+  found = match(
+    text,
+    /^(?:(?:estado|resultado|seguimiento|progreso|c[oó]mo va)\s+(?:de\s+)?(?:la\s+)?misi[oó]n|mission status|ver misiones|misiones)(?:\s+(msn_[a-f0-9]+))?$/i
+  );
+  if (found) {
+    return { kind: "mission-status", missionId: (found[1] ?? "").trim() || null };
+  }
+  found = match(
+    text,
+    /^(?:(?:encarga(?:r)?|pide|delegar?|lanza(?:r)?)\s+(?:a\s+|en\s+)?(?:founder|un agente|cursor(?:\s+build)?|grok\s+build|codex|ollama)\s+(?:que\s+)?(.+)|(?:nueva\s+)?misi[oó]n\s*:\s*(.+)|mission\s*:\s*(.+)|diagnostica(?:r)?\s+el\s+puente\s+kort[\s/-]founder(?:\s+(.*))?)$/i
+  );
+  if (found) {
+    const rawTarget = text.match(/\b(cursor(?:\s+build)?|grok\s+build|codex|ollama)\b/i)?.[1] ?? "";
+    const baseObjective = (
+      found[1] ??
+      found[2] ??
+      found[3] ??
+      `Diagnóstico read-only del puente Kort/Founder ${found[4] ?? "en Alv3ga/kort-model"}`
+    ).trim();
+    const objective =
+      rawTarget && !baseObjective.toLowerCase().includes(rawTarget.toLowerCase())
+        ? `${baseObjective} (${rawTarget})`
+        : baseObjective;
+    return { kind: "mission-propose", objective };
   }
   if (/\bfounder\b|\btrabajo autorizado\b/i.test(text)) return { kind: "founder" };
   if (/\bkortia\b/i.test(text)) return { kind: "project", name: "Kortia" };
