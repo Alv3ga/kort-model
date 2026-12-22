@@ -36,6 +36,9 @@ REQUIRED_SNIPPETS = (
     "paid_api_invoked",
     "E08-P2",
     "NO-GO",
+    "zstd",
+    "pciutils",
+    "capture_output=True",
 )
 
 FORBIDDEN_SNIPPETS = (

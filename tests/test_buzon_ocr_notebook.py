@@ -27,6 +27,17 @@ def test_el_notebook_cumple_el_contrato():
     for index, source in enumerate(sources, start=1):
         ast.parse(source, filename=f"celda-{index}.py")
     assert "Alv3ga/kort-model" in NOTEBOOK.read_text(encoding="utf-8")
+    ollama_cells = [source for source in sources if "install.sh" in source]
+    assert len(ollama_cells) == 1
+    cell = ollama_cells[0]
+    assert cell.index("zstd") < cell.index("install.sh")
+    assert cell.index("pciutils") < cell.index("install.sh")
+    assert "capture_output=True" in cell
+    assert "text=True" in cell
+    assert "check=False" in cell
+    assert "ultimas_lineas" in cell
+    assert "[-limite:]" in cell
+    assert "limite: int = 40" in cell
 
 
 def test_e08_sigue_en_no_go_y_los_splits_sellados_no_se_tocan():
