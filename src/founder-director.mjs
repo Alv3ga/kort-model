@@ -1,5 +1,6 @@
 import { startConversationServer } from "./local-server.mjs";
 import { createOllamaProvider } from "./model-provider.mjs";
+import { observeFounderEngines, summarizeFounderEngines } from "./founder-engines.mjs";
 
 export const PROTOCOL = "kort.founder.director.v1";
 export const DIRECTOR_MODEL = "qwen3.5:4b";
@@ -52,9 +53,44 @@ export function createDirectorTurn({ provider = createOllamaProvider({ model: DI
   };
 }
 
-export function startFounderDirectorServer({ credential, port = 8795, provider } = {}) {
+export function createFounderHealth({ observe = observeFounderEngines } = {}) {
+  return async () => {
+    const observation = await observe();
+    return {
+      ok: true,
+      protocol: PROTOCOL,
+      scope: "founder-director",
+      ...summarizeFounderEngines(observation)
+    };
+  };
+}
+
+export function createFounderEngines({ observe = observeFounderEngines } = {}) {
+  return async () => {
+    const observation = await observe();
+    return {
+      ok: true,
+      protocol: PROTOCOL,
+      scope: "founder-director",
+      ...observation
+    };
+  };
+}
+
+export function startFounderDirectorServer({
+  credential,
+  port = 8795,
+  provider,
+  fetchImpl,
+  observeEngines
+} = {}) {
+  const observe = observeEngines ?? (() => observeFounderEngines({ fetchImpl }));
   return startConversationServer({
     port, credential, scope: "founder-director",
-    handle: { founderTurn: createDirectorTurn({ provider }) }
+    handle: {
+      founderTurn: createDirectorTurn({ provider }),
+      founderHealth: createFounderHealth({ observe }),
+      founderEngines: createFounderEngines({ observe })
+    }
   });
 }

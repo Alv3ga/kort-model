@@ -49,6 +49,8 @@ async function readBody(request, limit) {
 export function startConversationServer({ host = "127.0.0.1", port = 8794, credential, handle, scope = "personal" }) {
   if (!["personal", "founder-director"].includes(scope)) throw new Error("Ámbito no permitido");
   if (scope === "founder-director" && typeof handle?.founderTurn !== "function") throw new Error("Falta el canal Director");
+  if (scope === "founder-director" && typeof handle?.founderHealth !== "function") throw new Error("Falta el health Director");
+  if (scope === "founder-director" && typeof handle?.founderEngines !== "function") throw new Error("Falta el registro de motores");
   if (host !== "127.0.0.1") throw new Error("El servidor de conversación solo escucha en 127.0.0.1");
   if (!/^[a-f0-9]{64}$/.test(credential ?? "")) throw new Error("Falta la credencial local");
   let chain = Promise.resolve();
@@ -81,7 +83,10 @@ export function startConversationServer({ host = "127.0.0.1", port = 8794, crede
       if (!authorized(request.headers.authorization, credential)) return send(401, denied("No autorizado."));
       if (scope === "founder-director") {
         if (request.method === "GET" && url.pathname === "/founder/health") {
-          return send(200, { ok: true, protocol: "kort.founder.director.v1", scope });
+          return send(200, await exclusive(() => handle.founderHealth()));
+        }
+        if (request.method === "GET" && url.pathname === "/founder/engines") {
+          return send(200, await exclusive(() => handle.founderEngines()));
         }
         if (request.method === "POST" && url.pathname === "/founder/turn") {
           if (!jsonContent(request.headers["content-type"])) return send(415, denied("El contenido debe ser JSON."));

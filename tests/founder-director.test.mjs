@@ -18,7 +18,13 @@ test("isolated route requires credential and excludes personal memory", async ()
   const headers = {authorization: "Bearer " + credential, "content-type":"application/json"};
   try {
     assert.equal((await fetch(url+"/founder/health")).status, 401);
-    assert.equal((await fetch(url+"/founder/health",{headers})).status, 200);
+    const health = await fetch(url+"/founder/health",{headers});
+    assert.equal(health.status, 200);
+    const healthBody = await health.json();
+    assert.equal(healthBody.ok, true);
+    assert.equal(healthBody.protocol, PROTOCOL);
+    assert.equal(healthBody.scope, "founder-director");
+    assert.equal(["AVAILABLE","UNAVAILABLE"].includes(healthBody.ollama_status), true);
     assert.equal((await fetch(url+"/memoria",{headers})).status, 404);
     assert.equal((await fetch(url+"/sesion",{headers})).status, 404);
     assert.equal((await fetch(url+"/conversar",{method:"POST",headers,body:JSON.stringify({texto:"recuerda"})})).status, 404);
