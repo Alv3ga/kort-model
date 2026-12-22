@@ -38,6 +38,15 @@ def test_el_notebook_cumple_el_contrato():
     assert "ultimas_lineas" in cell
     assert "[-limite:]" in cell
     assert "limite: int = 40" in cell
+    inference = [source for source in sources if '["ollama", "pull"' in source]
+    assert len(inference) == 1
+    runner = inference[0]
+    assert "/api/tags" in runner
+    assert "models_from_tags_payload" in runner
+    assert "pull_failure_detail" in runner
+    assert "registry_miss_detail" in runner
+    assert "match_registry" in runner
+    assert "sin digest sha256 tras el pull" not in runner
 
 
 def test_e08_sigue_en_no_go_y_los_splits_sellados_no_se_tocan():

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from buzon_ocr.constants import E08_P2_ATTEMPT_4, SCHEMA_REPORT
+from buzon_ocr.models import normalize_digest
 
 _METRIC_KEYS = (
     "exact_amount_accuracy",
@@ -118,8 +119,8 @@ def _check_run(run: dict) -> dict:
         if not isinstance(run.get("pulled_tag"), str) or not run["pulled_tag"]:
             raise ValueError(f"{requested}: falta la etiqueta descargada")
         digest = run.get("digest")
-        if not isinstance(digest, str) or not digest.startswith("sha256:"):
-            raise ValueError(f"{requested}: falta el digest sha256")
+        if not isinstance(digest, str) or normalize_digest(digest) != digest:
+            raise ValueError(f"{requested}: falta el digest sha256:<64 hex>")
     elif status in _SKIPPED:
         if run.get("metrics") is not None or run.get("docs_scored") not in (0, None):
             raise ValueError(f"{requested}: un modelo omitido no puede llevar métricas")

@@ -14,7 +14,11 @@ from buzon_ocr.models import (
     build_unload_request,
     build_vision_request,
     match_registry,
+    models_from_tags_payload,
+    normalize_digest,
     plan_models,
+    pull_failure_detail,
+    registry_miss_detail,
     within_budget,
 )
 from buzon_ocr.prompt import EXTRACTION_PROMPT
@@ -221,15 +225,19 @@ def test_plan_de_modelos_cabe_en_8_gb_y_el_7b_solo_con_16_gb():
         plan_models(0)
 
 
+GEMMA_DIGEST_HEX = "68ceab7e468a31c988b44d5a4984a0e21f58c4f7158c6ce29c1804babac38df7"
+PREFIXED_DIGEST = "sha256:" + ("ab" * 32)
+
+
 def test_el_registro_exige_digest_sha256_y_la_descarga_de_vram_es_explicita():
     installed = [
-        {"name": "library/gemma3:4b", "digest": "sha256:abc123def4567890"},
+        {"name": "library/gemma3:4b", "digest": PREFIXED_DIGEST},
         {"name": "qwen2.5vl:3b", "digest": "pending"},
     ]
     assert match_registry("gemma3:4b", installed) == {
         "requested": "gemma3:4b",
         "pulled_tag": "library/gemma3:4b",
-        "digest": "sha256:abc123def4567890",
+        "digest": PREFIXED_DIGEST,
     }
     assert match_registry("qwen2.5vl:3b", installed) is None
     assert match_registry("granite3.2-vision:2b", installed) is None
@@ -284,7 +292,7 @@ def test_el_informe_exige_fracciones_reales_y_mantiene_e08_en_no_go():
                 "requested": "gemma3:4b",
                 "status": "scored",
                 "pulled_tag": "gemma3:4b",
-                "digest": "sha256:abc123def4567890",
+                "digest": PREFIXED_DIGEST,
                 "docs_scored": 1,
                 "docs_not_scored": [],
                 "stopped_early": False,
@@ -313,7 +321,7 @@ def test_el_informe_exige_fracciones_reales_y_mantiene_e08_en_no_go():
     assert "paid_api_invoked: false" in markdown
     assert "E08-P2 / Attempt 4: NO-GO" in markdown
     assert "3/3" in markdown
-    assert "sha256:abc123def4567890" in markdown
+    assert PREFIXED_DIGEST in markdown
     assert "omitido (skipped_registry)" in markdown
     assert "4100" in markdown
     forged = dict(report["models"][0]["metrics"])
@@ -342,3 +350,54 @@ def test_el_informe_exige_fracciones_reales_y_mantiene_e08_en_no_go():
             max_minutes_per_model=10,
             model_runs=[skipped_with_score],
         )
+
+
+def test_el_digest_de_api_tags_sin_prefijo_no_omite_el_modelo():
+    """Ollama /api/tags devuelve 64 hex sin el prefijo sha256:."""
+    payload = {
+        "models": [
+            {
+                "name": "gemma3:4b",
+                "model": "gemma3:4b",
+                "modified_at": "2026-12-22T12:00:00Z",
+                "size": 3338801804,
+                "digest": GEMMA_DIGEST_HEX,
+                "details": {"family": "gemma3", "parameter_size": "4.3B"},
+            }
+        ]
+    }
+    installed = models_from_tags_payload(payload)
+    resolved = match_registry("gemma3:4b", installed)
+    assert resolved is not None
+    assert resolved["pulled_tag"] == "gemma3:4b"
+    assert resolved["digest"] == f"sha256:{GEMMA_DIGEST_HEX}"
+    assert normalize_digest(GEMMA_DIGEST_HEX) == f"sha256:{GEMMA_DIGEST_HEX}"
+    assert normalize_digest(f"sha256:{GEMMA_DIGEST_HEX}") == f"sha256:{GEMMA_DIGEST_HEX}"
+    status = "skipped_registry" if resolved is None else "ready"
+    assert status != "skipped_registry"
+
+    by_model_only = models_from_tags_payload(
+        {"models": [{"model": "gemma3:4b", "digest": GEMMA_DIGEST_HEX}]}
+    )
+    assert match_registry("gemma3:4b", by_model_only)["digest"] == f"sha256:{GEMMA_DIGEST_HEX}"
+    latest = [{"name": "gemma3:latest", "model": "gemma3:latest", "digest": GEMMA_DIGEST_HEX}]
+    assert match_registry("gemma3", latest)["pulled_tag"] == "gemma3:latest"
+    assert match_registry("gemma3:latest", [{"name": "gemma3", "digest": GEMMA_DIGEST_HEX}]) is not None
+    assert match_registry("gemma3:4b", latest) is None
+
+
+def test_un_pull_fallido_conserva_el_codigo_y_las_ultimas_lineas():
+    detail = pull_failure_detail(
+        1,
+        stdout='{"error":"pull model manifest: file does not exist"}',
+        stderr="Error: pull model manifest: file does not exist\n",
+    )
+    assert "código 1" in detail
+    assert "file does not exist" in detail
+    miss = registry_miss_detail(
+        "gemma3:4b",
+        [{"name": "gemma3:4b", "model": "gemma3:4b", "digest": "pending"}],
+    )
+    assert "digest no es 64 hex" in miss
+    assert "pending" in miss
+    assert "sin digest sha256 tras el pull" not in miss

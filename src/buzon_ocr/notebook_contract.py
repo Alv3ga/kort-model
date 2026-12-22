@@ -39,6 +39,10 @@ REQUIRED_SNIPPETS = (
     "zstd",
     "pciutils",
     "capture_output=True",
+    "/api/tags",
+    "models_from_tags_payload",
+    "pull_failure_detail",
+    "registry_miss_detail",
 )
 
 FORBIDDEN_SNIPPETS = (
