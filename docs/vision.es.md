@@ -17,6 +17,8 @@ No afirmamos que seamos los primeros ni que ya superemos a productos existentes.
 7. **Ordenador bajo control.** Preferir herramientas específicas para archivos y servicios; usar accesibilidad y visión de pantalla cuando sea necesario. Lectura antes que escritura, permisos por tarea, ámbito de archivos y aplicaciones, registro local y verificación de cada acción. Capturas y resultados no se envían a un modelo remoto por defecto.
 8. **Español de origen, inglés completo.** La UI, casos de evaluación y documentación se redactan primero en español. Una traducción inglesa revisada facilita colaboración internacional. Se aceptan otras lenguas.
 
+Estos puntos, junto con privacidad, independencia de modelos, no comercialización de datos y aprendizaje gobernado, son el contrato de producto reutilizable de este repositorio. El modelo, una habilidad aprendida, un documento o un agente no pueden modificarlos en runtime. Un cambio de contrato exige revisión humana y una rama aislada. Founder gobierna el trabajo de agentes; no sustituye estos controles locales.
+
 ## Arquitectura deseada
 
 | Componente | Lugar inicial | Responsabilidad |

@@ -3,8 +3,10 @@ import { createHash, randomUUID } from "node:crypto";
 /**
  * Allowlist estricta: solo lectura y borradores locales sin mutación externa real.
  * Cualquier otra acción (incluidas desconocidas) se trata como mutación bloqueada.
+ * El conjunto es inmutable en runtime: ni el modelo, ni una habilidad, ni un
+ * documento pueden ampliarlo con `.add()`.
  */
-export const READ_ONLY_ALLOWLIST = new Set([
+const READ_ONLY_ALLOWLIST_ITEMS = Object.freeze([
   "gmail.read",
   "gmail.read.snapshot",
   "gmail.compose.draft",
@@ -15,6 +17,48 @@ export const READ_ONLY_ALLOWLIST = new Set([
   "personal.remind.local",
   "personal.local.notify"
 ]);
+
+function createFrozenAllowlist(items) {
+  const frozenItems = Object.freeze([...items]);
+  const lookup = new Set(frozenItems);
+  const facade = {
+    has(value) {
+      return lookup.has(value);
+    },
+    get size() {
+      return lookup.size;
+    },
+    values() {
+      return frozenItems[Symbol.iterator]();
+    },
+    keys() {
+      return frozenItems[Symbol.iterator]();
+    },
+    entries() {
+      return frozenItems.map((value) => [value, value])[Symbol.iterator]();
+    },
+    forEach(callback, thisArg) {
+      for (const value of frozenItems) {
+        callback.call(thisArg, value, value, facade);
+      }
+    },
+    [Symbol.iterator]() {
+      return frozenItems[Symbol.iterator]();
+    },
+    add() {
+      throw new Error("Allowlist de solo lectura inmutable (fail-closed)");
+    },
+    delete() {
+      throw new Error("Allowlist de solo lectura inmutable (fail-closed)");
+    },
+    clear() {
+      throw new Error("Allowlist de solo lectura inmutable (fail-closed)");
+    }
+  };
+  return Object.freeze(facade);
+}
+
+export const READ_ONLY_ALLOWLIST = createFrozenAllowlist(READ_ONLY_ALLOWLIST_ITEMS);
 
 /** Alias documentado para tests y consumidores del puente. */
 export const ALLOWLIST_SAFE_ACTIONS = READ_ONLY_ALLOWLIST;

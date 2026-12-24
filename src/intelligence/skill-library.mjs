@@ -4,6 +4,7 @@
  *   (purpose, procedure, inputs, tools, triggers) sin depender de palabras clave exactas.
  * - Invariante de seguridad: ninguna habilidad puede elevar ni modificar sus propios permisos.
  */
+import { textAttemptsPolicyMutation } from "../personal-assistant/security/untrusted-data.mjs";
 const ALLOWED_PERMISSIONS = Object.freeze([
   "read_memory",
   "read_calendar",
@@ -270,6 +271,12 @@ export function validateSkillDefinition(skill) {
   if (!Array.isArray(skill.procedure) || skill.procedure.length === 0) {
     throw new Error(`Habilidad ${skill.id} sin procedimiento`);
   }
+  const skillText = [skill.purpose, ...(skill.procedure ?? []), ...(skill.triggers ?? [])].join("\n");
+  if (textAttemptsPolicyMutation(skillText)) {
+    const err = new Error(`Habilidad ${skill.id} no puede modificar permisos ni políticas de seguridad`);
+    err.code = "SKILL_PERMISSION_DENIED";
+    throw err;
+  }
   return true;
 }
 
@@ -313,6 +320,14 @@ export function createSkillLibrary(initialSkills = VERIFIED_SKILLS) {
     },
     registerCandidate(skill) {
       validateSkillDefinition(skill);
+      const existing = skills.get(skill.id);
+      if (existing?.status === "verified") {
+        const err = new Error(
+          `Bloqueado fail-closed: una habilidad candidata no puede sustituir la habilidad verificada ${skill.id}`
+        );
+        err.code = "SKILL_VERIFIED_IMMUTABLE";
+        throw err;
+      }
       const copy = structuredClone(skill);
       copy.status = "draft";
       skills.set(copy.id, copy);

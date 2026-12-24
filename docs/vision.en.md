@@ -17,6 +17,8 @@ We do not claim to be first or to outperform existing products. We [compare alte
 7. **Scoped computer use.** Prefer service and file tools; use accessibility and screen vision when necessary. Read before writing, grant per-task file/app scope, keep a local action log and verify each outcome. Screenshots and results do not go to a remote model by default.
 8. **Spanish first, reviewed English.** UI, evaluation and docs start in Spanish and receive a reviewed English translation. More languages are welcome.
 
+These points, together with privacy, model independence, no commercial use of personal data, and governed learning, are the reusable product contract of this repository. The model, a learned skill, a document or an agent cannot change them at runtime. A contract change requires human review and an isolated branch. Founder governs agent work; it does not replace these local controls.
+
 ## Intended architecture
 
 | Component | Initial location | Responsibility |
