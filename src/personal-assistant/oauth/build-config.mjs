@@ -15,7 +15,7 @@ export function buildGooglePersonalOAuthConfig(options = {}) {
   }
   return {
     provider: OAUTH_PROVIDER,
-    scopes: GOOGLE_OAUTH_SCOPES_MINIMAL,
+    scopes: [...GOOGLE_OAUTH_SCOPES_MINIMAL],
     scopeRationale: SCOPE_RATIONALE,
     clientId,
     redirectUri: options.redirectUri ?? DEFAULT_REDIRECT_URI,

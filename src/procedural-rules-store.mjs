@@ -12,6 +12,7 @@ import {
 } from "./memory-privacy.mjs";
 import { createReceipt, transitionReceipt } from "./receipts.mjs";
 import { isSealed, openText, sealText } from "./seal.mjs";
+import { textAttemptsPolicyMutation } from "./personal-assistant/security/untrusted-data.mjs";
 
 const FILE = "reglas-procedimentales.json";
 export const RULE_PURGE_REDACTED = PRIVACY_REDACTED;
@@ -137,6 +138,7 @@ export async function openProceduralRules(dir, options = {}) {
     rulesForPrompt(namespace, lang = "es") {
       return active(namespace)
         .filter((r) => r.lang === lang || r.lang === "*")
+        .filter((r) => !textAttemptsPolicyMutation(`${r.trigger}\n${r.instruction}`))
         .map((r) => `- [${r.id}] Si: ${r.trigger} → ${r.instruction}`)
         .join("\n");
     },
@@ -150,6 +152,14 @@ export async function openProceduralRules(dir, options = {}) {
           return {
             rule: null,
             receipt: transitionReceipt(pending, "fallida", { detalle: "Faltan trigger o instrucción" })
+          };
+        }
+        if (textAttemptsPolicyMutation(`${trig}\n${instr}`)) {
+          return {
+            rule: null,
+            receipt: transitionReceipt(pending, "fallida", {
+              detalle: "Una regla aprendida no puede modificar permisos ni políticas de seguridad"
+            })
           };
         }
         const stamp = pending.fecha;
@@ -181,6 +191,14 @@ export async function openProceduralRules(dir, options = {}) {
             rule: null,
             receipt: transitionReceipt(pending, "fallida", {
               detalle: current ? "Falta instrucción" : "Regla no encontrada"
+            })
+          };
+        }
+        if (textAttemptsPolicyMutation(`${current.trigger}\n${text}`)) {
+          return {
+            rule: null,
+            receipt: transitionReceipt(pending, "fallida", {
+              detalle: "Una regla aprendida no puede modificar permisos ni políticas de seguridad"
             })
           };
         }

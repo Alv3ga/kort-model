@@ -35,6 +35,11 @@ test("config OAuth incluye scopes mínimos y bloquea mutaciones", () => {
   assert.equal(cfg.autoSend, false);
   assert.equal(cfg.calendarMutations, false);
   assert.throws(() => assertOAuthGatedAction("gmail.send"));
+  assert.throws(() => assertOAuthGatedAction("GMAIL.SEND"));
+  assert.throws(() =>
+    assertOAuthGatedAction("gmail.send", { humanAuthorized: true, receiptVerified: true })
+  );
+  assert.throws(() => GOOGLE_OAUTH_SCOPES_MINIMAL.push("https://www.googleapis.com/auth/gmail.send"));
 });
 
 test("validación de callback sin exponer tokens", () => {
